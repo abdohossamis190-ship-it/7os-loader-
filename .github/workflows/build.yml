@@ -1,3 +1,4 @@
+
 name: build-loader
 on:
   workflow_dispatch:
@@ -15,9 +16,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang-18 lld-18 llvm-18 cmake
+
       - name: Test PE image loader
         run: |
-          CXX=clang++-18 tests/run-pe-image-tests.sh
+          CXX=clang++-18 bash tests/run-pe-image-tests.sh
 
       - name: Build the PS5 SDK
         run: |
