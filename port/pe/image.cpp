@@ -9,7 +9,7 @@ namespace {
 constexpr uint16_t kMz = 0x5a4d, kAmd64 = 0x8664, kPe32Plus = 0x20b;
 constexpr uint32_t kPeSignature = 0x4550;
 constexpr size_t kCoffSize = 24, kSectionSize = 40, kDirectoryAt = 112, kImportSize = 20, kExportSize = 40, kTlsSize = 40;
-enum Directory { kExports = 0, kImports = 1, kExceptions = 3, kRelocs = 5, kTls = 9 };
+enum Directory { kExports = 0, kImports = 1, kExceptions = 3, kRelocs = 5, kTls = 9, kDelayImports = 13 };
 constexpr uint16_t kRelocNone = 0, kRelocDir64 = 10;
 constexpr uint64_t kByOrdinal = 1ull << 63;
 
@@ -128,6 +128,32 @@ Status bind_imports(const Image& m, Dir d, Resolve resolve) {
     }
 }
 
+// Resolve PE delay-load imports eagerly. The PS5 compatibility layer does not
+// provide Microsoft's delay-load helper, so patching the IAT up front keeps
+// ordinary delay-loaded calls working without introducing a Windows helper.
+// RVA-based descriptors are the normal format for modern PE32+ binaries.
+Status bind_delay_imports(const Image& m, Dir d, Resolve resolve) {
+    if (d.size == 0) return Status::Ok;
+    constexpr uint32_t kDescriptorSize = 32;
+    for (uint64_t at = 0; at + kDescriptorSize <= d.size; at += kDescriptorSize) {
+        const uint32_t* const row = inside<uint32_t>(m, uint64_t{d.at} + at, kDescriptorSize / sizeof(uint32_t));
+        if (!row) return Status::BadImport;
+        if (row[1] == 0) return Status::Ok;
+
+        // grAttrs bit 0 means the descriptor fields are RVAs. VA-based legacy
+        // descriptors cannot be safely interpreted in this PE32+ mapper.
+        if (!(row[0] & 1u)) return Status::BadImport;
+        const uint32_t dll_at = row[1];
+        const uint32_t slots = row[3];
+        const uint32_t names = row[4] ? row[4] : slots;
+        const char* const dll = text_at(m, dll_at);
+        if (!dll || !slots || !names) return Status::BadImport;
+        const Status s = bind_library(m, names, slots, dll, resolve);
+        if (s != Status::Ok) return s;
+    }
+    return Status::BadImport;
+}
+
 Status read_tls(Image* m, Dir d) {
     if (d.size == 0) return Status::Ok;
     const uint64_t* const t = inside<uint64_t>(*m, d.at, kTlsSize / 8);
@@ -166,6 +192,7 @@ uint32_t image_room(const uint8_t* file, size_t size) {
 static Status finish_image(const uint8_t* file, size_t size, const Headers& h, Image m, Resolve resolve, Image* out) {
     Status s = relocate(m, directory(file, size, h, kRelocs), h.preferred);
     if (s == Status::Ok) s = bind_imports(m, directory(file, size, h, kImports), resolve);
+    if (s == Status::Ok) s = bind_delay_imports(m, directory(file, size, h, kDelayImports), resolve);
     if (s == Status::Ok) s = read_tls(&m, directory(file, size, h, kTls));
     if (s != Status::Ok) return s;
     const Dir rows = directory(file, size, h, kExceptions), exports = directory(file, size, h, kExports);
