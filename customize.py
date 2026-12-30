@@ -238,3 +238,85 @@ swap('if (is_folder(usb[i]))', 'if (!g_usb_copied[i] && is_folder(usb[i]))')
 swap('        const char* roots[MOD_ROOTS];\n        tell_needs(', '        sync_usb();\n        const char* roots[MOD_ROOTS];\n        tell_needs(')
 swap('    starts_write(g_starts = n + 1);\n', SAFE + '    starts_write(g_starts = n + 1);\n')
 open("payload/loader.c", "w", encoding="utf-8").write(s)
+
+# Show only mods in the list: hide leftover folders
+p = "payload/screen/page.html"
+edit(p, [
+    ("showList('modsList', mods.mods, ", "showList('modsList', mods.mods.filter(isMod), "),
+    ("var on = mods.mods.filter(function (m) { return m.on && m.kind !== 'zip'; })",
+     "var on = mods.mods.filter(isMod).filter(function (m) { return m.on && m.kind !== 'zip'; })"),
+    ("function render() {\n",
+     "function isMod(m) { return m.why !== 'nothing' && !/^(asi|dll|logs)$/i.test(nameOf(m)); }\nfunction render() {\n"),
+    (".stage>.about{top:54rem;", ".list{height:33.6rem}\n.stage>.about{top:54.4rem;"),
+])
+# Safe mode must never pick those folders
+edit("payload/usbsync.h", [("if (e->d_name[0] == '.') continue;\n        snprintf(p,",
+     "if (e->d_name[0] == '.' || !strcasecmp(e->d_name, \"logs\") || !strcasecmp(e->d_name, \"asi\") || !strcasecmp(e->d_name, \"dll\")) continue;\n        snprintf(p,")])
+
+# Normal system font instead of the blocky one; hide the car pack's helper zip
+edit("payload/screen/page.html", [
+    ('h1, b, .percent, button { font-family: "Rotulo", ', 'h1, b, .percent, button { font-family: '),
+    ("function isMod(m) { return ", "function isMod(m) { return !/^pack-extras\\.zip$/i.test(nameOf(m)) && "),
+])
+
+# Make the USB folder by itself and put loose mods in it
+ARRANGE = r"""
+static int sync_is_mod(const char* name) {
+    const char* dot = strrchr(name, '.');
+    return dot && (!strcasecmp(dot, ".asi") || !strcasecmp(dot, ".dll"));
+}
+/* Move every .asi / .dll in from, with its folder of the same name, into to. Never overwrites. */
+static void gather_mods(const char* from, const char* to) {
+    for (int again = 1, turns = 0; again && turns < 200; turns++) {
+        again = 0;
+        DIR* d = opendir(from);
+        if (!d) return;
+        struct dirent* e;
+        while ((e = readdir(d))) {
+            if (e->d_name[0] == '.' || !sync_is_mod(e->d_name)) continue;
+            char a[1024], b[1024], stem[256];
+            struct stat st;
+            snprintf(a, sizeof a, "%s/%s", from, e->d_name);
+            snprintf(b, sizeof b, "%s/%s", to, e->d_name);
+            if (!stat(b, &st) || rename(a, b)) continue;
+            snprintf(stem, sizeof stem, "%s", e->d_name);
+            *strrchr(stem, '.') = 0;
+            snprintf(a, sizeof a, "%s/%s", from, stem);
+            snprintf(b, sizeof b, "%s/%s", to, stem);
+            if (!stat(a, &st) && S_ISDIR(st.st_mode) && stat(b, &st)) rename(a, b);
+            again = 1;
+            break;
+        }
+        closedir(d);
+    }
+}
+/* drive: the top of a USB drive; name: the mods folder on it */
+static void arrange_drive(const char* drive, const char* name) {
+    char mods[256], sub[300];
+    struct stat st, above;
+    DIR* d = opendir(drive);
+    if (!d) return;
+    int any = 0;
+    struct dirent* e;
+    while ((e = readdir(d)))
+        if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) any = 1;
+    closedir(d);
+    snprintf(sub, sizeof sub, "%s/..", drive);
+    if (!any && !(!stat(drive, &st) && !stat(sub, &above) && st.st_dev != above.st_dev)) return;
+    snprintf(mods, sizeof mods, "%s/%s", drive, name);
+    mkdir(mods, 0777);
+    gather_mods(drive, mods);
+    snprintf(sub, sizeof sub, "%s/asi", drive), gather_mods(sub, mods);
+    snprintf(sub, sizeof sub, "%s/dll", drive), gather_mods(sub, mods);
+    snprintf(sub, sizeof sub, "%s/asi", mods), gather_mods(sub, mods);
+    snprintf(sub, sizeof sub, "%s/dll", mods), gather_mods(sub, mods);
+}
+"""
+with open("payload/usbsync.h", "a") as f:
+    f.write(ARRANGE)
+edit("payload/loader.c", [
+    ('        snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER, i);\n        if (stat(from, &st)',
+     '        snprintf(from, sizeof from, "/mnt/usb%d", i);\n        arrange_drive(from, MODS_FOLDER);\n'
+     '        snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER, i);\n        if (stat(from, &st)'),
+    ('static void sync_usb(void) {\n', 'static void sync_usb(void) {\n    gather_mods(MODS_HOME "/asi", MODS_HOME);\n    gather_mods(MODS_HOME "/dll", MODS_HOME);\n'),
+])
