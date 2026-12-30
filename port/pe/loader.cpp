@@ -33,6 +33,7 @@ const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
+int g_root_vise[8], g_root_vise_count;
 
 bool ends_with(const char* s, const char* end) {
     const size_t n = strlen(s), m = strlen(end);
@@ -102,7 +103,14 @@ int load_mods(uint8_t* room, size_t size) {
         module_add({kWindows[i], kWindows[i], &g_bases[1 + i], 1, nullptr, nullptr, true});
     files_open_game();
     int started = 0;
-    for (Candidate c = next_dll("mods/", nullptr); c.name; c = next_dll("mods/", c.name)) started += load(c);
+    for (Candidate c = next_dll("mods/", nullptr); c.name; c = next_dll("mods/", c.name)) {
+        const int at = g_count;
+        if (load(c)) {
+            started++;
+            if (image_export(g_images[at], "vise_plugin_init") && g_root_vise_count < 8)
+                g_root_vise[g_root_vise_count++] = at;
+        }
+    }
     return started;
 }
 
@@ -153,6 +161,7 @@ static void log_plugin_inventory() {
     int count = 0;
     uint64_t bytes = 0;
     inventory_folder("plugins", &count, &bytes);
+    inventory_folder("mods", &count, &bytes);
     int at = 0;
     for (FolderItem item; folder_item("packages", &at, &item);) {
         if (!item.folder || item.name[0] == '.') continue;
@@ -174,6 +183,12 @@ void load_vise() {
         char folder[kVfsName];
         if (!item.folder || item.name[0] == '.' || snprintf(folder, sizeof folder, "packages/%s/", item.name) >= static_cast<int>(sizeof folder)) continue;
         start(), load_package(folder);
+    }
+    for (int i = 0; i < g_root_vise_count; i++) {
+        const int index = g_root_vise[i];
+        start();
+        const char* name = strrchr(g_paths[index], '\\');
+        vise_add(&g_images[index], name ? name + 1 : g_paths[index]);
     }
     if (!found) return;
     folder_add("scripts");
