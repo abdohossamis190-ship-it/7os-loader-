@@ -6,6 +6,6 @@ BUILD := $(or $(TMPDIR),/tmp)
 all:
 	@[ -d ref/stb ] || { echo "run ./dependencies.sh first"; exit 1; }
 	$(MAKE) -C payload vimodloader PS5_PAYLOAD_SDK="$(abspath $(PS5_PAYLOAD_SDK))" TMPDIR="$(BUILD)"
-	@ls -l out/consola/vimodloader/*.elf
+	@ls -l out/consola/7osloader/*.elf
 
 .PHONY: all

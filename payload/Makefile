@@ -7,7 +7,7 @@ ifeq ($(GAME_DIR),)
 $(error no se con que version del juego trabajar)
 endif
 
-VIMOD := VImodloader-beta-0.35.elf
+VIMOD := 7osLoader-beta-0.35.elf
 VIMOD_TMP := $(or $(TMPDIR),/tmp)/vimodloader
 VIMOD_HOST ?= $(VIMOD_TMP)/capas.bin
 VERSIONS := $(shell python3 ../tools/juego.py lista)
@@ -22,7 +22,7 @@ vimodloader:
 	cat $(foreach v,$(VERSIONS),$(VIMOD_TMP)/capa-$(v).bin) > $(VIMOD_HOST)
 	@echo "lleva: $(VERSIONS)"
 	$(MAKE) $(VIMOD_TMP)/$(VIMOD)
-	mkdir -p ../out/consola/vimodloader && cp $(VIMOD_TMP)/$(VIMOD) ../out/consola/vimodloader/$(VIMOD)
+	mkdir -p ../out/consola/7osloader && cp $(VIMOD_TMP)/$(VIMOD) ../out/consola/7osloader/$(VIMOD)
 $(VIMOD_TMP)/$(VIMOD): FORCE
 	mkdir -p $(VIMOD_TMP)/obj && rm -f $(VIMOD_TMP)/obj/*.o
 	cd $(VIMOD_TMP)/obj && $(CXX) $(VIMOD_FLAGS) -std=c++17 -DCONVERT_RULES=$(RULES)u -c $(abspath $(VIMOD_CXX))

@@ -29,7 +29,7 @@ jobs:
           sh ./dependencies.sh
           python3 customize.py
           make PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
-          cp out/consola/vimodloader/VImodloader-*.elf 7osLoader.elf
+          cp out/consola/7osloader/7osLoader-*.elf 7osLoader.elf
 
       - uses: actions/upload-artifact@v4
         with:

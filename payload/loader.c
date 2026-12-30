@@ -493,7 +493,7 @@ static void hook_logo(int pid, uint64_t base, const struct VpHead* h) {
 static void warn_models(int pid) {
 #ifdef MODS_FOLDER
     if (g_models_in && !box_sees(pid, CONVERTED_HOME))
-        notice("VIModLoader: the models will not show up: the game cannot see their files. Check " SAY_PATH);
+        notice("7os Loader: the models will not show up: the game cannot see their files. Check " SAY_PATH);
 #else
     (void)pid;
 #endif
@@ -708,7 +708,7 @@ static int mod_roots(const char* out[MOD_ROOTS]) {
 }
 
 static void prepare_say(const char* text) { printf("%s\n", text); }
-static void prepare_notice(const char* text) { notice("VIModLoader: %s", text); }
+static void prepare_notice(const char* text) { notice("7os Loader: %s", text); }
 static int prepare_open(void) { atomic_store(&g_page_busy, kPageModels); return screen_open(); }
 static const struct PrepareHooks kPrepareHooks = {prepare_say, prepare_notice, prepare_open, screen_set, screen_close};
 static const struct ManageHooks kManageHooks = {prepare_say, prepare_notice, page_busy, 0};
@@ -745,7 +745,7 @@ static void tell_needs(const char* const* roots, int count) {
     mods_free(&s);
     for (int i = 0; i < list.count; i++) {
         printf("mods: falta %s, que necesita: %s\n", list.line[i].what, list.line[i].users);
-        notice("VIModLoader: %s is missing.\nThis will not work without it: %s", list.line[i].what, list.line[i].users);
+        notice("7os Loader: %s is missing.\nThis will not work without it: %s", list.line[i].what, list.line[i].users);
     }
 }
 
@@ -758,7 +758,7 @@ static void* put_tile(void* unused) {
     if (is == TILE_REFUSED) printf(" (%08x)", (unsigned)code);
     if (is == TILE_PUT) printf(", %s", g_tile_calls.install ? "solo el nuestro" : "repasando todas las aplicaciones");
     printf("\n");
-    if (is == TILE_PUT) notice("VIModLoader: its icon is now in Media.");
+    if (is == TILE_PUT) notice("7os Loader: its icon is now in Media.");
     return unused;
 }
 static void start_tile(void) {
@@ -774,7 +774,7 @@ static int read_mods(int pid) {
     char game[1024];
     const char* roots[MOD_ROOTS];
     const int count = mod_roots(roots), held = page_hold();
-    if (prepare_look(roots, count, 0) == PREPARE_MISSING) notice("VIModLoader: there are new models to prepare. Close the game and wait for the notice.");
+    if (prepare_look(roots, count, 0) == PREPARE_MISSING) notice("7os Loader: there are new models to prepare. Close the game and wait for the notice.");
     if (box_game(pid, game, sizeof game)) game_files(&s, game);
     else printf("del juego: no encuentro su carpeta\n"), box_tell(pid);
     tell_needs(roots, count);
@@ -851,7 +851,7 @@ static int install(int pid) {
     if (!read_mods(pid)) {
         const int off = mods_any(MODS_OFF);
         printf("no hay mods puestos%s\n", off ? ", pero si apagados" : "");
-        notice(off ? "VIModLoader: your mods are turned off.\nClose the game and turn them on in VIModLoader." : "VIModLoader: no mods in " MODS_HOME);
+        notice(off ? "7os Loader: your mods are turned off.\nClose the game and turn them on in 7os Loader." : "7os Loader: no mods in " MODS_HOME);
         return GIVE_UP;
     }
 #endif
@@ -965,7 +965,7 @@ static void tell_strange(int pid) {
     static const char* const kTitles[] = {"PPSA38500", "PPSA01547"};
     char title[BOX_TITLE + 1];
     for (size_t i = 0; box_title(pid, title) && i < sizeof kTitles / sizeof *kTitles; i++)
-        if (!strcmp(title, kTitles[i])) { notice(g_hidden ? "VIModLoader: this console protects the game code. It will open without mods." : "VIModLoader: this version of the game is not supported. It will open without mods."); return; }
+        if (!strcmp(title, kTitles[i])) { notice(g_hidden ? "7os Loader: this console protects the game code. It will open without mods." : "7os Loader: this version of the game is not supported. It will open without mods."); return; }
 #else
     (void)pid;
 #endif
@@ -987,8 +987,8 @@ static int hook_present(int pid) {
 
 static void announce(int st) {
 #ifdef MODS_FOLDER
-    if (st == INSTALLED) notice("VIModLoader: mods loaded\n%s", g_mod_names);
-    else if (g_mod_names[0]) notice("VIModLoader: could not load the mods. Check " SAY_PATH);
+    if (st == INSTALLED) notice("7os Loader: mods loaded\n%s", g_mod_names);
+    else if (g_mod_names[0]) notice("7os Loader: could not load the mods. Check " SAY_PATH);
 #else
     (void)st;
 #endif
@@ -996,7 +996,7 @@ static void announce(int st) {
 
 static void tell_taken(void) {
 #ifdef MODS_FOLDER
-    if (g_slots_taken) notice("VIModLoader: could not load your mods. Something else is already using the game's scripts.\nClose the game and open it again with VIModLoader already running.");
+    if (g_slots_taken) notice("7os Loader: could not load your mods. Something else is already using the game's scripts.\nClose the game and open it again with 7os Loader already running.");
 #endif
 }
 
@@ -1019,7 +1019,7 @@ static void starts_begin(void) {
     if (f) { if (fscanf(f, "%d", &n) != 1 || n < 0) n = 0; fclose(f); }
     if (n >= STARTS_TELL) {
         printf("las ultimas %d veces el juego no llego a durar\n", n);
-        notice("VIModLoader: the game closed early the last %d times.\nClose it, open VIModLoader and turn off or reset your mods.", n);
+        notice("7os Loader: the game closed early the last %d times.\nClose it, open 7os Loader and turn off or reset your mods.", n);
     }
     starts_write(g_starts = n + 1);
 }
@@ -1031,14 +1031,14 @@ int main(void) {
     signal(SIGPIPE, SIG_IGN);
 #ifdef MODS_FOLDER
     kernel_rest();
-    if (!only_loader()) { notice("VIModLoader is already running."); page_knock(LOCK_PORT); return 1; }
+    if (!only_loader()) { notice("7os Loader is already running."); page_knock(LOCK_PORT); return 1; }
     mkdir(MODS_HOME, 0777);
     say_open();
     printf("consola: firmware %08x, cargador " VIMODLOADER "\n", kernel_get_fw_version());
     say_keep();
     prepare_start(&kPrepareHooks, CONVERTED_HOME);
     page_start(g_door, &kManageHooks);
-    notice("VIModLoader " VIMODLOADER "\nMods folder: " MODS_HOME);
+    notice("7os Loader " VIMODLOADER "\nMods folder: " MODS_HOME);
     if (find_game() < 0) {
         const char* roots[MOD_ROOTS];
         tell_needs(roots, mod_roots(roots));

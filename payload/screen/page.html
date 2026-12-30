@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VIModLoader</title>
+<title>7OSML</title>
 <link rel="icon" href="data:,">
 <style nonce="00000000000000000000000000000000">
 /*letra*/@font-face { font-family: "Rotulo"; src: url("/font"); font-weight: 100 900; }/*fin*/
 :root {
-  --cream: #fff3df; --quiet: rgba(255, 243, 223, .74); --rose: #ff4f86; --amber: #ffc46b; --aqua: #7df5dc; --ink: #1b0f45;
+  --cream: #f4f4f4; --quiet: rgba(244, 244, 244, .68); --rose: #e00024; --amber: #ff334d; --aqua: #e00024; --ink: #080808;
   --margin: 5rem; --second: 57rem; --width: 90rem; --bar: 31.5rem;
   font-size: 1vw; font-size: min(1vw, 1.7778vh);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--ink); cursor: none; }
-body { background: linear-gradient(165deg, #1b0f45 0%, #2a1254 48%, #4d1a62 80%, #74226a 100%); color: var(--cream);
+body { background: #080808; color: var(--cream);
   font-family: "SST", "Helvetica Neue", Arial, sans-serif; line-height: 1.25; letter-spacing: .015em; }
 h1, b, strong, .brand { font-weight: 700; }
 h1, b, .percent, button { font-family: "Rotulo", "SST", "Helvetica Neue", Arial, sans-serif; }
@@ -107,11 +107,52 @@ button[aria-disabled="true"] { opacity: .45; }
   *, [data-view] * { animation: none !important; transition: none !important; }
   [data-view="reading"] .sweep { transform: translateX(31rem); }
 }
+
+/* 7OSML black + red visual theme. Presentation only; existing app logic retained. */
+:root {
+  --cream: #f4f4f4;
+  --quiet: rgba(244, 244, 244, .66);
+  --rose: #e00024;
+  --amber: #ff334d;
+  --aqua: #e00024;
+  --ink: #080808;
+}
+html, body, body, .stage { background: #080808 !important; }
+body { color: #f4f4f4; }
+.brand { color: #e00024; letter-spacing: .08em; }
+.track { background: #292929; }
+.fill, .whole { background: #e00024; }
+.sweep { background: linear-gradient(90deg, transparent, #e00024, transparent); }
+button {
+  border-color: #a9001b;
+  background: #111;
+  color: #f4f4f4;
+}
+button:hover { background: #241014; border-color: #ff334d; }
+button:focus { outline-color: #e00024; }
+button.main, button.lit {
+  border-color: #e00024;
+  background: #e00024;
+  color: #fff;
+}
+button.main:hover, button.lit:hover { background: #b9001d; }
+.soft.warn, .soft.good, .skipped { color: #ff334d; }
+.row { border-top-color: rgba(255,255,255,.10); }
+.row.warn span { color: #ff5267; }
+.row.idle b, .label, .now .from, .past li:nth-child(n+3) { color: var(--quiet); }
+.row button.switch { border-color: #e00024; }
+.row button[aria-pressed="true"], .row button[aria-checked="true"] {
+  background: #e00024;
+  color: #fff;
+}
+.list { scrollbar-color: #e00024 #111; }
+::selection { background: #e00024; color: #fff; }
+
 </style>
 </head>
 <body data-view="reading">
 <main class="stage">
-  <p class="brand">VIModLoader</p>
+  <p class="brand">7OSML</p>
   <div class="track" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="fill" id="fill"></div><div class="whole"></div><div class="sweep"></div></div>
 
   <section class="view reading converting"><h1 data-text="title"></h1><p class="soft" data-text="calm"></p>
@@ -150,8 +191,8 @@ var T = {
   ready: 'Ready', open: 'You can open the game now.', once: 'This only happens the first time.',
   summary: function (n, one) { return one ? 'One model prepared' : n + ' models prepared'; },
   failed: 'It could not finish', failedWhy: 'Something went wrong while preparing the mods.',
-  retry: 'To try again, close the browser and open VIModLoader again.',
-  lost: 'No response', lostWhy: 'Wait a moment in case it comes back. If nothing changes, close the browser and open VIModLoader again.',
+  retry: 'To try again, close the browser and open 7os Loader again.',
+  lost: 'No response', lostWhy: 'Wait a moment in case it comes back. If nothing changes, close the browser and open 7os Loader again.',
   lostReady: 'If the console already told you it has finished, you can open the game.',
   yourMods: 'Your mods', toUsb: 'Install mods', fromUsb: 'Install from USB', installing: 'Installing', back: 'Back', cancel: 'Cancel', home: 'My mods',
   looking: 'Looking at your mods', on: 'On', off: 'Off: the game won’t load it', turnOn: 'Turn on', turnOff: 'Turn off', erase: 'Delete', reset: 'Reset', install: 'Install', again: 'Replace',
@@ -160,7 +201,7 @@ var T = {
   kinds: { code: 'Mod', models: 'Models', zip: 'Compressed', other: 'Other' }, looseName: 'Loose models',
   noMods: ['No mods yet', 'Connect a USB drive with mods and choose “Install mods”. You can also copy them from a computer to the GTAVI-MODS folder on the console.'],
   noUsb: ['No USB drive connected', 'Connect one with your mods on it, in folders or .zip files. You don’t have to leave this screen.'],
-  noneUsb: ['No mods on this USB drive', 'Folders and .zip files with mods VIModLoader can use show up here.'],
+  noneUsb: ['No mods on this USB drive', 'Folders and .zip files with mods 7os Loader can use show up here.'],
   usbNote: 'They are copied to the console. Nothing on the USB drive is changed.',
   live: 'Used from the USB drive while it is connected', haveOn: 'You already have it', haveOff: 'You already have it, turned off', haveZip: 'Already installed: this .zip is no longer needed',
   eraseAsk: function (name) { return 'Delete ' + name + '?'; }, eraseWhy: 'It will be deleted from the console and this can’t be undone.',
@@ -177,8 +218,8 @@ var T = {
     zip_inside: function (what) { return what + ' still has to be extracted'; }, parts: 'It is incomplete: the file with the models is missing',
     bits: function (what) { return what + ' is not compatible: it is not a 64-bit Windows mod'; },
     needs: function (what) { return 'It won’t work: ' + what + ' is missing. Copy it next to your other mods'; },
-    inside: 'It doesn’t load: it is in the wrong folder', nothing: 'There is nothing here VIModLoader can use',
-    none: 'There is no mod inside that VIModLoader can use.', many: 'It has several versions. Extract it on a computer and copy only the one you want.',
+    inside: 'It doesn’t load: it is in the wrong folder', nothing: 'There is nothing here 7os Loader can use',
+    none: 'There is no mod inside that 7os Loader can use.', many: 'It has several versions. Extract it on a computer and copy only the one you want.',
     broken: 'The .zip is incomplete or damaged. If it is still being copied, wait a little.', locked: 'The .zip has a password. Extract it on a computer.',
     method: 'The .zip uses a compression that can’t be opened here. Extract it on a computer.', unsafe: 'The .zip tries to write outside its folder. It can’t be trusted and won’t be installed.',
     many_files: 'It has too many files.', lost: 'A file can’t be read. If it was on a USB drive, check that it is still connected.',
