@@ -61,20 +61,38 @@ for root, _, files in os.walk("."):
             open(p, "w", encoding="utf-8").write(s)
             print("changed", p)
 
-# Faster USB: copy new or changed mod files to the console, then load them from there
-USBSYNC = r"""/* Added by 7os Loader: keep a console copy of the USB mods. */
+# USB copy (progress, space check, off switch) and safe mode
+USBSYNC = r"""/* Added by 7os Loader: keep a console copy of the USB mods, and safe mode. */
 #include <dirent.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <sys/vfs.h>
+#else
+#include <sys/param.h>
+#include <sys/mount.h>
+#endif
 
-static int g_usb_copied[8];
+#define SYNC_SPARE (1024ull * 1024 * 1024)
 
-static int sync_file(const char* from, const char* to, const struct stat* src, int* copied) {
+struct SyncJob {
+    int copy;              /* 0: only count */
+    int files, done;
+    uint64_t bytes;
+    void (*progress)(int done, int files);
+    time_t told;
+};
+
+static int sync_file(const char* from, const char* to, const struct stat* src, struct SyncJob* job) {
     struct stat dst;
     if (!stat(to, &dst) && dst.st_size == src->st_size && dst.st_mtime >= src->st_mtime) return 0;
+    if (!job->copy) { job->files++; job->bytes += (uint64_t)src->st_size; return 0; }
     char part[1100];
     snprintf(part, sizeof part, "%s.part", to);
     int in = open(from, O_RDONLY);
@@ -84,26 +102,28 @@ static int sync_file(const char* from, const char* to, const struct stat* src, i
     static char buf[1 << 20];
     ssize_t n;
     int bad = 0;
-    while (!bad && (n = read(in, buf, sizeof buf)) > 0)
-        for (ssize_t done = 0, w; done < n; done += w)
-            if ((w = write(out, buf + done, (size_t)(n - done))) <= 0) { bad = 1; break; }
+    while (!bad && (n = read(in, buf, sizeof buf)) > 0) {
+        for (ssize_t at = 0, w; at < n; at += w)
+            if ((w = write(out, buf + at, (size_t)(n - at))) <= 0) { bad = 1; break; }
+        if (job->progress && time(NULL) - job->told >= 10) job->told = time(NULL), job->progress(job->done, job->files);
+    }
     if (n < 0) bad = 1;
     close(in);
     if (close(out)) bad = 1;
     if (bad || rename(part, to)) { unlink(part); return -1; }
-    (*copied)++;
+    job->done++;
     return 0;
 }
 
 /* off: where turned-off mods live; only checked at the top level */
-static int sync_folder(const char* from, const char* to, const char* off, int* copied) {
+static int sync_folder(const char* from, const char* to, const char* off, struct SyncJob* job) {
     DIR* d = opendir(from);
     if (!d) return -1;
-    mkdir(to, 0777);
+    if (job->copy) mkdir(to, 0777);
     int bad = 0;
     struct dirent* e;
     while ((e = readdir(d))) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.' || (off && !strcasecmp(e->d_name, "no-copy.txt"))) continue;
         char a[1024], b[1024], o[1024];
         struct stat st, gone;
         if (snprintf(a, sizeof a, "%s/%s", from, e->d_name) >= (int)sizeof a ||
@@ -113,38 +133,108 @@ static int sync_folder(const char* from, const char* to, const char* off, int* c
             if (!stat(o, &gone)) continue;
         }
         if (stat(a, &st)) { bad = -1; continue; }
-        if (S_ISDIR(st.st_mode)) { if (sync_folder(a, b, NULL, copied)) bad = -1; }
-        else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, copied)) bad = -1;
+        if (S_ISDIR(st.st_mode)) { if (sync_folder(a, b, NULL, job)) bad = -1; }
+        else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, job)) bad = -1;
     }
     closedir(d);
     return bad;
 }
+
+static int sync_fits(const char* where, uint64_t need) {
+    struct statfs s;
+    if (statfs(where, &s)) return 1; /* unknown: let the copy try */
+    return (uint64_t)s.f_bavail * (uint64_t)s.f_bsize >= need + SYNC_SPARE;
+}
+
+/* Safe mode: move the newest mod (file and its folder) to the turned-off folder */
+static int turn_off_newest(const char* mods, const char* off, char* name, size_t size) {
+    DIR* d = opendir(mods);
+    if (!d) return 0;
+    struct dirent* e;
+    time_t newest = 0;
+    char best[256] = "";
+    while ((e = readdir(d))) {
+        char p[1024];
+        struct stat st;
+        const char* dot = strrchr(e->d_name, '.');
+        if (e->d_name[0] == '.') continue;
+        snprintf(p, sizeof p, "%s/%s", mods, e->d_name);
+        if (stat(p, &st)) continue;
+        if (!S_ISDIR(st.st_mode) && !(dot && (!strcasecmp(dot, ".asi") || !strcasecmp(dot, ".dll")))) continue;
+        if (st.st_mtime >= newest) newest = st.st_mtime, snprintf(best, sizeof best, "%s", e->d_name);
+    }
+    if (!best[0]) { closedir(d); return 0; }
+    char stem[256];
+    snprintf(stem, sizeof stem, "%s", best);
+    char* cut = strrchr(stem, '.');
+    if (cut && (!strcasecmp(cut, ".asi") || !strcasecmp(cut, ".dll"))) *cut = 0;
+    mkdir(off, 0777);
+    const size_t len = strlen(stem);
+    int moved = 0;
+    rewinddir(d);
+    while ((e = readdir(d))) {
+        const char* rest = e->d_name + len;
+        if (strncasecmp(e->d_name, stem, len) || (*rest && strcasecmp(rest, ".asi") && strcasecmp(rest, ".dll"))) continue;
+        char a[1024], b[1024];
+        snprintf(a, sizeof a, "%s/%s", mods, e->d_name);
+        snprintf(b, sizeof b, "%s/%s", off, e->d_name);
+        if (!rename(a, b)) moved++;
+    }
+    closedir(d);
+    snprintf(name, size, "%s", stem);
+    return moved;
+}
 """
 open("payload/usbsync.h", "w").write(USBSYNC)
 
-CALL = r"""static void sync_usb(void) {
+CALL = r"""static void sync_progress(int done, int files) {
+    notice("7os Loader: copying from USB, %d of %d files.", done, files);
+}
+static void sync_usb(void) {
     for (int i = 0; i < USB_DRIVES; i++) {
-        char from[64];
-        int copied = 0;
+        char from[64], flag[96];
         struct stat st;
         snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER, i);
         if (stat(from, &st) || !S_ISDIR(st.st_mode)) continue;
-        notice("7os Loader: checking your USB mods. Please wait.");
-        if (!sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &copied)) {
-            g_usb_copied[i] = 1;
-            notice("7os Loader: USB ready, %d files copied.", copied);
-        } else notice("7os Loader: could not copy everything. Reading from USB.");
+        snprintf(flag, sizeof flag, "%s/no-copy.txt", from);
+        if (!stat(flag, &st)) continue; /* read straight from USB */
+        struct SyncJob job;
+        memset(&job, 0, sizeof job);
+        notice("7os Loader: checking your USB mods.");
+        int bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);
+        if (!bad && !sync_fits(MODS_HOME, job.bytes)) {
+            notice("7os Loader: not enough space to copy (%d MB needed). Reading from USB.", (int)((job.bytes + SYNC_SPARE) >> 20));
+            continue;
+        }
+        if (!bad) {
+            job.copy = 1, job.progress = sync_progress, job.told = time(NULL);
+            if (job.files) notice("7os Loader: copying %d files from USB.", job.files);
+            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);
+        }
+        if (bad) { notice("7os Loader: could not copy everything. Reading from USB."); continue; }
+        g_usb_copied[i] = 1;
+        notice("7os Loader: USB ready, %d files copied.", job.done);
     }
 }
+"""
+
+SAFE = r"""        if (n >= 3) {
+            char name[256];
+            if (turn_off_newest(MODS_HOME, MODS_OFF, name, sizeof name)) {
+                notice("7os Loader: safe mode turned off %s.\nClose the game and open it again.", name);
+                n = 0;
+            }
+        }
 """
 s = open("payload/loader.c", encoding="utf-8").read()
 def swap(a, b):
     global s
     if s.count(a) != 1:
-        raise SystemExit("customize.py: cannot add USB copy, not found: " + a)
+        raise SystemExit("customize.py: cannot add new features, not found: " + a)
     s = s.replace(a, b)
-swap('#include "gamebox.h"\n', '#include "gamebox.h"\n#include "usbsync.h"\n')
+swap('#include "gamebox.h"\n', '#include "gamebox.h"\n#include "usbsync.h"\nstatic int g_usb_copied[8];\n')
 swap('#define MOD_ROOTS (USB_DRIVES + 1)\n', '#define MOD_ROOTS (USB_DRIVES + 1)\n' + CALL)
 swap('if (is_folder(usb[i]))', 'if (!g_usb_copied[i] && is_folder(usb[i]))')
 swap('        const char* roots[MOD_ROOTS];\n        tell_needs(', '        sync_usb();\n        const char* roots[MOD_ROOTS];\n        tell_needs(')
+swap('    starts_write(g_starts = n + 1);\n', SAFE + '    starts_write(g_starts = n + 1);\n')
 open("payload/loader.c", "w", encoding="utf-8").write(s)
