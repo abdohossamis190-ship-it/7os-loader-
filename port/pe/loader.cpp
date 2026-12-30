@@ -136,7 +136,35 @@ static void load_package(const char* folder) {
     }
     free(text);
 }
+
+static void inventory_folder(const char* folder, int* count, uint64_t* bytes) {
+    int at = 0;
+    for (FolderItem item; folder_item(folder, &at, &item);) {
+        if (item.folder || !(ends_with(item.name, ".dll") || ends_with(item.name, ".asi"))) continue;
+        char path[kVfsName];
+        if (snprintf(path, sizeof path, "%s/%s", folder, item.name) >= static_cast<int>(sizeof path)) continue;
+        (*count)++;
+        *bytes += item.size;
+        logf("[inventory] %s: %llu bytes", path, static_cast<unsigned long long>(item.size));
+    }
+}
+
+static void log_plugin_inventory() {
+    int count = 0;
+    uint64_t bytes = 0;
+    inventory_folder("plugins", &count, &bytes);
+    int at = 0;
+    for (FolderItem item; folder_item("packages", &at, &item);) {
+        if (!item.folder || item.name[0] == '.') continue;
+        char folder[kVfsName];
+        if (snprintf(folder, sizeof folder, "packages/%s/plugins", item.name) >= static_cast<int>(sizeof folder)) continue;
+        inventory_folder(folder, &count, &bytes);
+    }
+    logf("[inventory] total: %d plugins, %llu bytes", count, static_cast<unsigned long long>(bytes));
+}
+
 void load_vise() {
+    log_plugin_inventory();
     static uint8_t base;
     int found = 0;
     const auto start = [&] { if (!found++) module_add({"vise_core.dll", "vise_core.dll", &base, 1, nullptr, vise_core_table(), false}); };
