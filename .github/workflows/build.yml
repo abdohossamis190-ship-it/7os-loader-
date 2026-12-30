@@ -27,10 +27,12 @@ jobs:
       - name: Build the loader
         run: |
           sh ./dependencies.sh
+          python3 customize.py
           make PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
+          cp out/consola/vimodloader/VImodloader-*.elf 7osLoader.elf
 
       - uses: actions/upload-artifact@v4
         with:
           name: loader
-          path: out/consola/vimodloader/*.elf
+          path: 7osLoader.elf
           if-no-files-found: error
