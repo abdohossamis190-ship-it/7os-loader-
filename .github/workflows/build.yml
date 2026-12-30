@@ -1,0 +1,36 @@
+name: build-loader
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    env:
+      PS5_PAYLOAD_SDK: ${{ github.workspace }}/../ps5-payload-sdk
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 cmake
+
+      - name: Build the PS5 SDK
+        run: |
+          git clone https://github.com/ps5-payload-dev/sdk.git ../sdk-src
+          cd ../sdk-src
+          git checkout dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
+          make DESTDIR="$PS5_PAYLOAD_SDK" install
+          DESTDIR="$PS5_PAYLOAD_SDK" ./libcxx.sh
+
+      - name: Build the loader
+        run: |
+          sh ./dependencies.sh
+          make PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: loader
+          path: out/consola/vimodloader/*.elf
+          if-no-files-found: error
