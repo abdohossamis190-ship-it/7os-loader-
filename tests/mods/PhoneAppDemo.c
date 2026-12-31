@@ -10,6 +10,9 @@ typedef int BOOL;
 #define PHONE_DEMO_ID 0x70000001u
 #define PHONE_DEMO_LAYER 27
 
+/* Required by MSVC-compatible linkers when a freestanding DLL uses floats. */
+int _fltused = 0;
+
 static uint8_t g_icon[128u * 128u * 4u];
 
 static void phone_demo_main(void) {
