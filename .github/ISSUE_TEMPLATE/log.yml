@@ -1,5 +1,5 @@
 name: Send your log
-description: The mods did not load, or we asked you for the log. Takes a minute.
+description: Attach the loader's automatically captured diagnostic log.
 title: "[Log] "
 labels: [bug]
 body:
@@ -7,11 +7,11 @@ body:
     attributes:
       value: |
         **How to get the log**
-        1. Send the loader, open the game and wait for the VIModLoader message or the problem.
-        2. **Before sending the loader again**, copy `/data/GTAVI-MODS/VIModLoader.log` to your computer or phone, with FTP or a file manager.
-        3. Drag the file into the last box.
+        1. Run 7OS Loader and start the game until the problem happens.
+        2. Copy `/data/7osloader/7OSML.log` from the console using FTP or a file manager.
+        3. Review the file for personal information before attaching it below.
 
-        It lists your firmware, your mods and what the loader did. It does not store your account or network details.
+        The loader records startup and mod-loading messages in this file. Include the complete log where possible, because the lines before the failure often matter.
   - type: input
     id: firmware
     attributes:
@@ -27,21 +27,28 @@ body:
     validations:
       required: true
   - type: input
+    id: loader
+    attributes:
+      label: Loader version
+      placeholder: "beta 0.35"
+    validations:
+      required: true
+  - type: input
     id: jailbreak
     attributes:
       label: Jailbreak and other payloads you run before the loader
-      description: Names and versions, if you know them.
+      description: Names and versions, if known.
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: The message you saw, or a photo. English or Spanish.
+      description: Include the exact on-screen message and what you expected to happen.
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
-      label: Log
-      description: Drag VIModLoader.log here. If you already sent the loader again, attach VIModLoader.log.anterior.log too.
+      label: Diagnostic log
+      description: Attach /data/7osloader/7OSML.log. Review it for personal information first.
     validations:
       required: true
