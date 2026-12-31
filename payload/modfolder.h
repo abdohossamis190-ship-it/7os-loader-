@@ -278,8 +278,10 @@ static int autoload_has(const char* name) {
 }
 
 static int autoload_model_has(const char* name) {
-    if (strncasecmp(name, "mods/", 5)) return 1;
-    const char* const relative = name + 5;
+    const char* relative = !strncasecmp(name, "mods/", 5) ? name + 5 :
+                           !strncasecmp(name, "plugins/", 8) ? name + 8 :
+                           !strncasecmp(name, "packages/", 9) ? name + 9 : 0;
+    if (!relative) return 1;
     const char* const slash = strchr(relative, '/');
     char key[256], stem[256];
     if (slash && slash != relative) {
