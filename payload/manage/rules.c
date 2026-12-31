@@ -10,6 +10,9 @@ __attribute__((format(printf, 1, 2))) static inline int quiet(const char* format
 #include "../tests/fake/nogame.h"
 #endif
 #include "../say.h"
+#ifndef MODS_HOME
+#define MODS_HOME "/data/7osloader"
+#endif
 #define printf quiet
 #ifndef SAVES_DIR
 #define SAVES_DIR ""
