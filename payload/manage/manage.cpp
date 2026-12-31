@@ -18,6 +18,7 @@
 #include <thread>
 
 #include "../convert/store.h"
+#include "../prepare.h"
 #include "../screen/screen_serve.h"
 #include "board.h"
 #include "install.h"
@@ -114,6 +115,11 @@ void auto_set(const Unit& u, bool selected) {
         if (selected) g->auto_mods.insert(key);
         else g->auto_mods.erase(key);
     }
+}
+
+void reset_prepare_autoload() {
+    std::lock_guard<std::mutex> hold(g->quiet);
+    prepare_autoload_reload();
 }
 
 const char* busy() { return g->hooks.busy ? g->hooks.busy() : nullptr; }
@@ -285,16 +291,18 @@ Why obey(const Order& order, std::string* what) {
         const bool old = g->auto_enabled;
         g->auto_enabled = order.verb == Verb::AutoOn;
         if (!auto_load_save()) { g->auto_enabled = old; return "write"; }
+        reset_prepare_autoload();
         return nullptr;
     }
     look_at_mods();
     if (order.verb == Verb::Auto) {
         const Unit* const selected = find(order.id);
-        if (!selected || !selected->home.empty() || selected->kind != Kind::Code) return "gone";
+        if (!selected || !selected->home.empty() || (selected->kind != Kind::Code && selected->kind != Kind::Models)) return "gone";
         const Unit u = *selected;
         const bool old = u.autoload;
         auto_set(u, !old);
         if (!auto_load_save()) { auto_set(u, old); return "write"; }
+        reset_prepare_autoload();
         return nullptr;
     }
     const Unit* const found = find(order.id);
