@@ -460,18 +460,38 @@ int core_gameui(void* out_api, uint32_t api_size) {
     return 1;
 }
 
+template <class T> bool phone_write(T* destination, const T& value) {
+    const auto write = vicehook_fn<int, void*, const void*, uint64_t>("memWrite");
+    return destination && write && write(destination, &value, sizeof value) != 0;
+}
+bool phone_read_text(const char* source, char* out, size_t cap) {
+    if (!source || !out || cap < 2) return false;
+    const auto read = vicehook_fn<int, const void*, void*, uint64_t>("memRead");
+    if (!read) return false;
+    const uint64_t base = reinterpret_cast<uint64_t>(source);
+    for (size_t i = 0; i < cap; ++i) {
+        char ch = 0;
+        if (!read(reinterpret_cast<const void*>(base + i), &ch, 1)) return false;
+        out[i] = ch;
+        if (!ch) return true;
+    }
+    out[cap - 1] = 0;
+    return false;
+}
 /*
  * 7OS-owned VISE phone subset. This is deliberately separate from the
  * upstream Game UI API: only operations backed by the PS5 phone bridge
  * are exposed here.
  */
 VISE_CALL int32_t phone_api_icon_add(const uint8_t* rgba, uint64_t* out) {
-    if (out) *out = 0;
     if (!rgba || !out) return VISE_ERR_INVALID_ARG;
+    const uint64_t empty = 0;
+    if (!phone_write(out, empty)) return VISE_ERR_INVALID_ARG;
     const auto add_icon = vicehook_fn<uint64_t, const uint8_t*>("phoneAppIconAdd");
     if (!add_icon) return VISE_ERR_UNAVAILABLE;
-    *out = add_icon(rgba);
-    return *out ? VISE_OK : VISE_ERR_OUT_OF_MEMORY;
+    const uint64_t icon = add_icon(rgba);
+    if (!icon) return VISE_ERR_OUT_OF_MEMORY;
+    return phone_write(out, icon) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 VISE_CALL int32_t phone_api_app_add(uint32_t id, uint64_t icon) {
     if (!id || !icon) return VISE_ERR_INVALID_ARG;
@@ -486,33 +506,37 @@ VISE_CALL int32_t phone_api_app_remove(uint32_t id) {
     return remove_app(id) ? VISE_OK : VISE_ERR_NOT_FOUND;
 }
 VISE_CALL int32_t phone_api_app_poll(uint32_t id, int32_t* launched) {
-    if (launched) *launched = 0;
     if (!id || !launched) return VISE_ERR_INVALID_ARG;
+    const int32_t empty = 0;
+    if (!phone_write(launched, empty)) return VISE_ERR_INVALID_ARG;
     const auto poll = vicehook_fn<int, uint32_t>("phoneAppPoll");
     if (!poll) return VISE_ERR_UNAVAILABLE;
     const int result = poll(id);
     if (result < 0) return VISE_ERR_NOT_FOUND;
-    *launched = result != 0;
-    return VISE_OK;
+    const int32_t value = result != 0;
+    return phone_write(launched, value) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 VISE_CALL int32_t phone_api_app_shown(uint32_t id, int32_t* shown) {
-    if (shown) *shown = 0;
     if (!id || !shown) return VISE_ERR_INVALID_ARG;
+    const int32_t empty = 0;
+    if (!phone_write(shown, empty)) return VISE_ERR_INVALID_ARG;
     const auto query = vicehook_fn<int, uint32_t>("phoneAppShown");
     if (!query) return VISE_ERR_UNAVAILABLE;
     const int result = query(id);
     if (result < 0) return VISE_ERR_NOT_FOUND;
-    *shown = result;
-    return VISE_OK;
+    const int32_t value = result;
+    return phone_write(shown, value) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 
 VISE_CALL int32_t phone_api_layer_begin(int32_t requested, int32_t* actual) {
-    if (actual) *actual = 0;
     if (requested < 0 || !actual) return VISE_ERR_INVALID_ARG;
+    const int32_t empty = 0;
+    if (!phone_write(actual, empty)) return VISE_ERR_INVALID_ARG;
     const auto begin = vicehook_fn<int, int>("layerBegin");
     if (!begin) return VISE_ERR_UNAVAILABLE;
-    *actual = begin(requested);
-    return *actual > 0 ? VISE_OK : VISE_ERR_OUT_OF_MEMORY;
+    const int32_t layer = begin(requested);
+    if (layer <= 0) return VISE_ERR_OUT_OF_MEMORY;
+    return phone_write(actual, layer) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 VISE_CALL int32_t phone_api_layer_end(void) {
     const auto end = vicehook_fn<void>("layerEnd");
@@ -534,10 +558,11 @@ VISE_CALL int32_t phone_api_draw_rect(float x, float y, float w, float h, uint32
     return VISE_OK;
 }
 VISE_CALL int32_t phone_api_draw_text(const char* text, float x, float y, float size, uint32_t rgba, int32_t align) {
-    if (!text) return VISE_ERR_INVALID_ARG;
+    char safe_text[512];
+    if (!phone_read_text(text, safe_text, sizeof safe_text)) return VISE_ERR_INVALID_ARG;
     const auto draw = vicehook_fn<void, const char*, float, float, float, uint32_t, int>("drawText");
     if (!draw) return VISE_ERR_UNAVAILABLE;
-    draw(text, x, y, size, rgba, align);
+    draw(safe_text, x, y, size, rgba, align);
     return VISE_OK;
 }
 VISE_CALL int32_t phone_api_screen_show(int32_t layer) {
@@ -547,20 +572,22 @@ VISE_CALL int32_t phone_api_screen_show(int32_t layer) {
     return show(layer) ? VISE_OK : VISE_ERR_UNAVAILABLE;
 }
 VISE_CALL int32_t phone_api_screen_open(int32_t* open) {
-    if (open) *open = 0;
     if (!open) return VISE_ERR_INVALID_ARG;
+    const int32_t empty = 0;
+    if (!phone_write(open, empty)) return VISE_ERR_INVALID_ARG;
     const auto query = vicehook_fn<int>("phoneScreenOpen");
     if (!query) return VISE_ERR_UNAVAILABLE;
-    *open = query() != 0;
-    return VISE_OK;
+    const int32_t value = query() != 0;
+    return phone_write(open, value) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 VISE_CALL int32_t phone_api_home_focus(uint32_t* id) {
-    if (id) *id = 0;
     if (!id) return VISE_ERR_INVALID_ARG;
+    const uint32_t empty = 0;
+    if (!phone_write(id, empty)) return VISE_ERR_INVALID_ARG;
     const auto query = vicehook_fn<uint32_t>("phoneHomeFocus");
     if (!query) return VISE_ERR_UNAVAILABLE;
-    *id = query();
-    return VISE_OK;
+    const uint32_t value = query();
+    return phone_write(id, value) ? VISE_OK : VISE_ERR_INVALID_ARG;
 }
 
 const SevenOSVisePhoneApiV1 kPs5PhoneApi = {
@@ -573,9 +600,10 @@ int core_ps5_phone_api(void* out_api, uint32_t api_size) {
     if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;
     const uint32_t written = api_size < sizeof(kPs5PhoneApi)
         ? api_size : static_cast<uint32_t>(sizeof(kPs5PhoneApi));
-    memcpy(out_api, &kPs5PhoneApi, written);
-    static_cast<SevenOSVisePhoneApiV1*>(out_api)->size = written;
-    return 1;
+    SevenOSVisePhoneApiV1 copy = kPs5PhoneApi;
+    copy.size = written;
+    const auto write = vicehook_fn<int, void*, const void*, uint64_t>("memWrite");
+    return write && write(out_api, &copy, written) != 0;
 }
 
 const Row kCoreRows[] = {
