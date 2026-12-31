@@ -179,6 +179,36 @@ std::vector<Unit> rivals(const std::string& name, const std::vector<std::string>
     for (const Unit& u : g->mods) if (same_mod(u, lower(name), modules)) out.push_back(u);
     return out;
 }
+std::string diagnostic_tail() {
+    const char* const paths[] = {"/data/7osloader-report.txt", "/data/7osloader/7OSML.log"};
+    for (const char* path : paths) {
+        FILE* f = fopen(path, "r");
+        if (!f) continue;
+        if (fseek(f, 0, SEEK_END)) { fclose(f); continue; }
+        const long size = ftell(f);
+        const long from = size > (64 << 10) ? size - (64 << 10) : 0;
+        if (fseek(f, from, SEEK_SET)) { fclose(f); continue; }
+        char line[512];
+        if (from) (void)fgets(line, sizeof line, f);
+        std::vector<std::string> found;
+        while (fgets(line, sizeof line, f)) {
+            if (!strstr(line, "[pe][error]") && !strstr(line, "[diagnostic]") &&
+                !strstr(line, "NEEDS ") && !strstr(line, "MISSING") &&
+                !strstr(line, "no tiene") && !strstr(line, "FALTA")) continue;
+            line[strcspn(line, "\r\n")] = 0;
+            found.emplace_back(line);
+            if (found.size() > 24) found.erase(found.begin());
+        }
+        fclose(f);
+        if (!found.empty()) {
+            std::string out;
+            for (const std::string& item : found) out += (out.empty() ? "" : "\n") + item;
+            return out;
+        }
+    }
+    return "No runtime error events recorded in the latest report.";
+}
+
 void publish() {
     std::vector<Row> mods, usb;
     const auto have = [](const Unit& u) {
@@ -190,9 +220,10 @@ void publish() {
     for (const Unit& u : g->mods) mods.push_back({u, u.kind == Kind::Archive ? have(u) : ""});
     for (const Unit& u : g->on_usb) usb.push_back({u, have(u)});
     const uint64_t free = room();
+    const std::string diagnostics = diagnostic_tail();
     std::lock_guard<std::mutex> hold(g->lock);
     g->board.mods = std::move(mods), g->board.usb = std::move(usb);
-    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true, g->board.auto_enabled = g->auto_enabled;
+    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true, g->board.auto_enabled = g->auto_enabled, g->board.diagnostics = diagnostics;
     changed();
 }
 void look_at_all() {
