@@ -223,11 +223,13 @@ uint64_t phone_screen_view(int32_t id) {
 PhoneTarget phone_screen_last() { return g_last; }
 
 void phone_screen_paint() {
-    const bool page = page_sheet_sync(), layer = g_shown && layer_exists(g_shown);
-    if (!vp::phone_open()) {
-        // Keep the selected app layer alive through the handset-close
-        // transition. The plugin owns its lifetime and clears it when the
-        // player returns to the phone home screen.
+    const bool open = vp::phone_open();
+    const bool page = open && page_sheet_sync();
+    const bool layer = g_shown && layer_exists(g_shown);
+    // The game closes its handset UI while transitioning into a selected
+    // phone app. Keep rendering an active app layer into the phone texture
+    // during that transition instead of dropping it with the home UI.
+    if (!open && !layer) {
         ui_pass_repeat(0);
         return;
     }
@@ -266,7 +268,7 @@ void phone_screen_paint() {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(0);
-    } else if (!repeat_pass || g_missing > kPanelAfter) {
+    } else if (open && (!repeat_pass || g_missing > kPanelAfter)) {
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
         if (page) draw_page(v.right - w, v.top, w, v.height);
