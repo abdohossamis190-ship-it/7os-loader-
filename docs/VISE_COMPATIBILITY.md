@@ -39,6 +39,17 @@ AuxVI is a useful first compatibility target, but it is not just a generic VISE 
 
 The current PS5 build deliberately reports the Game UI backend as unavailable. It must not advertise AuxVI or Spotify as working until the game UI functions, radio integration, and audio backend have real PS5 implementations and pass runtime testing.
 
+## PS5 implementation findings
+
+The existing phone-icon path is a useful reference implementation, but it is not yet a drop-in VISE Game UI backend:
+
+- `host/ui/app_icons.cpp` currently accepts BC7-compressed 128x128 icons, allocates from a fixed 16-icon atlas, and publishes that atlas through the GTA picture-store hook. The atlas is written while the phone is open and restored when it closes.
+- VISE `picture_rgba` accepts named RGBA8 images with caller-supplied dimensions. Supporting it requires a separate bounded image registry, RGBA-to-BC7 conversion, stable name-to-picture records, texture lifetime management, and a publication path that is not tied to the phone being open. Reusing the fixed phone atlas unchanged would impose the wrong size, capacity, naming, and lifetime rules.
+- `host/core/phone.cpp` already resolves phone tile labels through the game's label-text function. That is a read path for phone labels, not a general text-override mechanism. It does not currently provide VISE `text_set` or `text_clear` semantics.
+- The game label lookup is supplied as a build-specific address. Before hooking it, the implementation must establish the exact PS5 function signature, calling convention, thread constraints, return-string lifetime, and safe handling of hashes owned by the title or VISE.
+
+Accordingly, neither `picture_rgba` nor `text_set`/`text_clear` is enabled by this discovery alone. The next safe implementation step is to build and test the bounded RGBA image registry and conversion path independently, then connect it to the verified PS5 picture-store publication mechanism. Text overrides remain blocked until the label lookup hook contract is verified.
+
 ## How new plugins will be evaluated
 
 For each candidate plugin:
