@@ -250,87 +250,16 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", mod_file_base(f->name));
 }
 
-static int g_autoload_read = 0, g_autoload_on = 0, g_autoload_count = 0;
-static char* g_autoload_names[4096];
-
-static void autoload_read(void) {
-    if (g_autoload_read) return;
-    g_autoload_read = 1;
-    FILE* f = fopen(MODS_HOME "-autoload.cfg", "r");
-    if (!f) return;
-    char line[256];
-    if (fgets(line, sizeof line, f)) g_autoload_on = line[0] == '1';
-    while (g_autoload_count < (int)(sizeof g_autoload_names / sizeof g_autoload_names[0]) &&
-           fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\r\n")] = 0;
-        if (*line) {
-            char* const copy = strdup(line);
-            if (!copy) break;
-            g_autoload_names[g_autoload_count++] = copy;
-        }
-    }
-    fclose(f);
-}
-static void autoload_reset(void) {
-    for (int i = 0; i < g_autoload_count; i++) free(g_autoload_names[i]);
-    g_autoload_count = 0, g_autoload_on = 0, g_autoload_read = 0;
-}
-static int autoload_enabled(void) {
-    autoload_read();
-    return g_autoload_on;
-}
-static int autoload_has(const char* name) {
-    autoload_read();
-    for (int i = 0; i < g_autoload_count; i++)
-        if (!strcasecmp(g_autoload_names[i], name)) return 1;
-    return 0;
-}
-
-static int autoload_model_has(const char* name) {
-    const char* relative = !strncasecmp(name, "mods/", 5) ? name + 5 :
-                           !strncasecmp(name, "plugins/", 8) ? name + 8 :
-                           !strncasecmp(name, "packages/", 9) ? name + 9 : 0;
-    if (!relative) return 1;
-    const char* slash = strchr(relative, '/');
-    if (slash && slash != relative &&
-        (!strncasecmp(relative, "mods", (size_t)(slash - relative)) ||
-         !strncasecmp(relative, "plugins", (size_t)(slash - relative)) ||
-         !strncasecmp(relative, "packages", (size_t)(slash - relative)) ||
-         !strncasecmp(relative, "scripts", (size_t)(slash - relative)))) {
-        relative = slash + 1;
-        slash = strchr(relative, '/');
-    }
-    char key[256], stem[256];
-    if (slash && slash != relative) {
-        const size_t n = (size_t)(slash - relative);
-        if (n >= sizeof stem) return 0;
-        memcpy(stem, relative, n);
-        stem[n] = 0;
-        snprintf(key, sizeof key, "model:%s", stem);
-        return autoload_has(key);
-    }
-    snprintf(stem, sizeof stem, "%s", mod_file_base(relative));
-    char* const dot = strrchr(stem, '.');
-    if (dot) *dot = 0;
-    snprintf(key, sizeof key, "model:%s", stem);
-    return autoload_has(key) || autoload_has("model:/modelos");
-}
-
 static void mods_choose(struct ModSet* s) {
-    const int auto_only = autoload_enabled();
     struct ModFile** const line = malloc(sizeof *line * (size_t)(s->count + 1));
     uint64_t bytes = 0;
     int n = 0, kept = 0;
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
-        // Auto-Load OFF preserves normal loading for mods in the active mods folder.
-        // Auto-Load ON restricts loading to the explicitly selected mods.
         if (is_mod_file(f->name)) {
             const char* const dll = mod_file_base(f->name);
-            if (auto_only && !autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
             mods_dll(s, f);
         }
-        else if (auto_only && !autoload_model_has(f->name)) { f->where = MOD_OUT; s->skipped++; continue; }
         else if (f->view.front || f->loose || is_picture(f->name) || f->size > VP_KEEP_FILE || !line) f->where = MOD_DISK;
         else line[n++] = f;
         if (is_mod_file(f->name) && f->where == MOD_KEEP) bytes += f->size, kept++;
