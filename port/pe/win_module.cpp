@@ -370,7 +370,7 @@ bool mod_id_of(const Module& m, char out[kPathMax]) {
     const size_t n = static_cast<size_t>(end - start);
     if (!n || n >= kPathMax) return false;
     memcpy(out, start, n);
-    out[n] = '\\0';
+    out[n] = '\0';
     return true;
 }
 bool prior_mod_id(int before, const char* id) {
@@ -399,7 +399,7 @@ VP_MS uint32_t SevenOS_GetModId(uint32_t index, char* out, uint32_t capacity) {
         memcpy(out, id, n + 1);
         return static_cast<uint32_t>(n);
     }
-    out[0] = '\\0';
+    out[0] = '\0';
     return 0;
 }
 VP_MS void* SevenOS_FindMod(const char* id) {
