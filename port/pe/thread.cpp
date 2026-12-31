@@ -18,6 +18,7 @@
 #include "pc_world.h"
 #include "turn.h"
 #include "win.h"
+#include "win_com.h"
 #include "win_gdi.h"
 
 extern "C" int gettimeofday(void* tv, void* zone);
@@ -143,6 +144,7 @@ void free_tls(Thread* t) {
 }
 
 void finish(Thread* t) {
+    com_thread_detach(t);
     tell_images(kDetach);
     free_tls(t);
     t->done = true;
