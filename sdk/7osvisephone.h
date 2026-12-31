@@ -49,8 +49,14 @@ typedef struct SevenOSVisePhoneApiV1 {
 } SevenOSVisePhoneApiV1;
 
 /* Link against the VISE core import library (module name: vise_core.dll). */
+#ifdef __cplusplus
+extern "C" {
+#endif
 SEVENOS_VISE_PHONE_IMPORT int32_t SEVENOS_VISE_PHONE_CALL
 vise_core_get_ps5_phone_api_v1(void* out_api, uint32_t api_size);
+#ifdef __cplusplus
+}
+#endif
 
 #undef SEVENOS_VISE_PHONE_IMPORT
 #undef SEVENOS_VISE_PHONE_CALL
