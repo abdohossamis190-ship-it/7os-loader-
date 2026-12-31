@@ -60,8 +60,16 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
     int32_t open = 0;
     uint32_t home_focus = 0;
     if (g_phone.screen_open(&open) != VISE_OK || !open ||
-        g_phone.home_focus(&home_focus) != VISE_OK || home_focus != 0)
+        g_phone.home_focus(&home_focus) != VISE_OK || home_focus != 0) {
         g_phone.screen_show(0);
+        // The layer is only needed while this app is displayed. Free it when
+        // returning to the home grid or closing the phone, then recreate it
+        // on the next launch.
+        if (g_layer) {
+            g_phone.layer_free((int32_t)g_layer);
+            g_layer = 0;
+        }
+    }
 }
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
