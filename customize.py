@@ -398,6 +398,38 @@ edit("payload/loader.c", [
 
 PATH = "payload/manage/manage.cpp"
 
+DIAGNOSTICS = r"""std::string diagnostic_tail() {
+    const char* const paths[] = {"/data/7osloader-report.txt", "/data/7osloader/7OSML.log"};
+    for (const char* path : paths) {
+        FILE* f = fopen(path, "r");
+        if (!f) continue;
+        if (fseek(f, 0, SEEK_END)) { fclose(f); continue; }
+        const long size = ftell(f);
+        const long from = size > (64 << 10) ? size - (64 << 10) : 0;
+        if (fseek(f, from, SEEK_SET)) { fclose(f); continue; }
+        char line[512];
+        if (from) (void)fgets(line, sizeof line, f);
+        std::vector<std::string> found;
+        while (fgets(line, sizeof line, f)) {
+            if (!strstr(line, "[pe][error]") && !strstr(line, "[diagnostic]") &&
+                !strstr(line, "NEEDS ") && !strstr(line, "MISSING") &&
+                !strstr(line, "no tiene") && !strstr(line, "FALTA")) continue;
+            line[strcspn(line, "\r\n")] = 0;
+            found.emplace_back(line);
+            if (found.size() > 24) found.erase(found.begin());
+        }
+        fclose(f);
+        if (!found.empty()) {
+            std::string out;
+            for (const std::string& item : found) out += (out.empty() ? "" : "\n") + item;
+            return out;
+        }
+    }
+    return "No runtime error events recorded in the latest report.";
+}
+
+""" 
+
 TIDY = r"""std::string tidy_name(std::string name) {
     bool start = true;
     for (char& c : name) {
@@ -418,11 +450,11 @@ def swap(a, b):
         raise SystemExit("customize_usb.py: not found: " + a)
     s = s.replace(a, b)
 
-swap("void publish() {\n", "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
-swap("    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n",
+swap("void publish() {\n", DIAGNOSTICS + "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
+swap("    const uint64_t free = room();\n",
      "    for (std::vector<Row>* list : {&mods, &usb})\n"
      "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
-     "    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n")
+     "    const uint64_t free = room();\n")
 swap("void run() {\n", TIDY + "void run() {\n")
 open(PATH, "w", encoding="utf-8").write(s)
 print("USB catalogue-only mode ready; manual install required")
