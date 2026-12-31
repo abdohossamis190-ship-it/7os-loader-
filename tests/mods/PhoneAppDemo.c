@@ -8,12 +8,11 @@ typedef int BOOL;
 #include "7osphoneapi.h"
 
 #define PHONE_DEMO_ID 0x70000001u
-#define PHONE_DEMO_LAYER 27
-
 /* Required by MSVC-compatible linkers when a freestanding DLL uses floats. */
 int _fltused = 0;
 
 static uint8_t g_icon[128u * 128u * 4u];
+static int g_layer;
 
 static void phone_demo_main(void) {
     for (uint32_t y = 0; y < 128u; ++y) {
@@ -32,13 +31,17 @@ static void phone_demo_main(void) {
 
     for (;;) {
         if (phoneAppPoll(PHONE_DEMO_ID) == 1) {
-            if (layerBegin(PHONE_DEMO_LAYER)) {
+            // layerBegin(0) allocates a free layer on first launch; later
+            // calls reopen that same layer and clear its previous contents.
+            const int layer = layerBegin(g_layer);
+            if (layer > 0) {
+                g_layer = layer;
                 drawRect(0.0f, 0.0f, 1.0f, 1.0f, 0xFF101820u);
                 drawRect(0.08f, 0.12f, 0.84f, 0.20f, 0xFF2464DCu);
                 drawText("7OS VISE phone test", 0.50f, 0.19f, 0.055f, 0xFFFFFFFFu, 1);
                 drawText("Launch event received", 0.50f, 0.52f, 0.040f, 0xFFE6EDF3u, 1);
                 layerEnd();
-                phoneScreenShow(PHONE_DEMO_LAYER);
+                phoneScreenShow(g_layer);
             }
         }
 
