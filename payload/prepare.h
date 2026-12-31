@@ -19,6 +19,7 @@ enum PrepareState {
     PREPARE_BAD,
 };
 void prepare_begin(const struct PrepareHooks* hooks, const char* store);
+void prepare_autoload_reload(void);
 enum PrepareState prepare_look(const char* const* roots, int count, int may_work);
 const char* prepare_folder(int i, int* over);
 int prepare_refused(const char* path);
