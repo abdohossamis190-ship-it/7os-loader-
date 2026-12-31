@@ -83,6 +83,18 @@ jobs:
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 \
             /out:PhoneAppDemo.dll /tmp/PhoneAppDemo.obj /tmp/ViceHook.lib
 
+      - name: Build VISE phone API integration plugin
+        run: |
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -c tests/vise_core_import_stub.c -o /tmp/vise_core_import_stub.obj
+          lld-link-18 /dll /noentry /nodefaultlib /machine:x64 \
+            /def:tests/vise_core.def /out:/tmp/vise_core.dll /implib:/tmp/vise_core.lib \
+            /tmp/vise_core_import_stub.obj
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -Iref/vise/sdk/include -Isdk -c tests/mods/VisePhonePlugin.c -o /tmp/VisePhonePlugin.obj
+          lld-link-18 /dll /noentry /nodefaultlib /machine:x64 \
+            /out:VisePhonePlugin.dll /tmp/VisePhonePlugin.obj /tmp/vise_core.lib
+
       - name: Build two-mod API integration test
         run: |
           mkdir -p test-mods/TestModA test-mods/TestModB

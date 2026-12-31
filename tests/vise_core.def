@@ -1,0 +1,3 @@
+LIBRARY vise_core.dll
+EXPORTS
+    vise_core_get_ps5_phone_api_v1
