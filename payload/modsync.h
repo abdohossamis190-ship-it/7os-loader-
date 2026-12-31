@@ -39,7 +39,7 @@ static void sevenos_sync_remove_tree(const char* path) {
             closedir(d);
         }
         rmdir(path);
-    } else if (S_ISREG(st.st_mode)) unlink(path);
+    } else unlink(path);
 }
 
 static int sevenos_sync_copy_file(const char* from, const char* to) {
