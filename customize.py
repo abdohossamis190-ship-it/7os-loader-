@@ -547,10 +547,10 @@ static int undo_new(const char* mods, const char* off, const char* list) {
     return moved;
 }
 /* Writes to the log which DLLs each loose 64-bit mod asks Windows for. Information only. */
-static uint32_t pe_u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
-static long pe_at(const uint8_t* sec, int n, uint32_t rva) {
+static uint32_t sync_pe_u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static long sync_pe_at(const uint8_t* sec, int n, uint32_t rva) {
     for (int i = 0; i < n; i++, sec += 40) {
-        const uint32_t va = pe_u32(sec + 12), size = pe_u32(sec + 16), raw = pe_u32(sec + 20);
+        const uint32_t va = sync_pe_u32(sec + 12), size = sync_pe_u32(sec + 16), raw = sync_pe_u32(sec + 20);
         if (rva >= va && rva - va < size) return (long)(raw + (rva - va));
     }
     return -1;
@@ -560,19 +560,19 @@ static void log_imports(const char* path, const char* mod) {
     if (!f) return;
     uint8_t h[4096], opt[240], sec[96 * 40], row[32];
     if (fread(h, 1, 64, f) != 64 || h[0] != 'M' || h[1] != 'Z') goto end;
-    const long pe = (long)pe_u32(h + 60);
+    const long pe = (long)sync_pe_u32(h + 60);
     if (fseek(f, pe, SEEK_SET) || fread(h, 1, 24, f) != 24 || memcmp(h, "PE\0\0", 4)) goto end;
     const int n = h[6] | h[7] << 8, optsize = h[20] | h[21] << 8;
     if (n > 96 || optsize < 240 || fread(opt, 1, 240, f) != 240 || (opt[0] | opt[1] << 8) != 0x20b) goto end;
     if (fseek(f, pe + 24 + optsize, SEEK_SET) || fread(sec, 40, (size_t)n, f) != (size_t)n) goto end;
     for (int kind = 0; kind < 2; kind++) { /* imports, then delay-loaded imports */
-        const uint32_t dir = pe_u32(opt + 112 + 8 * (kind ? 13 : 1));
+        const uint32_t dir = sync_pe_u32(opt + 112 + 8 * (kind ? 13 : 1));
         const int size = kind ? 32 : 20, name_at = kind ? 4 : 12;
-        long at = dir ? pe_at(sec, n, dir) : -1;
+        long at = dir ? sync_pe_at(sec, n, dir) : -1;
         for (int i = 0; at >= 0 && i < 100; i++) {
             if (fseek(f, at + (long)i * size, SEEK_SET) || fread(row, 1, (size_t)size, f) != (size_t)size) break;
-            const uint32_t rva = pe_u32(row + name_at);
-            const long where = rva ? pe_at(sec, n, rva) : -1;
+            const uint32_t rva = sync_pe_u32(row + name_at);
+            const long where = rva ? sync_pe_at(sec, n, rva) : -1;
             char name[64] = "";
             if (where < 0 || fseek(f, where, SEEK_SET) || !fread(name, 1, sizeof name - 1, f)) break;
             printf("mods: %s asks for %s%s\n", mod, name, kind ? " (when needed)" : "");
