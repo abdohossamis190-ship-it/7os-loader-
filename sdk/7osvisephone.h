@@ -20,7 +20,7 @@
 
 #if defined(_MSC_VER)
 #define SEVENOS_VISE_PHONE_IMPORT __declspec(dllimport)
-#elif defined(__GNUC__) && defined(__x86_64__)
+#elif defined(__GNUC__) && defined(_WIN32)
 #define SEVENOS_VISE_PHONE_IMPORT __attribute__((dllimport))
 #else
 #define SEVENOS_VISE_PHONE_IMPORT
