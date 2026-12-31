@@ -336,7 +336,17 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     }
     store(g_home_focus, 0u);
     const uint32_t focused = load(g_focus);
-    const bool selected_home = focused != 0u && param == focused &&
+    // The selected-message parameter is not guaranteed to repeat the focused
+    // tile ID on every phone build. The focus event is the authoritative tile
+    // identity; require it to still be the most recently focused registered
+    // app, then queue that app's launch.
+    bool selected_app = false;
+    {
+        const Guard guard;
+        for (int i = 0; guard.held && i < g_app_count; i++)
+            if (g_apps[i].id == focused) { selected_app = true; break; }
+    }
+    const bool selected_home = selected_app && focused != 0u &&
                                param != kTempExitScreen && load(g_last_focus) == focused;
     store(g_select_focus, focused);
     store(g_select_item, param);
@@ -351,9 +361,18 @@ void on_peek(NativeCtx* ctx, uint64_t) {
                 if (app.launches != UINT32_MAX) ++app.launches;
                 app.last_event = ctx->args[1];
                 app.last_index = index;
+                if (g_log) {
+                    char line[112];
+                    snprintf(line, sizeof line, "movil: launch queued app=%u event=%u index=%u", focused, event, index);
+                    g_log(line);
+                }
             }
             break;
         }
+    } else if (g_log) {
+        char line[112];
+        snprintf(line, sizeof line, "movil: selection not mapped focus=%u item=%u event=%u", focused, param, event);
+        g_log(line);
     }
     store(g_select, true);
 }
