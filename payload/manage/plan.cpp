@@ -16,9 +16,20 @@ int depth_of(const std::string& folder) { return folder.empty() ? 0 : 1 + static
 bool below(const std::string& name, const std::string& folder) {
     return folder.empty() || (name.size() > folder.size() && !name.compare(0, folder.size(), folder) && name[folder.size()] == '/');
 }
+bool is_part_folder(const std::string& name) {
+    if (name.compare(0, 5, ".part")) return false;
+    const std::string number = name.substr(5);
+    return !number.empty() && number.find_first_not_of("0123456789") == std::string::npos;
+}
 bool is_junk(const std::string& name) {
     const std::string base = base_of(name);
-    return base[0] == '.' || name.find("/.") != std::string::npos || !name.compare(0, 9, "__MACOSX/") || !strcasecmp(base.c_str(), "thumbs.db") || !strcasecmp(base.c_str(), "desktop.ini");
+    if (base.empty() || (base[0] == '.' && !is_part_folder(base))) return true;
+    for (size_t at = name.find("/."); at != std::string::npos; at = name.find("/.", at + 1)) {
+        const size_t start = at + 1, end = name.find('/', start);
+        const std::string component = name.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        if (!is_part_folder(component)) return true;
+    }
+    return !name.compare(0, 9, "__MACOSX/") || !strcasecmp(base.c_str(), "thumbs.db") || !strcasecmp(base.c_str(), "desktop.ini");
 }
 
 std::string common_folder(const std::vector<Leaf>& leaves) {
