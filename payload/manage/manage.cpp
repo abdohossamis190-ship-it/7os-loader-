@@ -29,7 +29,7 @@ using namespace manage;
 using Clock = std::chrono::steady_clock;
 using std::chrono::milliseconds;
 
-constexpr ManagePaths kConsole = {"/data/GTAVI-MODS", "/data/GTAVI-MODS-apagados", "/mnt/usb%d", 8, "/data/viceport/saves", "/data/viceport/saves-old"};
+constexpr ManagePaths kConsole = {"/data/7osloader/mods", "/data/7osloader/mods-apagados", "/mnt/usb%d/7osloader", 8, "/data/viceport/saves", "/data/viceport/saves-old"};
 constexpr milliseconds kTurn{50}, kLookEvery{2000}, kPatience{3000};
 constexpr size_t kStack = 1 << 20;
 constexpr uint64_t kSpare = uint64_t{1} << 30;
