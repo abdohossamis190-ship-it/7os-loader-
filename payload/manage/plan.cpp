@@ -101,8 +101,12 @@ std::string safe_folder(const std::string& name) {
 bool plan_place(const Plan& p, const std::string& name, std::string* to) {
     if (is_junk(name) || !below(name, p.strip)) return false;
     *to = p.strip.empty() ? name : name.substr(p.strip.size() + 1);
+    // The installed mod already gets its own directory (mods/<mod-name>).
+    // Strip a redundant package-level mods/ or asi/ prefix instead of
+    // creating mods/<mod-name>/mods/... or mods/<mod-name>/asi/....
     const size_t first = to->find('/');
-    if (p.put.empty() && first != std::string::npos && is_mods(to->substr(0, first))) *to = "mods" + to->substr(first);
+    if (p.put.empty() && first != std::string::npos && is_mods(to->substr(0, first)))
+        *to = to->substr(first + 1);
     *to = p.put + *to;
     return true;
 }
