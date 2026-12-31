@@ -331,32 +331,6 @@ button.main:hover,button.lit:hover { background:linear-gradient(110deg,#ff315c,#
 .mods .row .switch[aria-pressed='true']::after {
   content:'ON'; left:.9rem; right:auto; color:#b8f2ff; text-align:left;
 }
-.mods .row .auto-switch { border-style:dashed; }
-.mods .row .auto-switch::after { content:'AUTO OFF'; right:.55rem; font-size:.7rem; letter-spacing:.06em; }
-.mods .row .auto-switch[aria-pressed='true']::after { content:'AUTO'; left:.72rem; right:auto; }
-.mods .row .switch:focus-visible, .mods .auto-master:focus-visible {
-  outline:2px solid #b8f2ff; outline-offset:3px;
-}
-.mods .auto-master {
-  display:flex; align-items:center; justify-content:flex-start;
-  padding-left:1.5rem; padding-right:5.6rem;
-  border-radius:2rem; letter-spacing:.08em;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 .45rem 1.4rem rgba(0,0,0,.28);
-}
-.mods .auto-master::before {
-  top:.55rem; right:.55rem; width:3.05rem; height:3.05rem;
-  background:linear-gradient(145deg,#dce8f7,#8195b2);
-}
-.mods .auto-master::after {
-  content:'DISABLED'; right:4.15rem; top:1.55rem;
-  font-size:.72rem; letter-spacing:.09em;
-}
-.mods .auto-master[aria-pressed='true']::after {
-  content:'ACTIVE'; color:#b8f2ff;
-}
-.mods .auto-master[aria-pressed='true']::before {
-  transform:translateX(-4.05rem);
-}
 .mods .row > button:last-child { border-radius:.75rem; }
 .mods .row .install-action { border-radius:.75rem; }
 @media (prefers-reduced-motion:reduce) {
@@ -380,7 +354,7 @@ button.main:hover,button.lit:hover { background:linear-gradient(110deg,#ff315c,#
     <p class="foot"><span data-text="once"></span><small id="summary"></small></p><button class="home main" data-text="home"></button></section>
   <section class="view failed"><div class="trouble"><h1 data-text="failed"></h1><p id="message"></p></div><p class="foot" data-text="retry"></p><button class="home main" data-text="home"></button></section>
   <section class="view lost"><div class="trouble"><h1 data-text="lost"></h1><p data-text="lostWhy"></p></div><p class="foot" data-text="lostReady"></p></section>
-  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="auto-master" id="autoMaster" type="button"></button><button class="corner main" id="toUsb" data-text="toUsb"></button>
+  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button>
     <div class="list" id="modsList"></div><p class="empty" id="modsEmpty"></p></section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
@@ -424,9 +398,6 @@ var T = {
   eraseReset: 'If it stopped working, “Reset” clears its settings and progress and keeps the mod.',
   resetDone: function (name) { return name + ' will start from scratch.'; },
   againAsk: function (name) { return 'You already have ' + name; }, againWhy: 'If you replace it, the one you have now will be deleted and this can’t be undone.',
-  autoLoad: 'Auto-Load', autoOn: 'Auto-Load: ON', autoOff: 'Auto-Load: OFF',
-  autoChanged: function (name, on) { return name + (on ? ' added to Auto-Load for the next launch.' : ' removed from Auto-Load for the next launch.'); },
-  autoEnabled: 'Auto-Load enabled. Only selected mods will load next time GTA VI starts.', autoDisabled: 'Auto-Load disabled. All enabled mods can load next time GTA VI starts.',
   installed: function (name) { return 'Installed successfully: ' + name + '.'; }, erased: function (name) { return name + ' was deleted.'; },
   thenModels: 'Its models will be prepared next: it starts by itself in a few seconds.',
   checking: 'Checking that it is fine', copying: 'Don’t unplug the USB drive or turn off the console.', waiting: 'It has been copied. It will be put in place as soon as possible.',
@@ -695,13 +666,9 @@ function showMod(row, m) {
     main.style.display = '';
     showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
   }
-  var auto = row.childNodes[2], canAuto = (m.kind === 'code' || m.kind === 'models') && !m.live;
-  auto.style.display = canAuto ? '' : 'none';
-  if (canAuto) showButton(auto, T.autoLoad, 'switch auto-switch', can, T.autoLoad + ' ' + nameOf(m), !!m.autoload);
-  showButton(row.childNodes[3], T.erase, '', can, nameOf(m));
+  showButton(row.childNodes[2], T.erase, '', can, nameOf(m));
 }
 function pressMod(m) { if (m.kind === 'zip' || m.why === 'zip_inside') install(m); else order(m.on ? 'off' : 'on', m); }
-function pressAuto(m) { order('auto', m); }
 function showDrive(row, m) {
   var text = m.why ? because(m.why, m.what) : m.live ? T.live : m.have === 'on' ? T.haveOn : m.have === 'off' ? T.haveOff : about(m);
   showRow(row, m, m.why, text, m.why);
@@ -734,11 +701,7 @@ function render() {
   else if (lack) note('modsNote', T.lacking(lack), 'warn');
   else note('modsNote', !mods.ready ? T.looking : mods.mods.length ? T.status(on, bytes(mods.free)) : '');
   note('usbNote', mods.busy ? clean(mods.busy) : mods.usb.length ? T.usbNote : '', mods.busy ? 'warn' : '');
-  showList('modsList', mods.mods, [pressMod, pressAuto, erase], showMod);
-  var master = $('autoMaster');
-  put(master, mods.autoEnabled ? T.autoOn : T.autoOff);
-  master.setAttribute('aria-pressed', mods.autoEnabled ? 'true' : 'false');
-  master.setAttribute('aria-disabled', mods.busy ? 'true' : 'false');
+  showList('modsList', mods.mods, [pressMod, erase], showMod);
   showList('usbList', mods.usb, [install], showDrive);
   empty('modsEmpty', mods.ready && !mods.mods.length ? T.noMods : null);
   empty('usbEmpty', mods.usb.length || !mods.ready ? null : mods.drives ? T.noneUsb : T.noUsb);
@@ -755,9 +718,6 @@ function settle() {
   if (op.stage === 'failed' && op.why !== 'stopped') { trouble(because(op.why, op.what)); return; }
   if (op.stage === 'done' && job.verb === 'delete') flash = { text: T.erased(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && job.verb === 'reset') flash = { text: T.resetDone(shortName(job.name)), until: Date.now() + FLASH_MS };
-  if (op.stage === 'done' && job.verb === 'auto') { var selected = mods.mods.filter(function (m) { return m.id === job.id; })[0]; flash = { text: T.autoChanged(shortName(job.name), !!(selected && selected.autoload)), until: Date.now() + FLASH_MS }; }
-  if (op.stage === 'done' && job.verb === 'auto-on') flash = { text: T.autoEnabled, until: Date.now() + FLASH_MS };
-  if (op.stage === 'done' && job.verb === 'auto-off') flash = { text: T.autoDisabled, until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && (job.verb === 'install' || job.verb === 'replace')) flash = { text: T.installed(shortName(job.name)) + (job.models ? ' ' + T.thenModels : ''), until: Date.now() + FLASH_MS };
   if (wanted === 'work') goHome();
 }
@@ -812,7 +772,6 @@ document.addEventListener('keydown', function (e) {
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
 press('usbBack', goHome);
-press('autoMaster', function () { order(mods.autoEnabled ? 'auto-off' : 'auto-on', { id: 0, name: 'Auto-Load' }); });
 press('workStop', function () { request('POST', '/do', 'stop 0', function () {}); });
 [].forEach.call(document.querySelectorAll('.home'), function (b) { b.type = 'button'; b.addEventListener('click', function () { dismissed = lastRun; setView(wanted); }); });
 
