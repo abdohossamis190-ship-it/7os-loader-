@@ -241,7 +241,11 @@ VP_MS ULONG audio_client_release(AudioClient* a) {
     return refs;
 }
 VP_MS HRESULT audio_initialize(AudioClient* a, int share, DWORD flags, int64_t duration, int64_t, const WaveFormat* wf, const ComGuid*) {
+    constexpr DWORD kEventCallback = 0x00040000u;
     if (a->initialized || !wf || (share != 0 && share != 1) || (flags & ~0x0008007Fu)) return kInvalidArgument;
+    // Event-driven streams require a functioning event signal path. Do not accept
+    // the flag until SetEventHandle and completion signalling are implemented.
+    if (flags & kEventCallback) return kNotImplemented;
     SoundFormat sf;
     if (!wave_format(wf, &sf)) return static_cast<HRESULT>(0x88890008u);
     if (!host_sound()) return kNotFound;
@@ -302,17 +306,19 @@ VP_MS HRESULT audio_period(AudioClient*, int64_t* def, int64_t* min) {
 }
 VP_MS HRESULT audio_start(AudioClient* a) {
     if (!a->initialized) return static_cast<HRESULT>(0x88890001u);
+    if (a->started) return static_cast<HRESULT>(0x88890005u);
     a->started = true; sound_run(a->voice, true); return S_OK;
 }
 VP_MS HRESULT audio_stop(AudioClient* a) {
     if (!a->initialized) return static_cast<HRESULT>(0x88890001u);
+    if (!a->started) return static_cast<HRESULT>(0x88890005u);
     a->started = false; sound_run(a->voice, false); return S_OK;
 }
 VP_MS HRESULT audio_reset(AudioClient* a) {
     if (!a->initialized || a->started) return static_cast<HRESULT>(0x88890005u);
     sound_flush(a->voice); audio_collect(a); return S_OK;
 }
-VP_MS HRESULT audio_event(AudioClient*, void*) { return kNotImplemented; }
+VP_MS HRESULT audio_event(AudioClient*, void* event) { return event ? kNotImplemented : kPointer; }
 VP_MS HRESULT render_query(AudioRenderClient* r, const ComGuid* iid, void** out) {
     if (!out) return kPointer; *out = nullptr;
     if (!same_guid(iid,kIidUnknown) && !same_guid(iid,kIidAudioRenderClient)) return kNoInterface;
