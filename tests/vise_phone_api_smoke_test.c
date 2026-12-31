@@ -11,5 +11,6 @@ int seven_os_vise_phone_api_smoke_test(const SevenOSVisePhoneApiV1* api) {
     return api && api->size >= sizeof(*api) &&
            api->version == SEVENOS_VISE_PHONE_API_VERSION && api->available &&
            api->icon_add && api->app_add && api->app_remove && api->app_poll &&
-           api->app_shown && api->layer_begin && api->layer_end && api->layer_free &&\n           api->draw_rect && api->draw_text && api->screen_show && api->screen_open && api->home_focus;
+           api->app_shown && api->layer_begin && api->layer_end && api->layer_free &&
+           api->draw_rect && api->draw_text && api->screen_show && api->screen_open && api->home_focus;
 }
