@@ -62,12 +62,15 @@ std::unique_ptr<State> g;
 
 std::string auto_path() { return g->folders.mods + "-autoload.cfg"; }
 std::vector<std::string> auto_keys(const Unit& u) {
-    // Include DLLs discovered inside mod folders as well as root-level pieces.
+    // Save exact DLL basenames plus model-source names so one mod toggle
+    // controls both its code and its prepared model packs.
     std::vector<std::string> keys;
     for (const std::string& module : u.modules)
         if (rules_is_code(module.c_str())) keys.push_back(lower(base_of(module)));
     for (const std::string& piece : u.pieces)
         if (rules_is_code(piece.c_str())) keys.push_back(lower(base_of(piece)));
+    if (!u.key.empty()) keys.push_back("model:" + lower(u.key));
+    if (!u.name.empty()) keys.push_back("model:" + lower(u.name));
     if (keys.empty() && !u.key.empty()) keys.push_back(lower(u.key));
     std::sort(keys.begin(), keys.end());
     keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
