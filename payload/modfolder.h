@@ -155,7 +155,7 @@ static void mods_walk(struct ModSet* s, const char* path, const char* as, int de
         struct stat st;
         const int long_path = snprintf(full, sizeof full, "%s/%s", path, names[i]) >= (int)sizeof full;
         const int long_name = snprintf(name, sizeof name, "%s%s", as, *as ? names[i] : root_as(names[i])) >= (int)sizeof name;
-        if (long_path || long_name || stat(full, &st)) { s->skipped++; continue; }
+        if (long_path || long_name || lstat(full, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode)) {
             snprintf(below, sizeof below, "%s/", name);
             if (depth < MOD_DEPTH) mods_walk(s, full, below, depth + 1);
@@ -198,7 +198,8 @@ static void mods_add(struct ModSet* s, const char* folder) {
         char path[512], name[MOD_NAME * 2];
         struct stat st;
         snprintf(path, sizeof path, "%s/%s", folder, names[i]);
-        if (stat(path, &st)) { s->skipped++; continue; }
+        /* Only inspect entries physically contained in this mods root. Do not follow symlinks. */
+        if (lstat(path, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode) && !is_root_name(names[i]) && is_mod_folder(path)) { mods_walk(s, path, "", 1); continue; }
         if (S_ISDIR(st.st_mode)) {
             const char* const as = root_as(names[i]);
@@ -207,9 +208,13 @@ static void mods_add(struct ModSet* s, const char* folder) {
         } else if (is_picture(names[i]) || is_useless(names[i])) {
             if (name_ends(names[i], ".zip") || name_ends(names[i], ".rar") || name_ends(names[i], ".7z")) printf("mods: %s hay que descomprimirlo\n", names[i]);
             if (is_pc_tool(names[i])) printf("mods: %s es del PC, aqui sobra: no se carga\n", names[i]);
-        } else {
+        } else if (S_ISREG(st.st_mode) && is_dll_name(names[i])) {
+            /* A loose root-level file is accepted only when it is a mod DLL/ASI. */
             snprintf(name, sizeof name, "mods/%s", names[i]);
             mods_note(s, path, name, &st);
+        } else {
+            /* Ignore unrelated root files; put a mod's data/config files inside its own folder. */
+            s->skipped++;
         }
     }
     for (int i = 0; i < n; i++) free(names[i]);
