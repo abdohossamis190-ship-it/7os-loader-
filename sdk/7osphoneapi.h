@@ -37,6 +37,8 @@ SEVENOS_VICEHOOK_IMPORT int phoneHomeApps(uint32_t* ids, int capacity);
 SEVENOS_VICEHOOK_IMPORT int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int capacity);
 SEVENOS_VICEHOOK_IMPORT int phoneHomeGeneration(void);
 SEVENOS_VICEHOOK_IMPORT uint32_t phoneFocusedApp(void);
+/* Nonzero while a tile is focused on the phone home grid; zero inside an app. */
+SEVENOS_VICEHOOK_IMPORT uint32_t phoneHomeFocus(void);
 SEVENOS_VICEHOOK_IMPORT int phoneScreenShow(int layer_id);
 SEVENOS_VICEHOOK_IMPORT int phoneScreenOpen(void);
 
