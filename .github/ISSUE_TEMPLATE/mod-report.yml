@@ -1,5 +1,5 @@
 name: I tried a mod
-description: It works, it half works, or it crashes. All three help.
+description: Report whether a mod works, partly works, does nothing, or crashes.
 title: "[Mod] "
 labels: [mod]
 body:
@@ -26,14 +26,14 @@ body:
   - type: input
     id: game
     attributes:
-      label: Game version
-      placeholder: "01.003.001"
+      label: Game ID and version
+      placeholder: PPSA01547, 01.003.001
     validations:
       required: true
   - type: input
     id: loader
     attributes:
-      label: VIModLoader version
+      label: Loader version
       placeholder: beta 0.35
     validations:
       required: true
@@ -41,9 +41,9 @@ body:
     id: what
     attributes:
       label: What works and what does not
-      description: Say which other mods were on. Photos and videos help. English or Spanish. Do not attach the mod.
+      description: Include other enabled mods and the steps that reproduce the issue. Do not attach the mod itself.
   - type: textarea
     id: log
     attributes:
-      label: Log
-      description: Attach /data/GTAVI-MODS/VIModLoader.log. After a shutdown, attach VIModLoader.log.anterior.log too.
+      label: Diagnostic log
+      description: Attach /data/7osloader/7OSML.log from the same run. Review it for personal information first.
