@@ -372,7 +372,9 @@ void phone_install(const PhoneGame& game, void (*log)(const char*)) {
 }
 
 bool phone_app_add(uint32_t id, uint64_t icon) {
-    if (id == 0 || !start()) return false;
+    // A zero icon key produces a tile the game cannot resolve. Reject it at
+    // registration time rather than inserting a permanently broken tile.
+    if (id == 0 || icon == 0 || !start()) return false;
     const Guard guard;
     if (!guard.held) return false;
     for (int i = 0; i < g_app_count; i++) {
