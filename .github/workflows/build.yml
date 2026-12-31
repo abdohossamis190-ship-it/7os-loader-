@@ -127,7 +127,14 @@ jobs:
 
           The tile may have a blank/default label. This package tests the
           7OS-specific VISE phone bridge, not arbitrary PC VISE plugins.
-          If a step fails, preserve the 7OS loader log.
+
+          Diagnostic log:
+            /data/7osloader/7OSML.log
+
+          If a step fails, copy the log from the console and attach it to a
+          GitHub report:
+            https://github.com/abdohossamis190-ship-it/7os-loader-/issues/new/choose
+          Review the log for personal information before uploading it.
           EOF
           python3 - <<'PY'
           import pathlib, struct, zipfile
