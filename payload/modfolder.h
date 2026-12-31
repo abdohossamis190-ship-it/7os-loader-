@@ -266,6 +266,10 @@ static void autoload_read(void) {
     }
     fclose(f);
 }
+static void autoload_reset(void) {
+    for (int i = 0; i < g_autoload_count; i++) free(g_autoload_names[i]);
+    g_autoload_count = 0, g_autoload_on = 0, g_autoload_read = 0;
+}
 static int autoload_enabled(void) {
     autoload_read();
     return g_autoload_on;
