@@ -28,27 +28,31 @@ std::string autoload_lower(std::string value) {
     for (char& c : value) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return value;
 }
-bool autoload_enabled() {
+struct AutoLoadSettings {
+    bool read = false, enabled = false;
+    std::set<std::string> names;
+} g_autoload;
+void autoload_read() {
+    if (g_autoload.read) return;
+    g_autoload.read = true;
     FILE* f = fopen("/data/7osloader/mods-autoload.cfg", "r");
-    char line[32];
-    if (!f) return false;
-    const bool enabled = fgets(line, sizeof line, f) && line[0] == '1';
-    fclose(f);
-    return enabled;
-}
-bool autoload_selected(const Source& source) {
-    FILE* f = fopen("/data/7osloader/mods-autoload.cfg", "r");
-    if (!f) return false;
+    if (!f) return;
     char line[256];
-    (void)fgets(line, sizeof line, f);
-    const std::string key = source.name == "Loose models" ? std::string("model:/modelos") : std::string("model:") + autoload_lower(source.name);
-    bool selected = false;
+    if (fgets(line, sizeof line, f)) g_autoload.enabled = line[0] == '1';
     while (fgets(line, sizeof line, f)) {
         line[strcspn(line, "\r\n")] = 0;
-        if (key == autoload_lower(line)) { selected = true; break; }
+        if (*line) g_autoload.names.insert(autoload_lower(line));
     }
     fclose(f);
-    return selected;
+}
+bool autoload_enabled() {
+    autoload_read();
+    return g_autoload.enabled;
+}
+bool autoload_selected(const Source& source) {
+    autoload_read();
+    const std::string key = source.name == "Loose models" ? std::string("model:/modelos") : std::string("model:") + autoload_lower(source.name);
+    return g_autoload.names.count(key) != 0;
 }
 
 constexpr int kThreads = 4;
@@ -219,7 +223,7 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
 }
 
 void prepare_begin(const PrepareHooks* hooks, const char* store) {
-    g = {};
+    g = {}, g_autoload = {};
     g.hooks = *hooks, g.store = store;
 }
 
