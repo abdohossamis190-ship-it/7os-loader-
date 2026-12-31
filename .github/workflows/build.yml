@@ -66,6 +66,15 @@ jobs:
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
             -Isdk -c tests/phone_api_smoke_test.c -o /tmp/phone_api_smoke_test.obj
 
+      - name: Build VISE phone app demo plugin
+        run: |
+          lld-link-18 /dll /noentry /nodefaultlib /machine:x64 \
+            /def:tests/vicehook.def /out:/tmp/ViceHook.dll /implib:/tmp/ViceHook.lib
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -Isdk -c tests/mods/PhoneAppDemo.c -o /tmp/PhoneAppDemo.obj
+          lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 \
+            /out:PhoneAppDemo.dll /tmp/PhoneAppDemo.obj /tmp/ViceHook.lib
+
       - name: Build two-mod API integration test
         run: |
           mkdir -p test-mods/TestModA test-mods/TestModB
@@ -74,6 +83,12 @@ jobs:
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 /export:SevenOS_TestModA_Value /out:test-mods/TestModA/TestModA.dll /tmp/TestModA.obj
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector -c tests/mods/TestModB.c -o /tmp/TestModB.obj
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 /out:test-mods/TestModB/TestModB.dll /tmp/TestModB.obj /tmp/7osmodapi.lib
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-app-demo
+          path: PhoneAppDemo.dll
+          if-no-files-found: error
 
       - uses: actions/upload-artifact@v4
         with:
