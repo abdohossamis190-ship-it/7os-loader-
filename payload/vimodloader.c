@@ -1,5 +1,5 @@
 #define VIMODLOADER "beta 0.35"
-#define MODS_FOLDER "GTAVI-MODS"
+#define MODS_FOLDER "7osloader/mods"
 #define MODS_HOME "/data/" MODS_FOLDER
 #define MODS_OFF MODS_HOME "-apagados"
 #define SAY_PATH MODS_HOME "/7OSML.log"
