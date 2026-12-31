@@ -158,7 +158,7 @@ PATH = "payload/loader.c"
 s = open(PATH, encoding="utf-8").read()
 swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "    int n = 0;\n"
-     "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
+     "    if (approve_gate(MODS_HOME, MODS_OFF, \"/data/7osloader-approved.txt\"))\n"
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
 # No automatic USB sync or copy: USB remains catalogue-only.
