@@ -33,7 +33,7 @@ const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
-int g_root_vise[8], g_root_vise_count;
+int g_root_vise[16], g_root_vise_count;
 uint8_t g_vise_core_base;
 
 bool ends_with(const char* s, const char* end) {
@@ -115,7 +115,7 @@ int load_mods(uint8_t* room, size_t size) {
         const int at = g_count;
         if (load(c)) {
             started++;
-            if (image_export(g_images[at], "vise_plugin_init") && g_root_vise_count < 8)
+            if (image_export(g_images[at], "vise_plugin_init") && g_root_vise_count < 16)
                 g_root_vise[g_root_vise_count++] = at;
         }
     }
