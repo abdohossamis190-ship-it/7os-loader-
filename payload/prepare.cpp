@@ -124,7 +124,7 @@ void told(void* who, const Item& item, const std::string& name, Did did, uint64_
     if (did == Did::Written) t.task->note.files.push_back({name + ".pft", bytes});
     if (did == Did::Broken) t.task->broken++, t.task->why = why;
     if (did == Did::Failed) t.task->note.refused.push_back({item.pack ? name : item.path, why});
-    if (why) say("preparar: %s se queda fuera: %s", name.empty() ? "un modelo" : name.c_str(), why);
+    if (why) say("[diagnostic] component=models stage=convert mod=%s file=%s code=MODEL_ITEM_REJECTED detail=%s", name.empty() ? "un modelo" : name.c_str(), item.path.c_str(), why);
     t.show->step(item, name, why, bytes);
 }
 
@@ -168,7 +168,7 @@ bool work(std::list<Task>* tasks) {
         const std::string why = open_task(&*t);
         for (const Item& i : t->items) show.all += static_cast<double>(i.size);
         if (why.empty()) { show.now.total += static_cast<unsigned>(t->items.size()), ++t; continue; }
-        say("preparar: %s", why.c_str());
+        say("[diagnostic] component=models stage=inspect mod=%s code=MODEL_INPUT_INVALID detail=%s", t->source.name.c_str(), why.c_str());
         trouble = why, refuse(t->source), t = tasks->erase(t);
     }
     const uint64_t room = free_bytes(g.store), need = static_cast<uint64_t>(show.all) + kSpare;
@@ -235,7 +235,7 @@ PrepareState prepare_look(const char* const* roots, int count, int may_work) {
         g.finished = state != PREPARE_MISSING, g.done = stamp;
         return state;
     } catch (const std::exception& e) {
-        g.hooks.say(e.what());
+        g.hooks.say((std::string("[diagnostic] component=models stage=prepare code=MODEL_EXCEPTION detail=") + e.what()).c_str());
         return PREPARE_BAD;
     }
 }
