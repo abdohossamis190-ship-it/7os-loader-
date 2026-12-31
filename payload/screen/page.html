@@ -118,6 +118,15 @@ button[aria-disabled="true"] { opacity: .45; }
   --ink: #080808;
 }
 html, body, body, .stage { background: #080808 !important; }
+.row { margin: .45rem 0; padding: .45rem .8rem; border: .1rem solid rgba(255,255,255,.09); border-radius: .9rem; background: linear-gradient(110deg,#151515,#0d0d0d); }
+.row:first-child { border-top-color: rgba(255,255,255,.09); }
+.row button { transition: background .18s ease,border-color .18s ease,transform .18s ease; }
+.row button:active { transform: scale(.97); }
+.row .switch { position: relative; width: 8.2rem; height: 3.5rem; padding: 0; border: .15rem solid #555; border-radius: 2rem; background: #242424; color: transparent; font-size: 0; }
+.row .switch::before { content: ''; position: absolute; top: .35rem; left: .4rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #aaa; transition: transform .2s ease,background .2s ease; }
+.row .switch[aria-pressed='true'] { background: #6e0012; border-color: #e00024; }
+.row .switch[aria-pressed='true']::before { transform: translateX(4.55rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
+.row .switch:focus-visible { outline: .2rem solid #fff; outline-offset: .2rem; }
 body { color: #f4f4f4; }
 .brand { color: #e00024; letter-spacing: .08em; }
 .track { background: #292929; }
@@ -209,7 +218,7 @@ var T = {
   eraseReset: 'If it stopped working, “Reset” clears its settings and progress and keeps the mod.',
   resetDone: function (name) { return name + ' will start from scratch.'; },
   againAsk: function (name) { return 'You already have ' + name; }, againWhy: 'If you replace it, the one you have now will be deleted and this can’t be undone.',
-  installed: function (name) { return name + ' is installed.'; }, erased: function (name) { return name + ' was deleted.'; },
+  installed: function (name) { return 'Installed successfully: ' + name + '.'; }, erased: function (name) { return name + ' was deleted.'; },
   thenModels: 'Its models will be prepared next: it starts by itself in a few seconds.',
   checking: 'Checking that it is fine', copying: 'Don’t unplug the USB drive or turn off the console.', waiting: 'It has been copied. It will be put in place as soon as possible.',
   ofSize: function (size) { return 'of ' + size; }, sorry: 'That didn’t work', noAnswer: 'The order didn’t get through. Try again.',
@@ -430,6 +439,8 @@ function showButton(b, text, name, usable, label) {
   put(b, text);
   b.className = name;
   b.setAttribute('aria-disabled', usable ? 'false' : 'true');
+  if (name.indexOf('switch') >= 0) b.setAttribute('aria-pressed', text === T.turnOn ? 'false' : 'true');
+  else b.removeAttribute('aria-pressed');
   b.setAttribute('aria-label', text + ', ' + label);
 }
 function sorted(items) {
@@ -473,7 +484,7 @@ function showMod(row, m) {
     showButton(main, T.install, 'switch main', can, nameOf(m));
   } else {
     main.style.display = '';
-    showButton(main, on ? T.turnOff : T.turnOn, on ? 'switch' : 'switch lit', can, nameOf(m));
+    showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
   }
   showButton(row.childNodes[2], T.erase, '', can, nameOf(m));
 }
@@ -482,7 +493,7 @@ function showDrive(row, m) {
   var text = m.why ? because(m.why, m.what) : m.live ? T.live : m.have === 'on' ? T.haveOn : m.have === 'off' ? T.haveOff : about(m);
   showRow(row, m, m.why, text, m.why);
   row.childNodes[1].style.display = m.why ? 'none' : '';
-  showButton(row.childNodes[1], T.install, m.have ? 'switch' : 'switch main', !mods.busy, nameOf(m));
+  showButton(row.childNodes[1], T.install, m.have ? '' : 'main', !mods.busy, nameOf(m));
 }
 function showWork(now) {
   var op = mods.op, known = op.total > 0, p = known ? op.done / op.total : 0, left = -1;
