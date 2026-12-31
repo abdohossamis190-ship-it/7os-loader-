@@ -226,6 +226,11 @@ static int by_size(const void* a, const void* b) {
     return x->size != y->size ? (x->size < y->size ? -1 : 1) : vp_disk_compare(x->name, y->name);
 }
 
+static const char* mod_file_base(const char* path) {
+    const char* const slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
     static uint8_t head[PE_HEAD_MAX];
     const int fd = open(f->path, O_RDONLY);
@@ -238,11 +243,6 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     s->mods++;
     const size_t used = strlen(s->names);
     snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", mod_file_base(f->name));
-}
-
-static const char* mod_file_base(const char* path) {
-    const char* const slash = strrchr(path, '/');
-    return slash ? slash + 1 : path;
 }
 
 static int autoload_enabled(void) {
