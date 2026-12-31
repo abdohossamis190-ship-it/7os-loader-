@@ -123,9 +123,11 @@ html, body, body, .stage { background: #080808 !important; }
 .row button { transition: background .18s ease,border-color .18s ease,transform .18s ease; }
 .row button:active { transform: scale(.97); }
 .row .switch { position: relative; width: 8.2rem; height: 3.5rem; padding: 0; border: .15rem solid #555; border-radius: 2rem; background: #242424; color: transparent; font-size: 0; }
-.row .switch::before { content: ''; position: absolute; top: .35rem; left: .4rem; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: #aaa; transition: transform .2s ease,background .2s ease; }
+.row .switch::before { content: ''; position: absolute; top: 1.15rem; left: .4rem; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #aaa; transition: transform .2s ease,background .2s ease; }
+.row .switch::after { content: 'MOD'; position: absolute; top: .15rem; left: 0; right: 0; color: #ddd; font-size: .85rem; line-height: 1rem; text-align: center; }
+.row .auto-switch::after { content: 'AUTO'; }
 .row .switch[aria-pressed='true'] { background: #6e0012; border-color: #e00024; }
-.row .switch[aria-pressed='true']::before { transform: translateX(4.55rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
+.row .switch[aria-pressed='true']::before { transform: translateX(5.3rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
 .row .switch:focus-visible { outline: .2rem solid #fff; outline-offset: .2rem; }
 .view > .auto-master { left: auto; right: var(--margin); top: 14.1rem; min-width: 25rem; height: 4.1rem; border-radius: 2rem; border-color: #555; background: #202020; }
 .view > .auto-master[aria-pressed='true'] { border-color: #e00024; background: #6e0012; }
