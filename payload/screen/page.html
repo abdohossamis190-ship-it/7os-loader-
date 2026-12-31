@@ -129,10 +129,27 @@ html, body, body, .stage { background: #080808 !important; }
 .row .switch[aria-pressed='true'] { background: #6e0012; border-color: #e00024; }
 .row .switch[aria-pressed='true']::before { transform: translateX(5.3rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
 .row .switch:focus-visible { outline: .2rem solid #fff; outline-offset: .2rem; }
-.view > .auto-master { left: auto; right: var(--margin); top: 14.1rem; min-width: 25rem; height: 4.1rem; border-radius: 2rem; border-color: #555; background: #202020; }
+.view > .auto-master {
+  left: auto; right: var(--margin); top: 14.1rem;
+  width: 24rem; min-width: 24rem; height: 4.2rem;
+  padding: 0 5.2rem 0 1.3rem; border-radius: 2.2rem;
+  border: .15rem solid #555; background: #202020;
+  text-align: left; transition: background .2s ease,border-color .2s ease;
+}
+.view > .auto-master::before {
+  content: ''; position: absolute; right: .4rem; top: .35rem;
+  width: 3.2rem; height: 3.2rem; border-radius: 50%;
+  background: #aaa; transition: transform .2s ease,background .2s ease;
+}
+.view > .auto-master::after {
+  content: 'AUTO'; position: absolute; right: 4.1rem; top: 1.35rem;
+  color: #ddd; font-size: .85rem; line-height: 1rem;
+}
 .view > .auto-master[aria-pressed='true'] { border-color: #e00024; background: #6e0012; }
-.view > .auto-master[aria-pressed='true']::before { content: '●'; margin-right: .8rem; color: #fff; }
-.view > .auto-master[aria-pressed='false']::before { content: '○'; margin-right: .8rem; color: #aaa; }
+.view > .auto-master[aria-pressed='true']::before {
+  transform: translateX(-4.5rem); background: #fff;
+  box-shadow: 0 0 .9rem rgba(255,40,70,.45);
+}
 body { color: #f4f4f4; }
 .brand { color: #e00024; letter-spacing: .08em; }
 .track { background: #292929; }
