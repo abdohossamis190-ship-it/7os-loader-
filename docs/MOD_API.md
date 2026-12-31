@@ -21,31 +21,15 @@ share one identity.
 Include [`sdk/7osmodapi.h`](../sdk/7osmodapi.h), load `7osmodapi.dll` with `LoadLibraryA`, and resolve the four function pointers with `GetProcAddress`:
 
 ```cpp
-#include <stdint.h>
+#include "7osmodapi.h"
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+HMODULE api = LoadLibraryA("7osmodapi.dll");
+auto get_count = (SevenOS_GetModCountFn)GetProcAddress(api, "SevenOS_GetModCount");
+auto get_id = (SevenOS_GetModIdFn)GetProcAddress(api, "SevenOS_GetModId");
+auto find_mod = (SevenOS_FindModFn)GetProcAddress(api, "SevenOS_FindMod");
+auto get_export = (SevenOS_GetModProcAddressFn)GetProcAddress(api, "SevenOS_GetModProcAddress");
 
-// Number of distinct mod IDs currently loaded.
-uint32_t SevenOS_GetModCount(void);
-
-// Gets the zero-based mod ID. Returns its character count excluding NUL.
-// If capacity is too small, returns the required capacity including NUL.
-// Returns 0 and writes an empty string for an invalid index.
-uint32_t SevenOS_GetModId(uint32_t index, char* out, uint32_t capacity);
-
-// Returns the base address of the first loaded module belonging to id,
-// or NULL if the mod is not loaded.
-void* SevenOS_FindMod(const char* id);
-
-// Finds a named PE export in any loaded DLL/ASI belonging to id.
-// Returns NULL if the mod or export is unavailable.
-void* SevenOS_GetModProcAddress(const char* id, const char* export_name);
-
-#ifdef __cplusplus
-}
-#endif
+// Check every pointer for NULL before using it.
 ```
 
 Use `SevenOS_GetModProcAddress` to discover optional features instead of
