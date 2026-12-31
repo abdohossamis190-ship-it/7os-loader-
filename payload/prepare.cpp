@@ -49,10 +49,31 @@ bool autoload_enabled() {
     autoload_read();
     return g_autoload.enabled;
 }
+std::string autoload_model_name(const Source& source) {
+    std::string path;
+    if (!source.tail_files.empty()) path = source.tail_files.front().path;
+    else if (!source.loose.empty()) path = source.loose.front().path;
+    else if (!source.zip.empty()) path = source.zip;
+    if (path.empty()) return autoload_lower(source.name);
+    size_t at = path.rfind("/packages/");
+    size_t length = 10;
+    if (at == std::string::npos) {
+        const size_t plugins = path.rfind("/plugins/");
+        const size_t scripts = path.rfind("/scripts/");
+        const size_t mods = path.rfind("/mods/");
+        at = std::max(plugins, std::max(scripts, mods));
+        length = at == plugins ? 9 : at == scripts ? 9 : 6;
+    }
+    if (at == std::string::npos) return autoload_lower(source.name);
+    std::string name = path.substr(at + length);
+    const size_t slash = name.find('/');
+    if (slash != std::string::npos) name.resize(slash);
+    return autoload_lower(name.empty() ? source.name : name);
+}
 bool autoload_selected(const Source& source) {
     autoload_read();
-    const std::string key = source.name == "Loose models" ? std::string("model:/modelos") : std::string("model:") + autoload_lower(source.name);
-    return g_autoload.names.count(key) != 0;
+    const std::string name = source.name == "Loose models" ? "/modelos" : autoload_model_name(source);
+    return g_autoload.names.count("model:" + name) != 0;
 }
 
 constexpr int kThreads = 4;
