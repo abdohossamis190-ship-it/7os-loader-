@@ -74,27 +74,15 @@ void note_no_module(const char* name) {
     seen[count++] = hash;
     logf("[pe] el mod busca el modulo %s, que no esta", name);
 }
-bool hidden(const Module& m, const void* caller) {
-    if (m.table != vise_core_table() || !m.table) return false;
-    const Module* const who = module_at(caller);
-    return who && who->image && !strncasecmp(who->path, "mods\\", 5) && !image_export(*who->image, "vise_plugin_init");
-}
-const Module* found(const char* name, const void* caller) {
-    const Module* const m = module_find(name);
-    if (!m || !hidden(*m, caller)) return m;
-    static bool told;
-    if (!told) told = true, logf("[pe] %s pregunta por VISE: se le dice que no esta, porque aqui no lleva los menus", module_at(caller)->name);
-    return nullptr;
-}
-void* handle_for(const char* name, const void* caller) {
-    const Module* const m = name ? found(name, caller) : &g_modules[0];
+const Module* found(const char* name) { return name ? module_find(name) : &g_modules[0]; }
+void* handle_for(const char* name) {
+    const Module* const m = found(name);
     set_error(m ? kErrNone : 126);
-    if (!m) note_no_module(name);
+    if (!m && name) note_no_module(name);
     return m ? m->base : nullptr;
 }
-#define CALLER __builtin_return_address(0)
-VP_MS void* GetModuleHandleA(const char* name) { return handle_for(name, CALLER); }
-VP_MS void* GetModuleHandleW(const wchar_t* name) { return handle_for(name ? Utf8(name).text : nullptr, CALLER); }
+VP_MS void* GetModuleHandleA(const char* name) { return handle_for(name); }
+VP_MS void* GetModuleHandleW(const wchar_t* name) { return handle_for(name ? Utf8(name).text : nullptr); }
 
 bool holds(const Table& t, const void* fn) {
     for (size_t i = 0; i < t.count; i++)
@@ -107,16 +95,16 @@ const Module* owner_of(const void* address) {
         if (g_modules[i].table && holds(*g_modules[i].table, address)) return &g_modules[i];
     return is_windows(address) ? module_find("kernel32.dll") : nullptr;
 }
-int handle_ex(uint32_t flags, const char* name, void** out, const void* caller) {
+int handle_ex(uint32_t flags, const char* name, void** out) {
     constexpr uint32_t kFromAddress = 4;
-    const Module* const m = flags & kFromAddress ? owner_of(name) : name ? found(name, caller) : &g_modules[0];
-    *out = m ? m->base : nullptr;
+    const Module* const m = flags & kFromAddress ? owner_of(name) : found(name);
+    if (out) *out = m ? m->base : nullptr;
     return answer(m != nullptr, 126);
 }
-VP_MS int GetModuleHandleExA(uint32_t flags, const char* name, void** out) { return handle_ex(flags, name, out, CALLER); }
+VP_MS int GetModuleHandleExA(uint32_t flags, const char* name, void** out) { return handle_ex(flags, name, out); }
 VP_MS int GetModuleHandleExW(uint32_t flags, const wchar_t* name, void** out) {
     constexpr uint32_t kFromAddress = 4;
-    return flags & kFromAddress || !name ? handle_ex(flags, reinterpret_cast<const char*>(name), out, CALLER) : handle_ex(flags, Utf8(name).text, out, CALLER);
+    return flags & kFromAddress || !name ? handle_ex(flags, reinterpret_cast<const char*>(name), out) : handle_ex(flags, Utf8(name).text, out);
 }
 VP_MS void* LoadLibraryA(const char* name) { return handle_for(name ? name : "", CALLER); }
 VP_MS void* LoadLibraryW(const wchar_t* name) { return handle_for(Utf8(name).text, CALLER); }
@@ -176,10 +164,9 @@ void* CreateToolhelp32Snapshot(uint32_t what, uint32_t) {
     if (!s) logf("[pe] lista de procesos o hilos sin hacer (%#x)", what);
     return s ? handle_of(s) : reinterpret_cast<void*>(kBadHandle);
 }
-int next_module(void* h, ModuleEntry* out, const void* caller) {
+int next_module(void* h, ModuleEntry* out) {
     Snapshot* const s = handle_as<Snapshot>(h, Kind::Snapshot);
-    while (s && s->next < g_module_count && hidden(g_modules[s->next], caller)) s->next++;
-    if (!s || s->next >= g_module_count) return answer(false, kErrNoMoreFiles);
+    if (!s || !out || s->next >= g_module_count) return answer(false, kErrNoMoreFiles);
     const Module& m = g_modules[s->next++];
     char path[kPathMax];
     full_path(m, path);
@@ -193,11 +180,11 @@ int next_module(void* h, ModuleEntry* out, const void* caller) {
     for (size_t i = 0; path[i]; i++) out->path[i] = static_cast<wchar_t>(path[i]);
     return 1;
 }
-VP_MS int Module32NextW(void* h, ModuleEntry* out) { return next_module(h, out, __builtin_return_address(0)); }
+VP_MS int Module32NextW(void* h, ModuleEntry* out) { return next_module(h, out); }
 VP_MS int Module32FirstW(void* h, ModuleEntry* out) {
     Snapshot* const s = handle_as<Snapshot>(h, Kind::Snapshot);
     if (s) s->next = 0;
-    return next_module(h, out, __builtin_return_address(0));
+    return next_module(h, out);
 }
 
 bool in_pc_image(uint64_t p) { return pc_holds(p); }
@@ -527,6 +514,12 @@ void* resolve_import(const char* dll, const char* name, uint32_t ordinal) {
     }
     if (void* const fn = find_windows(name)) return fn;
     if (void* const fn = find_row(*vicehook_table(), name)) return fn;
+    if (const Module* const dependency = module_find(dll)) {
+        if (dependency->table)
+            if (void* const fn = find_row(*dependency->table, name)) return fn;
+        if (dependency->image)
+            if (void* const fn = image_export(*dependency->image, name)) return fn;
+    }
     return missing_stub(dll, name);
 }
 
