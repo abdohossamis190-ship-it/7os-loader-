@@ -54,23 +54,27 @@ Status put(const Candidate& c, Image* image) {
 }
 
 bool load(const Candidate& c) {
-    if (g_count == kDlls) return logf("[pe] no caben mas DLL: %s", c.name), false;
+    if (g_count == kDlls) return logf("[pe][error] stage=capacity module=%s limit=%d", c.name, kDlls), false;
     Image& image = g_images[g_count];
     char* const path = g_paths[g_count];
     strcpy(path, c.name);
     for (char* p = path; *p; p++) *p = *p == '/' ? '\\' : static_cast<char>(vp_disk_letter(*p));
     const char* const name = strrchr(path, '\\') + 1;
-    if (c.placed && !c.placed->placed) return logf("[pe] %s no carga: el cargador no encontro memoria para ella", name), false;
+    logf("[pe][load] stage=begin module=%s source=%s", name, c.placed ? "disk" : "memory");
+    if (c.placed && !c.placed->placed) return logf("[pe][error] stage=map module=%s reason=unplaced_disk_file", name), false;
     const Status s = put(c, &image);
-    if (s != Status::Ok) return logf("[pe] %s no carga: %s", name, status_name(s)), false;
-    if (!threads_add_image(&image) || !module_add({name, path, image.base, image.size, &image, nullptr, false}))
-        return logf("[pe] %s no carga: no caben mas modulos", name), false;
+    if (s != Status::Ok) return logf("[pe][error] stage=image_map module=%s status=%d detail=%s", name, static_cast<int>(s), status_name(s)), false;
+    if (!threads_add_image(&image)) return logf("[pe][error] stage=thread_registry module=%s reason=capacity", name), false;
+    if (!module_add({name, path, image.base, image.size, &image, nullptr, false}))
+        return logf("[pe][error] stage=module_registry module=%s reason=capacity", name), false;
     g_count++;
-    if (!thread_enter(thread_game())) return logf("[pe] %s no arranca: no se puede poner gs:", name), false;
-    for (void* const* call = image.tls_callbacks; call && *call; call++)
+    if (!thread_enter(thread_game())) return logf("[pe][error] stage=thread_attach module=%s reason=game_thread_unavailable", name), false;
+    int callbacks = 0;
+    for (void* const* call = image.tls_callbacks; call && *call; call++, callbacks++)
         reinterpret_cast<MsFn<void, void*, uint32_t, void*>>(*call)(image.base, kProcessAttach, nullptr);
     const int ok = !image.entry || reinterpret_cast<MsFn<int, void*, uint32_t, void*>>(image.entry)(image.base, kProcessAttach, nullptr);
-    logf("[pe] %s: %u KB, DllMain %s", name, image.size >> 10, ok ? "bien" : "dice que no");
+    if (!ok) logf("[pe][error] stage=dll_entry module=%s reason=DllMain_rejected_attach", name);
+    else logf("[pe][load] stage=complete module=%s image_bytes=%u tls_callbacks=%d entrypoint=%s", name, image.size, callbacks, image.entry ? "present" : "none");
     return ok != 0;
 }
 
