@@ -169,7 +169,7 @@ static int sync_folder(const char* from, const char* to, const char* off, struct
             if (!stat(o, &gone)) continue;
         }
         if (stat(a, &st)) { bad = -1; continue; }
-        if (S_ISDIR(st.st_mode)) { if (off) sync_prune_mod(a, b); if (sync_folder(a, b, NULL, job)) bad = -1; }
+        if (S_ISDIR(st.st_mode)) { if (off && job->copy) sync_prune_mod(a, b); if (sync_folder(a, b, NULL, job)) bad = -1; }
         else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, job)) bad = -1;
     }
     closedir(d);
