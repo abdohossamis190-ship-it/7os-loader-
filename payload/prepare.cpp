@@ -41,7 +41,7 @@ bool autoload_selected(const Source& source) {
     if (!f) return false;
     char line[256];
     (void)fgets(line, sizeof line, f);
-    const std::string key = source.name == "Loose models" ? "model:/modelos" : "model:" + autoload_lower(source.name);
+    const std::string key = source.name == "Loose models" ? std::string("model:/modelos") : std::string("model:") + autoload_lower(source.name);
     bool selected = false;
     while (fgets(line, sizeof line, f)) {
         line[strcspn(line, "\r\n")] = 0;
