@@ -1,3 +1,4 @@
+#include <stddef.h>
 #include "7osvisephone.h"
 
 _Static_assert(offsetof(SevenOSVisePhoneApiV1, size) == 0, "size must be first");

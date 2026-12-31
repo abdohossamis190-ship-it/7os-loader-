@@ -12,7 +12,7 @@
  */
 #if defined(_MSC_VER)
 #define SEVENOS_VISE_PHONE_CALL __cdecl
-#elif defined(__GNUC__) && defined(_WIN32)
+#elif defined(__GNUC__) && defined(__x86_64__)
 #define SEVENOS_VISE_PHONE_CALL __attribute__((ms_abi))
 #else
 #define SEVENOS_VISE_PHONE_CALL
