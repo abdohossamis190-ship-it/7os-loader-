@@ -430,13 +430,35 @@ uint32_t core_no_reloadable() { return 0; }
 int core_pad_fallback() { return 0; }
 int core_no_startup() { return 0; }
 int core_no_table(void*, uint32_t) { return 0; }
+
+// The VISE Game UI ABI is published even when this host has no verified
+// native Game UI surface. This lets plugins inspect availability and fail
+// cleanly instead of receiving a null/invalid table.
+VISE_CALL vise_status_t gameui_status(void*, const char** out_text) {
+    static constexpr char kStatus[] =
+        "PS5 Game UI backend is not verified for this build; no Game UI surfaces are available.";
+    if (!out_text) return VISE_ERR_INVALID_ARG;
+    *out_text = kStatus;
+    return VISE_OK;
+}
+const vise_gameui_api_v1 kGameUiApi = {
+    sizeof(vise_gameui_api_v1), VISE_GAMEUI_API_VERSION, 0, 0, nullptr, &gameui_status
+};
+int core_gameui(void* out_api, uint32_t api_size) {
+    if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;
+    const uint32_t written = api_size < sizeof(kGameUiApi)
+        ? api_size : static_cast<uint32_t>(sizeof(kGameUiApi));
+    memcpy(out_api, &kGameUiApi, written);
+    static_cast<vise_gameui_api_v1*>(out_api)->size = written;
+    return 1;
+}
 const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_bootstrap", core_already), VP_ROW_AS("vise_core_bootstrap_utf8", core_already), VP_ROW_AS("vise_core_shutdown", core_nothing),
     VP_ROW_AS("vise_core_get_status", core_status), VP_ROW_AS("vise_core_set_menu_open", core_menu), VP_ROW_AS("vise_core_reload_plugin", core_no_reload),
     VP_ROW_AS("vise_core_game_input_fallback_mode", core_pad_fallback), VP_ROW_AS("vise_core_note_game_input_fallback_suppressed", core_nothing),
     VP_ROW_AS("vise_core_set_input_capture", core_nothing), VP_ROW_AS("vise_core_set_game_image", core_nothing), VP_ROW_AS("vise_core_notify_phase2_v1", core_no_startup),
     VP_ROW_AS("vise_core_get_native_tracer_bridge", core_no_table),
-    VP_ROW_AS("vise_core_get_reloadable_plugin_count", core_no_reloadable), VP_ROW_AS("vise_core_get_gameui_api", core_no_table),
+    VP_ROW_AS("vise_core_get_reloadable_plugin_count", core_no_reloadable), VP_ROW_AS("vise_core_get_gameui_api", core_gameui),
     VP_ROW_AS("vise_core_get_ui_bridge", core_no_table), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_vehicle_durability_api_v1", core_no_table), VP_ROW_AS("vise_core_get_timecycle_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_story_script_api_v1", core_no_table), VP_ROW_AS("vise_core_get_modshop_api_v1", core_no_table),
