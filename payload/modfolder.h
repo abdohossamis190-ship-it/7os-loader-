@@ -284,12 +284,11 @@ static int autoload_model_has(const char* name) {
     char key[256], stem[256];
     if (slash && slash != relative) {
         const size_t n = (size_t)(slash - relative);
-        if (n < sizeof stem) {
-            memcpy(stem, relative, n);
-            stem[n] = 0;
-            snprintf(key, sizeof key, "model:%s", stem);
-            if (autoload_has(key)) return 1;
-        }
+        if (n >= sizeof stem) return 0;
+        memcpy(stem, relative, n);
+        stem[n] = 0;
+        snprintf(key, sizeof key, "model:%s", stem);
+        return autoload_has(key);
     }
     snprintf(stem, sizeof stem, "%s", mod_file_base(relative));
     char* const dot = strrchr(stem, '.');
