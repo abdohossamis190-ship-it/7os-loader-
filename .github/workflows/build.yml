@@ -134,12 +134,12 @@ jobs:
           root = pathlib.Path("package")
           elf = (root / "7OSML.elf").read_bytes()
           dll = (root / "7osloader/mods/VisePhonePlugin.dll").read_bytes()
-          if not elf.startswith(b"\\x7fELF"):
+          if not elf.startswith(bytes([0x7f]) + b"ELF"):
               raise SystemExit("7OSML.elf is missing or is not an ELF file")
           if len(dll) < 0x40 or dll[:2] != b"MZ":
               raise SystemExit("VisePhonePlugin.dll is missing or is not a PE image")
           pe = struct.unpack_from("<I", dll, 0x3c)[0]
-          if dll[pe:pe + 4] != b"PE\\0\\0" or struct.unpack_from("<H", dll, pe + 4)[0] != 0x8664:
+          if dll[pe:pe + 4] != b"PE" + bytes(2) or struct.unpack_from("<H", dll, pe + 4)[0] != 0x8664:
               raise SystemExit("VisePhonePlugin.dll is not an x86-64 PE DLL")
           required = {
               "7OSML.elf",
