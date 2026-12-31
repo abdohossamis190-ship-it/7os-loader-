@@ -9,11 +9,18 @@ bool wave_format(const WaveFormat* f, SoundFormat* out) {
     constexpr uint16_t kPcm = 1, kReal = 3, kExtensible = 0xFFFE;
     if (!f || !out) return false;
     const bool extensible = f->tag == kExtensible;
+    uint16_t tag = f->tag;
     if (extensible) {
-        constexpr uint8_t kSubFormatTail[14] = {0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
-        if (f->extra < 22 || memcmp(reinterpret_cast<const uint8_t*>(f) + 26, kSubFormatTail, sizeof kSubFormatTail)) return false;
+        // WAVEFORMATEXTENSIBLE stores a complete 16-byte subtype GUID at offset 24.
+        // Accept only the PCM and IEEE-float GUIDs understood by this sound backend.
+        constexpr uint8_t kPcmGuid[16] = {1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
+        constexpr uint8_t kFloatGuid[16] = {3, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
+        if (f->extra < 22) return false;
+        const uint8_t* const subtype = reinterpret_cast<const uint8_t*>(f) + 24;
+        if (!memcmp(subtype, kPcmGuid, sizeof kPcmGuid)) tag = kPcm;
+        else if (!memcmp(subtype, kFloatGuid, sizeof kFloatGuid)) tag = kReal;
+        else return false;
     }
-    const uint16_t tag = extensible ? f->sub_tag : f->tag;
     SoundFormat format = {f->rate, f->channels, f->bits, tag == kReal};
     if ((tag != kPcm && tag != kReal) || !sound_format_ok(format)) return false;
     const uint32_t bytes = static_cast<uint32_t>(format.channels) * (format.bits / 8u);
