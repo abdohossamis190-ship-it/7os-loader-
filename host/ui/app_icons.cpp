@@ -1,5 +1,7 @@
 #include "app_icons.h"
 
+#include "bc7.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <xmmintrin.h>
@@ -136,9 +138,21 @@ uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
         __atomic_store_n(&g_sheet, both, __ATOMIC_RELEASE);
     }
     const PictureCrop at = picture_cell(g_count);
-    for (uint32_t y = 0; y < kIconBlocks; y++)
-        for (uint32_t x = 0; x < kIconBlocks; x++)
-            memcpy(g_sheet + block16_offset(at.x / 4u + x, at.y / 4u + y, kSheetSide), blocks + (y * kIconBlocks + x) * kBlock, kBlock);
+    // The phone API accepts tightly packed RGBA8 pixels. The GTA atlas is BC7,
+    // so encode each 4x4 pixel block instead of copying raw RGBA bytes into it.
+    for (uint32_t y = 0; y < kAppIconSide; y += 4u) {
+        for (uint32_t x = 0; x < kAppIconSide; x += 4u) {
+            uint32_t pixels[16];
+            for (uint32_t py = 0; py < 4u; ++py)
+                for (uint32_t px = 0; px < 4u; ++px) {
+                    const uint32_t src = ((y + py) * kAppIconSide + x + px) * 4u;
+                    pixels[py * 4u + px] = uint32_t{blocks[src]} | (uint32_t{blocks[src + 1u]} << 8) |
+                                           (uint32_t{blocks[src + 2u]} << 16) | (uint32_t{blocks[src + 3u]} << 24);
+                }
+            const uint32_t bx = x / 4u, by = y / 4u;
+            bc7_encode(pixels, g_sheet + block16_offset(at.x / 4u + bx, at.y / 4u + by, kSheetSide));
+        }
+    }
     const uint64_t name = kNameTag + static_cast<uint64_t>(g_count);
     if (!picture_set(name, {g_tex, at})) return 0;
     g_count++;
