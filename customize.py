@@ -278,7 +278,7 @@ static void sync_usb(void) {
         if (!stat(flag, &st)) continue; /* read straight from USB */
         struct SyncJob job;
         memset(&job, 0, sizeof job);
-        int bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
+        int bad = sync_folder(from, MODS_HOME "/mods", MODS_OFF, &job);
         if (bad) { notice("7os Loader: USB scan failed. Check the USB and loader log."); continue; }
         if (!job.files) { g_usb_copied[i] = 1; continue; }
         notice("7os Loader: checking USB mods: %d changed file(s).", job.files);
@@ -288,7 +288,7 @@ static void sync_usb(void) {
         }
         job.copy = 1, job.progress = sync_progress, job.told = time(NULL);
         notice("7os Loader: copying %d changed file(s) from USB.", job.files);
-        bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
+        bad = sync_folder(from, MODS_HOME "/mods", MODS_OFF, &job);
         if (bad) { notice("7os Loader: USB copy failed. Check the loader log."); continue; }
         g_usb_copied[i] = 1;
         notice("7os Loader: USB sync complete: %d file(s) updated.", job.done);
@@ -943,14 +943,14 @@ swap('    printf("time: reading the mods %lld ms\\n", (long long)now_ms() - read
      '#else\n'
      '    const char* const log_at = NULL;\n'
      '#endif\n'
-     '    write_report("/data/7osloader-report.txt", MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);\n'
+     '    write_report("/data/7osloader-report.txt", MODS_HOME, MODS_OFF, log_at);\n'
      '    for (int i = 0; i < USB_DRIVES; i++) {\n'
      '        char at[64];\n'
      '        struct stat there;\n'
      '        snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);\n'
      '        if (stat(at, &there)) continue;\n'
      '        snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);\n'
-     '        write_report(at, MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);\n'
+     '        write_report(at, MODS_HOME, MODS_OFF, log_at);\n'
      '    }\n')
 open(PATH, "w", encoding="utf-8").write(s)
 
@@ -987,14 +987,14 @@ AGAIN = r"""static void save_reports(void) {
 #else
     const char* const log_at = NULL;
 #endif
-    write_report("/data/7osloader-report.txt", MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);
+    write_report("/data/7osloader-report.txt", MODS_HOME, MODS_OFF, log_at);
     for (int i = 0; i < 8; i++) {
         char at[64];
         struct stat there;
         snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);
         if (stat(at, &there)) continue;
         snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);
-        write_report(at, MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);
+        write_report(at, MODS_HOME, MODS_OFF, log_at);
     }
 }
 """
@@ -1078,8 +1078,8 @@ edit("payload/loader.c", [
     ("job.copy = 1, job.progress = sync_progress, job.told = time(NULL);\n",
      "job.copy = 1, job.progress = sync_progress, job.told = time(NULL);\n"
      "            job.parallel = stat(\"/data/7osloader-one-at-a-time.txt\", &st) != 0;\n"),
-    ('            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);\n',
-     '            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);\n'
+    ('            bad = sync_folder(from, MODS_HOME, MODS_OFF, &job);\n',
+     '            bad = sync_folder(from, MODS_HOME, MODS_OFF, &job);\n'
      '            if (sync_flush(&job)) bad = -1;\n'),
 ])
 
