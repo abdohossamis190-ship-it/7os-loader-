@@ -61,6 +61,11 @@ jobs:
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector -c tests/7os_smoke_test.c -o /tmp/7os_smoke_test.obj
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 /export:seven_os_smoke_test /out:7os_smoke_test.dll /tmp/7os_smoke_test.obj
 
+      - name: Compile phone API SDK smoke test
+        run: |
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -Isdk -c tests/phone_api_smoke_test.c -o /tmp/phone_api_smoke_test.obj
+
       - name: Build two-mod API integration test
         run: |
           mkdir -p test-mods/TestModA test-mods/TestModB
