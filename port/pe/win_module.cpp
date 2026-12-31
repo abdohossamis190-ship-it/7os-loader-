@@ -364,6 +364,7 @@ const Row kRows[] = {
     VP_ROW(GetProcAddress), VP_ROW(GetModuleFileNameW), VP_ROW(GetModuleFileNameA), VP_ROW(CreateToolhelp32Snapshot), ROW_MS(Module32FirstW),
     ROW_MS(Module32NextW), VP_ROW(ReadProcessMemory), VP_ROW(WriteProcessMemory), VP_ROW(VirtualQuery), VP_ROW(NtQueryVirtualMemory),
     VP_ROW(K32QueryWorkingSetEx), VP_ROW_AS("QueryWorkingSetEx", K32QueryWorkingSetEx),
+    VP_ROW(SevenOS_GetModCount), VP_ROW(SevenOS_GetModId), VP_ROW(SevenOS_FindMod), VP_ROW(SevenOS_GetModProcAddress),
 };
 const Table kTable = table_of(kRows);
 
@@ -403,6 +404,67 @@ int module_plugins() {
     int n = 0;
     while (module_plugin(n)) n++;
     return n;
+}
+
+namespace {
+bool mod_id_of(const Module& m, char out[kPathMax]) {
+    constexpr char prefix[] = "mods\\\\";
+    if (!m.image || strncasecmp(m.path, prefix, sizeof prefix - 1)) return false;
+    const char* p = m.path + sizeof prefix - 1;
+    const char* end = strchr(p, '\\\\');
+    if (!end) end = p + stem(p, &p);
+    const size_t n = static_cast<size_t>(end - (m.path + sizeof prefix - 1));
+    if (!n || n >= kPathMax) return false;
+    memcpy(out, m.path + sizeof prefix - 1, n);
+    out[n] = '\\0';
+    return true;
+}
+bool prior_mod_id(int before, const char* id) {
+    for (int i = 0; i < before; i++) {
+        char prior[kPathMax];
+        if (mod_id_of(g_modules[i], prior) && !strcasecmp(prior, id)) return true;
+    }
+    return false;
+}
+VP_MS uint32_t SevenOS_GetModCount() {
+    uint32_t count = 0;
+    for (int i = 0; i < g_module_count; i++) {
+        char id[kPathMax];
+        if (mod_id_of(g_modules[i], id) && !prior_mod_id(i, id)) count++;
+    }
+    return count;
+}
+VP_MS uint32_t SevenOS_GetModId(uint32_t index, char* out, uint32_t capacity) {
+    if (!out || !capacity) return 0;
+    for (int i = 0; i < g_module_count; i++) {
+        char id[kPathMax];
+        if (!mod_id_of(g_modules[i], id) || prior_mod_id(i, id)) continue;
+        if (index--) continue;
+        const size_t n = strlen(id);
+        if (n + 1 > capacity) return static_cast<uint32_t>(n + 1);
+        memcpy(out, id, n + 1);
+        return static_cast<uint32_t>(n);
+    }
+    out[0] = '\\0';
+    return 0;
+}
+VP_MS void* SevenOS_FindMod(const char* id) {
+    if (!id || !*id) return nullptr;
+    for (int i = 0; i < g_module_count; i++) {
+        char have[kPathMax];
+        if (mod_id_of(g_modules[i], have) && !strcasecmp(have, id)) return g_modules[i].base;
+    }
+    return nullptr;
+}
+VP_MS void* SevenOS_GetModProcAddress(const char* id, const char* name) {
+    if (!id || !*id || !name || !*name) return nullptr;
+    for (int i = 0; i < g_module_count; i++) {
+        char have[kPathMax];
+        if (mod_id_of(g_modules[i], have) && !strcasecmp(have, id) && g_modules[i].image)
+            if (void* fn = image_export(*g_modules[i].image, name)) return fn;
+    }
+    return nullptr;
+}
 }
 void* find_row(const Table& t, const char* name) {
     for (size_t i = 0; i < t.count; i++)
