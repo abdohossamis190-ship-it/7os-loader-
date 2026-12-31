@@ -4,7 +4,8 @@
 
 Run PC mods for GTA VI on a jailbroken PS5.
 
-- Mods go in `/data/7osloader`, or in a `7osloader` folder on a USB drive
+- Mods go in `/data/7osloader/mods/`, or in `7osloader/mods/` on a USB drive
+- DLL and ASI mods are discovered recursively; see [the mod API](docs/MOD_API.md) for mod IDs and mod-to-mod exports
 - USB mods are copied to the console (only new or changed files)
 - Red and black mods page in Media
 
