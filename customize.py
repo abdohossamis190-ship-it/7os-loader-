@@ -1097,8 +1097,11 @@ edit("port/pe/loader.cpp", [("    const Status s = put(c, &image);\n", "    vp_l
 
 # Show it under the mod in the menu
 NEEDS = r"""std::string plain(const std::string& file) {
-    std::string out = tidy_name(file.substr(0, file.rfind('.')));
-    for (char& c : out) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    std::string out = file.substr(0, file.rfind('.'));
+    for (char& c : out) {
+        if (c == '_' || c == '-') c = ' ';
+        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
     return out;
 }
 std::string needs_of(const Unit& mod) {
