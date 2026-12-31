@@ -223,7 +223,8 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
 }
 
 void prepare_begin(const PrepareHooks* hooks, const char* store) {
-    g = {}, g_autoload = {};
+    g = {};
+    g_autoload = {};
     g.hooks = *hooks, g.store = store;
 }
 
