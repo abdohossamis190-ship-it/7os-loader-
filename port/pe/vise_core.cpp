@@ -376,16 +376,28 @@ void hud(MsFn<vise_status_t, int> luau_ui) {
 
 bool init(Plugin& p) {
     using Entry = MsFn<vise_status_t, const vise_host_api_v1*, vise_plugin_info_v1*>;
+    logf("[vise] plugin init begin: %s", p.name ? p.name : "(unnamed)");
     const Entry entry = reinterpret_cast<Entry>(image_export(*p.image, "vise_plugin_init"));
-    if (!entry) return logf("[vise] %s no es un complemento de VISE (no tiene vise_plugin_init)", p.name), false;
+    if (!entry) return logf("[vise] plugin init failed: %s: missing vise_plugin_init export", p.name), false;
     p.host = kHost;
     p.host.ctx = &p;
     vise_plugin_info_v1 info{};
     info.size = sizeof info;
     const vise_status_t s = entry(&p.host, &info);
-    if (s != VISE_OK) return logf("[vise] %s no arranca: %s", p.name, vise_status_name(s)), false;
-    logf("[vise] %s en marcha: %.*s %.*s", p.name, static_cast<int>(info.name.data ? info.name.len : 0), info.name.data ? info.name.data : "",
-         static_cast<int>(info.version.data ? info.version.len : 0), info.version.data ? info.version.data : "");
+    if (s != VISE_OK) return logf("[vise] plugin init failed: %s: status=%s", p.name, vise_status_name(s)), false;
+    uint32_t slots[8] = {};
+    for (const Slot& slot : g_slots)
+        if (slot.owner == &p && slot.use != Use::None) {
+            const unsigned kind = static_cast<unsigned>(slot.use);
+            if (kind < sizeof slots / sizeof slots[0]) ++slots[kind];
+        }
+    logf("[vise] plugin init ok: file=%s name=%.*s version=%.*s slots tick=%u ui=%u event=%u script=%u hud=%u key=%u hook=%u",
+         p.name, static_cast<int>(info.name.data ? info.name.len : 0), info.name.data ? info.name.data : "",
+         static_cast<int>(info.version.data ? info.version.len : 0), info.version.data ? info.version.data : "",
+         slots[static_cast<unsigned>(Use::Tick)], slots[static_cast<unsigned>(Use::Ui)],
+         slots[static_cast<unsigned>(Use::Event)], slots[static_cast<unsigned>(Use::Script)],
+         slots[static_cast<unsigned>(Use::Hud)], slots[static_cast<unsigned>(Use::Key)],
+         slots[static_cast<unsigned>(Use::Hook)]);
     return true;
 }
 void run() {
@@ -624,11 +636,16 @@ const Table kCoreTable = table_of(kCoreRows);
 const Table* vise_core_table() { return &kCoreTable; }
 
 void vise_add(const Image* image, const char* name) {
-    if (g_plugin_count < kPlugins) g_plugins[g_plugin_count++] = {{}, image, name, State::Starting};
-    else logf("[vise] no caben mas complementos: %s", name);
+    if (!image || !name) return logf("[vise] plugin discovery failed: invalid image or name");
+    if (g_plugin_count < kPlugins) {
+        g_plugins[g_plugin_count++] = {{}, image, name, State::Starting};
+        logf("[vise] plugin discovered: %s", name);
+    } else logf("[vise] plugin discovery failed: capacity reached (%d): %s", kPlugins, name);
 }
 void vise_start() {
-    if (g_plugin_count && !host_start_script(&run)) logf("[vise] no arranca: no caben mas guiones");
+    if (!g_plugin_count) return logf("[vise] startup: no plugins discovered");
+    logf("[vise] startup: initializing %d plugin(s)", g_plugin_count);
+    if (!host_start_script(&run)) logf("[vise] startup failed: could not create plugin runner thread");
 }
 
 }
