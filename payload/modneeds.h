@@ -20,7 +20,7 @@ static int need_given(const char* dll) {
     static const char* const kNames[] = {"vicehook.dll", "vise_core.dll", "kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "advapi32.dll", "shell32.dll", "shlwapi.dll", "shcore.dll",
         "comctl32.dll", "comdlg32.dll", "combase.dll", "ws2_32.dll", "wsock32.dll", "wininet.dll", "winhttp.dll", "urlmon.dll", "iphlpapi.dll", "dnsapi.dll", "version.dll", "psapi.dll", "dbghelp.dll",
         "imagehlp.dll", "imm32.dll", "dwmapi.dll", "dwrite.dll", "d2d1.dll", "uxtheme.dll", "hid.dll", "setupapi.dll", "cfgmgr32.dll", "dinput8.dll", "dsound.dll", "opengl32.dll", "secur32.dll",
-        "rpcrt4.dll", "userenv.dll", "powrprof.dll", "windowscodecs.dll", "propsys.dll", "avrt.dll", "msacm32.dll", "msimg32.dll", "wintrust.dll", "wtsapi32.dll", "mscoree.dll", "game.exe"};
+        "rpcrt4.dll", "userenv.dll", "powrprof.dll", "windowscodecs.dll", "propsys.dll", "avrt.dll", "msacm32.dll", "msimg32.dll", "wintrust.dll", "wtsapi32.dll", "mscoree.dll", "mmdevapi.dll", "7osmodapi.dll", "game.exe"};
     for (size_t i = 0; i < sizeof kStarts / sizeof kStarts[0]; i++) if (!strncasecmp(dll, kStarts[i], strlen(kStarts[i]))) return 1;
     for (size_t i = 0; i < sizeof kNames / sizeof kNames[0]; i++) if (!strcasecmp(dll, kNames[i])) return 1;
     return 0;
