@@ -35,8 +35,19 @@ jobs:
           make PS5_PAYLOAD_SDK="$PS5_PAYLOAD_SDK"
           cp out/consola/7osloader/7osLoader-*.elf 7OSML.elf
 
+      - name: Build Windows DLL smoke test
+        run: |
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector -c tests/7os_smoke_test.c -o /tmp/7os_smoke_test.obj
+          lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 /export:seven_os_smoke_test /out:7os_smoke_test.dll /tmp/7os_smoke_test.obj
+
       - uses: actions/upload-artifact@v4
         with:
           name: loader
           path: 7OSML.elf
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-dll
+          path: 7os_smoke_test.dll
           if-no-files-found: error
