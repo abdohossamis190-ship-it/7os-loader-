@@ -336,26 +336,37 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     }
     store(g_home_focus, 0u);
     const uint32_t focused = load(g_focus);
-    // The selected-message parameter is not guaranteed to repeat the focused
-    // tile ID on every phone build. The focus event is the authoritative tile
-    // identity; require it to still be the most recently focused registered
-    // app, then queue that app's launch.
-    bool selected_app = false;
+    // Prefer the last focused registered app. Some phone builds instead put
+    // the selected tile ID directly in the message parameter, so accept that
+    // only when it independently matches a registered app.
+    uint32_t selected_id = 0;
     {
         const Guard guard;
-        for (int i = 0; guard.held && i < g_app_count; i++)
-            if (g_apps[i].id == focused) { selected_app = true; break; }
+        for (int i = 0; guard.held && i < g_app_count; i++) {
+            if (g_apps[i].id == focused && focused != 0u) {
+                selected_id = focused;
+                break;
+            }
+        }
+        if (!selected_id && param != kTempExitScreen) {
+            for (int i = 0; guard.held && i < g_app_count; i++) {
+                if (g_apps[i].id == param) {
+                    selected_id = param;
+                    break;
+                }
+            }
+        }
     }
-    const bool selected_home = selected_app && focused != 0u &&
-                               param != kTempExitScreen && load(g_last_focus) == focused;
-    store(g_select_focus, focused);
+    const bool selected_home = selected_id != 0u && param != kTempExitScreen &&
+                               (selected_id == focused ? load(g_last_focus) == focused : true);
+    store(g_select_focus, selected_id ? selected_id : focused);
     store(g_select_item, param);
     store(g_select_home, selected_home);
     if (selected_home) {
         const Guard guard;
         for (int i = 0; guard.held && i < g_app_count; i++) {
             App& app = g_apps[i];
-            if (app.id != focused) continue;
+            if (app.id != selected_id) continue;
             const bool repeat = app.last_event == ctx->args[1];
             if (!repeat || app.last_index != index) {
                 if (app.launches != UINT32_MAX) ++app.launches;
@@ -363,7 +374,7 @@ void on_peek(NativeCtx* ctx, uint64_t) {
                 app.last_index = index;
                 if (g_log) {
                     char line[112];
-                    snprintf(line, sizeof line, "movil: launch queued app=%u event=%u index=%u", focused, event, index);
+                    snprintf(line, sizeof line, "movil: launch queued app=%u event=%u index=%u", selected_id, event, index);
                     g_log(line);
                 }
             }
