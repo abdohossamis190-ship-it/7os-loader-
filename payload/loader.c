@@ -987,8 +987,8 @@ static int hook_present(int pid) {
 
 static void announce(int st) {
 #ifdef MODS_FOLDER
-    if (st == INSTALLED) notice("7os Loader: mods loaded\nHave fun :)\n%s", g_mod_names);
-    else if (g_mod_names[0]) notice("7os Loader: could not load the mods. Check " SAY_PATH);
+    if (st == INSTALLED && g_mod_names[0]) notice("7os Loader: mods loaded\nHave fun :)\n%s", g_mod_names);
+    else if (st != INSTALLED && g_mod_names[0]) notice("7os Loader: could not load the mods. Check " SAY_PATH);
 #else
     (void)st;
 #endif
