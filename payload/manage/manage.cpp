@@ -79,7 +79,7 @@ void auto_load_read() {
     char line[256];
     if (fgets(line, sizeof line, f)) g->auto_enabled = line[0] == '1';
     while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\\r\\n")] = 0;
+        line[strcspn(line, "\r\n")] = 0;
         if (*line) {
             std::string key(line);
             for (char& c : key) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
@@ -92,8 +92,8 @@ bool auto_load_save() {
     const std::string path = auto_path(), temp = path + ".tmp";
     FILE* f = fopen(temp.c_str(), "w");
     if (!f) return false;
-    bool bad = fprintf(f, "%d\\n", g->auto_enabled ? 1 : 0) < 0;
-    for (const std::string& key : g->auto_mods) if (fprintf(f, "%s\\n", key.c_str()) < 0) bad = true;
+    bool bad = fprintf(f, "%d\n", g->auto_enabled ? 1 : 0) < 0;
+    for (const std::string& key : g->auto_mods) if (fprintf(f, "%s\n", key.c_str()) < 0) bad = true;
     if (fflush(f)) bad = true;
     if (fsync(fileno(f))) bad = true;
     if (fclose(f)) bad = true;
