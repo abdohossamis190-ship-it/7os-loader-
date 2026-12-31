@@ -34,6 +34,8 @@ constexpr uint32_t kPhoneNames[] = {joaat("le_screen_b_smartphone_01a"), joaat("
                                     joaat("le_screen_b_smartphone_10a")};
 
 constexpr uint32_t kPanelAfter = 45;
+// GTA's default script render target is 1; target 0 leaves the script renderer detached.
+constexpr int32_t kDefaultRenderTarget = 1;
 constexpr float kPhoneAspect = static_cast<float>(kPhoneW) / kPhoneH;
 
 struct View {
@@ -267,7 +269,7 @@ void phone_screen_paint() {
     if (phone_target) {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
-        set_target(0);
+        set_target(kDefaultRenderTarget);
     } else if (open && (!repeat_pass || g_missing > kPanelAfter)) {
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
