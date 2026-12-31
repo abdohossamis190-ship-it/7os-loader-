@@ -658,7 +658,7 @@ swap("        if (n >= 3) {\n            char name[256];\n",
      "            n = 0;\n"
      "        }\n"
      "        if (n >= 3) {\n            char name[256];\n")
-/* Import inventory is emitted by the normal mod scan/log path. */
+# Import inventory is emitted by the normal mod scan/log path.
 swap("    mods_gather(&s, roots, count);\n",
      "    const long long read_from = (long long)now_ms();\n"
      "    mods_gather(&s, roots, count);\n"
