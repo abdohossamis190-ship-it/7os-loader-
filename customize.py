@@ -310,8 +310,8 @@ def swap(a, b):
     if s.count(a) != 1:
         raise SystemExit("customize.py: cannot add new features, not found: " + a)
     s = s.replace(a, b)
-/* USB is catalogue-only: the Media app reads mods in place.
-   Installation/copying happens only after an explicit Install/Replace action. */
+# USB is catalogue-only: the Media app reads mods in place.
+# Installation/copying happens only after an explicit Install/Replace action.
 swap('    starts_write(g_starts = n + 1);\n', SAFE + '    starts_write(g_starts = n + 1);\n')
 open("payload/loader.c", "w", encoding="utf-8").write(s)
 
