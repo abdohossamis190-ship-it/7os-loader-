@@ -323,15 +323,14 @@ static void mods_choose(struct ModSet* s) {
     int n = 0, kept = 0;
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
-        // Auto-Load is the master gate: OFF means no user mods or model packs
-        // are admitted to the game. When ON, only explicitly selected mods load.
-        if (!auto_only) { f->where = MOD_OUT; s->skipped++; continue; }
+        // Auto-Load OFF preserves normal loading for mods in the active mods folder.
+        // Auto-Load ON restricts loading to the explicitly selected mods.
         if (is_mod_file(f->name)) {
             const char* const dll = mod_file_base(f->name);
-            if (!autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
+            if (auto_only && !autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
             mods_dll(s, f);
         }
-        else if (!autoload_model_has(f->name)) { f->where = MOD_OUT; s->skipped++; continue; }
+        else if (auto_only && !autoload_model_has(f->name)) { f->where = MOD_OUT; s->skipped++; continue; }
         else if (f->view.front || f->loose || is_picture(f->name) || f->size > VP_KEEP_FILE || !line) f->where = MOD_DISK;
         else line[n++] = f;
         if (is_mod_file(f->name) && f->where == MOD_KEEP) bytes += f->size, kept++;
