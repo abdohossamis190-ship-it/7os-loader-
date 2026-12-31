@@ -291,7 +291,7 @@ VP_MS HRESULT audio_mix_format(AudioClient* a, WaveFormat** out) {
     WaveFormat* f = static_cast<WaveFormat*>(malloc(sizeof(WaveFormat)));
     if (!f) return kOutOfMemory;
     const SoundFormat sf = a->initialized ? a->format : SoundFormat{48000, 2, 32, true};
-    *f = {sf.real ? 3u : 1u, sf.channels, sf.rate,
+    *f = {static_cast<uint16_t>(sf.real ? 3u : 1u), sf.channels, sf.rate,
           sf.rate * sf.channels * (sf.bits/8u),
           static_cast<uint16_t>(sf.channels * (sf.bits/8u)), sf.bits, 0, 0, 0, 0};
     *out = f; return S_OK;
