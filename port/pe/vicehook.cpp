@@ -106,10 +106,18 @@ uint64_t phone_app_icon_add(const uint8_t* rgba) {
     constexpr uint64_t kBytes = uint64_t{kSide} * kSide * 4u;
     if (!rgba) return 0;
 
+    // Keep the 64 KiB conversion buffer off the plugin fiber stack. The
+    // encoder and atlas allocator also use shared storage, so serialize calls.
+    static uint32_t argb[kSide * kSide];
+    static uint32_t busy;
+    while (__atomic_test_and_set(&busy, __ATOMIC_ACQUIRE)) thread_breathe();
+
     // PE pointers are guest addresses. Translate and copy through the same
     // guarded reader used by memRead instead of dereferencing them as host RAM.
-    uint32_t argb[kSide * kSide];
-    if (!mem_read(rgba, argb, kBytes)) return 0;
+    if (!mem_read(rgba, argb, kBytes)) {
+        __atomic_clear(&busy, __ATOMIC_RELEASE);
+        return 0;
+    }
 
     // host_app_icon consumes packed 0xAARRGGBB words; the plugin API accepts
     // tightly packed RGBA bytes, so convert explicitly instead of swapping R/B.
@@ -119,7 +127,9 @@ uint64_t phone_app_icon_add(const uint8_t* rgba) {
         argb[i] = (uint32_t{p[3]} << 24) | (uint32_t{p[0]} << 16) |
                   (uint32_t{p[1]} << 8) | uint32_t{p[2]};
     }
-    return host_app_icon(argb, &thread_breathe);
+    const uint64_t key = host_app_icon(argb, &thread_breathe);
+    __atomic_clear(&busy, __ATOMIC_RELEASE);
+    return key;
 }
 
 constexpr uint32_t kMostParts = 1024;
