@@ -495,7 +495,7 @@ function showMod(row, m) {
     main.style.display = '';
     showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
   }
-  var auto = row.childNodes[2], canAuto = m.kind === 'code' && !m.live;
+  var auto = row.childNodes[2], canAuto = (m.kind === 'code' || m.kind === 'models') && !m.live;
   auto.style.display = canAuto ? '' : 'none';
   if (canAuto) showButton(auto, T.autoLoad, 'switch auto-switch', can, T.autoLoad + ' ' + nameOf(m), !!m.autoload);
   showButton(row.childNodes[3], T.erase, '', can, nameOf(m));
