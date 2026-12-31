@@ -32,6 +32,7 @@ constexpr HRESULT kComInvalidArg = static_cast<HRESULT>(0x80070057u);
 constexpr HRESULT kComOutOfMemory = static_cast<HRESULT>(0x8007000Eu);
 constexpr HRESULT kComChangedMode = static_cast<HRESULT>(0x80010106u);
 
+void com_thread_detach(Thread* thread);
 const Table* com_table();
 
 }
