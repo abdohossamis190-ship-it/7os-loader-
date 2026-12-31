@@ -10,6 +10,7 @@
 #define __cdecl VP_MS
 #include "../../ref/vise/sdk/include/vise.h"
 #include "../../ref/vise/plugins/luau/include/vise_luau.h"
+#include "../../ref/vise/core/include/vise/game_ui.hpp"
 #pragma pop_macro("__cdecl")
 #undef VISE_CALL
 #define VISE_CALL VP_MS
