@@ -127,6 +127,10 @@ html, body, body, .stage { background: #080808 !important; }
 .row .switch[aria-pressed='true'] { background: #6e0012; border-color: #e00024; }
 .row .switch[aria-pressed='true']::before { transform: translateX(4.55rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
 .row .switch:focus-visible { outline: .2rem solid #fff; outline-offset: .2rem; }
+.view > .auto-master { left: auto; right: 27rem; top: 9.6rem; min-width: 25rem; height: 4.4rem; border-radius: 2rem; border-color: #555; background: #202020; }
+.view > .auto-master[aria-pressed='true'] { border-color: #e00024; background: #6e0012; }
+.view > .auto-master[aria-pressed='true']::before { content: '●'; margin-right: .8rem; color: #fff; }
+.view > .auto-master[aria-pressed='false']::before { content: '○'; margin-right: .8rem; color: #aaa; }
 body { color: #f4f4f4; }
 .brand { color: #e00024; letter-spacing: .08em; }
 .track { background: #292929; }
@@ -174,7 +178,7 @@ button.main:hover, button.lit:hover { background: #b9001d; }
     <p class="foot"><span data-text="once"></span><small id="summary"></small></p><button class="home main" data-text="home"></button></section>
   <section class="view failed"><div class="trouble"><h1 data-text="failed"></h1><p id="message"></p></div><p class="foot" data-text="retry"></p><button class="home main" data-text="home"></button></section>
   <section class="view lost"><div class="trouble"><h1 data-text="lost"></h1><p data-text="lostWhy"></p></div><p class="foot" data-text="lostReady"></p></section>
-  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button>
+  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="auto-master" id="autoMaster" type="button"></button><button class="corner main" id="toUsb" data-text="toUsb"></button>
     <div class="list" id="modsList"></div><p class="empty" id="modsEmpty"></p></section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
@@ -218,6 +222,9 @@ var T = {
   eraseReset: 'If it stopped working, “Reset” clears its settings and progress and keeps the mod.',
   resetDone: function (name) { return name + ' will start from scratch.'; },
   againAsk: function (name) { return 'You already have ' + name; }, againWhy: 'If you replace it, the one you have now will be deleted and this can’t be undone.',
+  autoLoad: 'Auto-Load', autoOn: 'Auto-Load: ON', autoOff: 'Auto-Load: OFF',
+  autoChanged: function (name, on) { return name + (on ? ' added to Auto-Load.' : ' removed from Auto-Load.'); },
+  autoEnabled: 'Auto-Load enabled. Only selected mods will load.', autoDisabled: 'Auto-Load disabled. All enabled mods can load.',
   installed: function (name) { return 'Installed successfully: ' + name + '.'; }, erased: function (name) { return name + ' was deleted.'; },
   thenModels: 'Its models will be prepared next: it starts by itself in a few seconds.',
   checking: 'Checking that it is fine', copying: 'Don’t unplug the USB drive or turn off the console.', waiting: 'It has been copied. It will be put in place as soon as possible.',
@@ -435,11 +442,11 @@ function showRow(row, m, warn, text, idle) {
   put(row.firstChild.childNodes[0], nameOf(m));
   put(row.firstChild.childNodes[1], text);
 }
-function showButton(b, text, name, usable, label) {
+function showButton(b, text, name, usable, label, pressed) {
   put(b, text);
   b.className = name;
   b.setAttribute('aria-disabled', usable ? 'false' : 'true');
-  if (name.indexOf('switch') >= 0) b.setAttribute('aria-pressed', text === T.turnOn ? 'false' : 'true');
+  if (name.indexOf('switch') >= 0) b.setAttribute('aria-pressed', pressed === undefined ? (text === T.turnOn ? 'false' : 'true') : (pressed ? 'true' : 'false'));
   else b.removeAttribute('aria-pressed');
   b.setAttribute('aria-label', text + ', ' + label);
 }
@@ -486,9 +493,13 @@ function showMod(row, m) {
     main.style.display = '';
     showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
   }
-  showButton(row.childNodes[2], T.erase, '', can, nameOf(m));
+  var auto = row.childNodes[2], canAuto = m.kind === 'code' && !m.live;
+  auto.style.display = canAuto ? '' : 'none';
+  if (canAuto) showButton(auto, T.autoLoad, 'switch auto-switch', can, T.autoLoad + ' ' + nameOf(m), !!m.autoload);
+  showButton(row.childNodes[3], T.erase, '', can, nameOf(m));
 }
 function pressMod(m) { if (m.kind === 'zip' || m.why === 'zip_inside') install(m); else order(m.on ? 'off' : 'on', m); }
+function pressAuto(m) { order('auto', m); }
 function showDrive(row, m) {
   var text = m.why ? because(m.why, m.what) : m.live ? T.live : m.have === 'on' ? T.haveOn : m.have === 'off' ? T.haveOff : about(m);
   showRow(row, m, m.why, text, m.why);
@@ -520,7 +531,11 @@ function render() {
   else if (lack) note('modsNote', T.lacking(lack), 'warn');
   else note('modsNote', !mods.ready ? T.looking : mods.mods.length ? T.status(on, bytes(mods.free)) : '');
   note('usbNote', mods.busy ? clean(mods.busy) : mods.usb.length ? T.usbNote : '', mods.busy ? 'warn' : '');
-  showList('modsList', mods.mods, [pressMod, erase], showMod);
+  showList('modsList', mods.mods, [pressMod, pressAuto, erase], showMod);
+  var master = $('autoMaster');
+  put(master, mods.autoEnabled ? T.autoOn : T.autoOff);
+  master.setAttribute('aria-pressed', mods.autoEnabled ? 'true' : 'false');
+  master.setAttribute('aria-disabled', mods.busy ? 'true' : 'false');
   showList('usbList', mods.usb, [install], showDrive);
   empty('modsEmpty', mods.ready && !mods.mods.length ? T.noMods : null);
   empty('usbEmpty', mods.usb.length || !mods.ready ? null : mods.drives ? T.noneUsb : T.noUsb);
@@ -537,6 +552,9 @@ function settle() {
   if (op.stage === 'failed' && op.why !== 'stopped') { trouble(because(op.why, op.what)); return; }
   if (op.stage === 'done' && job.verb === 'delete') flash = { text: T.erased(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && job.verb === 'reset') flash = { text: T.resetDone(shortName(job.name)), until: Date.now() + FLASH_MS };
+  if (op.stage === 'done' && job.verb === 'auto') { var selected = mods.mods.filter(function (m) { return m.id === job.id; })[0]; flash = { text: T.autoChanged(shortName(job.name), !!(selected && selected.autoload)), until: Date.now() + FLASH_MS }; }
+  if (op.stage === 'done' && job.verb === 'auto-on') flash = { text: T.autoEnabled, until: Date.now() + FLASH_MS };
+  if (op.stage === 'done' && job.verb === 'auto-off') flash = { text: T.autoDisabled, until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && (job.verb === 'install' || job.verb === 'replace')) flash = { text: T.installed(shortName(job.name)) + (job.models ? ' ' + T.thenModels : ''), until: Date.now() + FLASH_MS };
   if (wanted === 'work') goHome();
 }
@@ -591,6 +609,7 @@ document.addEventListener('keydown', function (e) {
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
 press('usbBack', goHome);
+press('autoMaster', function () { order(mods.autoEnabled ? 'auto-off' : 'auto-on', { id: 0, name: 'Auto-Load' }); });
 press('workStop', function () { request('POST', '/do', 'stop 0', function () {}); });
 [].forEach.call(document.querySelectorAll('.home'), function (b) { b.type = 'button'; b.addEventListener('click', function () { dismissed = lastRun; setView(wanted); }); });
 
