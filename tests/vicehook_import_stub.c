@@ -1,5 +1,8 @@
 #include <stdint.h>
 
+/* Required by MSVC-compatible linkers when floating-point code is present. */
+int _fltused = 0;
+
 /* Link-only stubs used to generate the PE import library for CI.
  * The PS5 loader resolves these imports through its ViceHook API table.
  */
