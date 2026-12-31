@@ -115,6 +115,42 @@ static int sync_file(const char* from, const char* to, const struct stat* src, s
     return 0;
 }
 
+static void sync_remove_tree(const char* path) {
+    struct stat st;
+    if (lstat(path, &st)) return;
+    if (S_ISDIR(st.st_mode)) {
+        DIR* d = opendir(path);
+        if (d) {
+            struct dirent* e;
+            while ((e = readdir(d))) {
+                if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+                char child[1024];
+                if (snprintf(child, sizeof child, "%s/%s", path, e->d_name) < (int)sizeof child)
+                    sync_remove_tree(child);
+            }
+            closedir(d);
+        }
+        rmdir(path);
+    } else unlink(path);
+}
+/* Prune only inside a mod folder that exists on USB. Other internal mods are untouched. */
+static void sync_prune_mod(const char* from, const char* to) {
+    DIR* d = opendir(to);
+    if (!d) return;
+    struct dirent* e;
+    while ((e = readdir(d))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char src[1024], dst[1024];
+        struct stat a, b;
+        if (snprintf(src, sizeof src, "%s/%s", from, e->d_name) >= (int)sizeof src ||
+            snprintf(dst, sizeof dst, "%s/%s", to, e->d_name) >= (int)sizeof dst) continue;
+        if (lstat(dst, &b)) continue;
+        if (lstat(src, &a) || S_ISDIR(a.st_mode) != S_ISDIR(b.st_mode)) sync_remove_tree(dst);
+        else if (S_ISDIR(a.st_mode)) sync_prune_mod(src, dst);
+    }
+    closedir(d);
+}
+
 /* off: where turned-off mods live; only checked at the top level */
 static int sync_folder(const char* from, const char* to, const char* off, struct SyncJob* job) {
     DIR* d = opendir(from);
@@ -133,7 +169,7 @@ static int sync_folder(const char* from, const char* to, const char* off, struct
             if (!stat(o, &gone)) continue;
         }
         if (stat(a, &st)) { bad = -1; continue; }
-        if (S_ISDIR(st.st_mode)) { if (sync_folder(a, b, NULL, job)) bad = -1; }
+        if (S_ISDIR(st.st_mode)) { if (off) sync_prune_mod(a, b); if (sync_folder(a, b, NULL, job)) bad = -1; }
         else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, job)) bad = -1;
     }
     closedir(d);
