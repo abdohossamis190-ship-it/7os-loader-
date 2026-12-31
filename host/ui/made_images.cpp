@@ -113,7 +113,7 @@ int made_put_named(const char* name, const uint32_t* px, int w, int h) {
 
     NamedImage& named = g_named[count];
     memcpy(named.name, name, length);
-    named.name[length] = '\\0';
+    named.name[length] = '\0';
     named.id = id;
     __atomic_store_n(&g_named_count, count + 1, __ATOMIC_RELEASE);
     return id;
