@@ -1043,7 +1043,7 @@ NEEDS = r"""std::string plain(const std::string& file) {
     return out;
 }
 std::string needs_of(const std::string& mod) {
-    FILE* f = fopen("/data/7osloader/7osLoader.log", "r");
+    FILE* f = fopen("/data/7osloader/mods/7OSML.log", "r");
     if (!f) return "";
     const std::string want = plain(mod + ".x");
     std::vector<std::string> found;
