@@ -1032,6 +1032,7 @@ int main(void) {
 #ifdef MODS_FOLDER
     kernel_rest();
     if (!only_loader()) { notice("7os Loader is already running."); page_knock(LOCK_PORT); return 1; }
+    mkdir(MODS_ROOT, 0777);
     mkdir(MODS_HOME, 0777);
     say_open();
     printf("consola: firmware %08x, cargador " VIMODLOADER "\n", kernel_get_fw_version());
