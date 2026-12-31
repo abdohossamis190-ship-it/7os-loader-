@@ -80,8 +80,10 @@ static const char* package_dll(const char* name) {
     return id && !strncasecmp(id, "/plugins/", 9) ? id + 9 : 0;
 }
 static int is_mod_file(const char* name) {
-    const char* const leaf = !strncasecmp(name, "mods/", 5) ? name + 5 : !strncasecmp(name, "plugins/", 8) ? name + 8 : package_dll(name);
-    return leaf && !strchr(leaf, '/') && is_dll_name(leaf);
+    const char* leaf = nullptr;
+    if (!strncasecmp(name, "mods/", 5) || !strncasecmp(name, "plugins/", 8)) leaf = strrchr(name, '/') + 1;
+    else leaf = package_dll(name);
+    return leaf && is_dll_name(leaf);
 }
 static uint32_t dll_size(const uint8_t* d, size_t len) {
     uint32_t at = 0, size = 0;
