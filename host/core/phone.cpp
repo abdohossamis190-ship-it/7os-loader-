@@ -313,6 +313,15 @@ void on_peek(NativeCtx* ctx, uint64_t) {
             const Guard guard;
             for (int i = 0; guard.held && i < g_home_count; i++) theirs = theirs || g_home_ids[i] == param;
             home = theirs || (guard.held && is_app(param));
+            // A fresh focus event begins a new selection cycle for this app.
+            // Clear the previous event fingerprint so the same tile can be
+            // launched again after the player returns to the phone home grid.
+            for (int i = 0; guard.held && i < g_app_count; i++) {
+                if (g_apps[i].id != param) continue;
+                g_apps[i].last_event = 0;
+                g_apps[i].last_index = 0;
+                break;
+            }
         }
         store(g_last_focus, param);
         if (home) store(g_focus, param);
@@ -338,7 +347,7 @@ void on_peek(NativeCtx* ctx, uint64_t) {
             App& app = g_apps[i];
             if (app.id != focused) continue;
             const bool repeat = app.last_event == ctx->args[1];
-            if (!repeat || app.last_index != index || app.launches == 0u) {
+            if (!repeat || app.last_index != index) {
                 if (app.launches != UINT32_MAX) ++app.launches;
                 app.last_event = ctx->args[1];
                 app.last_index = index;
