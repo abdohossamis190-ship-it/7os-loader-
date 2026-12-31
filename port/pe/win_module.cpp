@@ -414,7 +414,8 @@ bool mod_id_of(const Module& m, char out[kPathMax]) {
     const char* end = strchr(start, '\\\\');
     if (!end) {
         const char* leaf = nullptr;
-        end = start + stem(start, &leaf);
+        const size_t length = stem(start, &leaf);
+        end = leaf + length;
     }
     const size_t n = static_cast<size_t>(end - start);
     if (!n || n >= kPathMax) return false;
