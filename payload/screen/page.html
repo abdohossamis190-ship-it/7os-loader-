@@ -504,6 +504,8 @@ function showDrive(row, m) {
   var text = m.why ? because(m.why, m.what) : m.live ? T.live : m.have === 'on' ? T.haveOn : m.have === 'off' ? T.haveOff : about(m);
   showRow(row, m, m.why, text, m.why);
   row.childNodes[1].style.display = m.why ? 'none' : '';
+  row.childNodes[2].style.display = 'none';
+  row.childNodes[3].style.display = 'none';
   showButton(row.childNodes[1], T.install, m.have ? '' : 'main', !mods.busy, nameOf(m));
 }
 function showWork(now) {
