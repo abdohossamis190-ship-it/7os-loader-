@@ -586,7 +586,7 @@ PATH = "payload/loader.c"
 s = open(PATH, encoding="utf-8").read()
 swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "    int n = 0;\n"
-     "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
+     "    if (approve_gate(MODS_HOME, MODS_OFF, \"/data/7osloader-approved.txt\"))\n"
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
 # USB discovery no longer copies files; no sync_usb hook is installed here.
@@ -688,7 +688,7 @@ swap("static void starts_good(void) { if (g_starts > 0) starts_write(g_starts = 
      "    if (g_starts > 0) starts_write(g_starts = 0), save_good(MODS_HOME, \"/data/7osloader-lastgood.txt\");\n"
      "}\n")
 swap("        if (n >= 3) {\n            char name[256];\n",
-     "        if (n >= 3 && undo_new(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-lastgood.txt\")) {\n"
+     "        if (n >= 3 && undo_new(MODS_HOME, MODS_OFF, \"/data/7osloader-lastgood.txt\")) {\n"
      "            notice(\"7OSML: back to your last working setup.\\nClose the game and open it again.\");\n"
      "            n = 0;\n"
      "        }\n"
