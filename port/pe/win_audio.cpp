@@ -63,39 +63,39 @@ struct Device { const DeviceVtable* vtable; ULONG refs; };
 
 constexpr wchar_t kEndpointId[] = L"7OSML-Audio-Render-Endpoint";
 
-HRESULT enum_query(Enumerator* self, const ComGuid* iid, void** out);
-ULONG enum_addref(Enumerator* self) { return ++self->refs; }
-ULONG enum_release(Enumerator* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
-HRESULT collection_query(Collection* self, const ComGuid* iid, void** out);
-ULONG collection_addref(Collection* self) { return ++self->refs; }
-ULONG collection_release(Collection* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
-HRESULT device_query(Device* self, const ComGuid* iid, void** out);
-ULONG device_addref(Device* self) { return ++self->refs; }
-ULONG device_release(Device* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
+VP_MS HRESULT enum_query(Enumerator* self, const ComGuid* iid, void** out);
+VP_MS ULONG enum_addref(Enumerator* self) { return ++self->refs; }
+VP_MS ULONG enum_release(Enumerator* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
+VP_MS HRESULT collection_query(Collection* self, const ComGuid* iid, void** out);
+VP_MS ULONG collection_addref(Collection* self) { return ++self->refs; }
+VP_MS ULONG collection_release(Collection* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
+VP_MS HRESULT device_query(Device* self, const ComGuid* iid, void** out);
+VP_MS ULONG device_addref(Device* self) { return ++self->refs; }
+VP_MS ULONG device_release(Device* self) { const ULONG n = --self->refs; if (!n) free(self); return n; }
 
-HRESULT enum_endpoints(Enumerator*, int flow, DWORD mask, Collection** out) {
+VP_MS HRESULT enum_endpoints(Enumerator*, int flow, DWORD mask, Collection** out) {
     if (!out) return kPointer;
     *out = nullptr;
     if ((flow != static_cast<int>(kRender) && flow != static_cast<int>(kCapture)) || (mask & ~7u)) return kInvalidArgument;
     Collection* c = static_cast<Collection*>(malloc(sizeof(Collection)));
     if (!c) return kOutOfMemory;
     const bool available = flow == static_cast<int>(kRender) && host_sound() && (mask & kActive);
-    *c = {nullptr, 1, available ? 1u : 0u};
+    *c = {&kCollectionVtable, 1, available ? 1u : 0u};
     *out = c;
     return S_OK;
 }
-HRESULT enum_default(Enumerator*, int flow, int role, Device** out) {
+VP_MS HRESULT enum_default(Enumerator*, int flow, int role, Device** out) {
     if (!out) return kPointer;
     *out = nullptr;
     if ((flow != static_cast<int>(kRender) && flow != static_cast<int>(kCapture)) || role < 0 || role > 2) return kInvalidArgument;
     if (flow != static_cast<int>(kRender) || !host_sound()) return kNotFound;
     Device* d = static_cast<Device*>(malloc(sizeof(Device)));
     if (!d) return kOutOfMemory;
-    *d = {nullptr, 1};
+    *d = {&kDeviceVtable, 1};
     *out = d;
     return S_OK;
 }
-HRESULT enum_device(Enumerator*, const wchar_t* id, Device** out) {
+VP_MS HRESULT enum_device(Enumerator*, const wchar_t* id, Device** out) {
     if (!out) return kPointer;
     *out = nullptr;
     if (!id) return kPointer;
@@ -106,15 +106,15 @@ HRESULT enum_device(Enumerator*, const wchar_t* id, Device** out) {
     *out = d;
     return S_OK;
 }
-HRESULT enum_register(Enumerator*, void*) { return kNotImplemented; }
-HRESULT enum_unregister(Enumerator*, void*) { return kNotImplemented; }
+VP_MS HRESULT enum_register(Enumerator*, void*) { return kNotImplemented; }
+VP_MS HRESULT enum_unregister(Enumerator*, void*) { return kNotImplemented; }
 
-HRESULT collection_count(Collection* self, UINT* out) {
+VP_MS HRESULT collection_count(Collection* self, UINT* out) {
     if (!out) return kPointer;
     *out = self->count;
     return S_OK;
 }
-HRESULT collection_item(Collection* self, UINT index, Device** out) {
+VP_MS HRESULT collection_item(Collection* self, UINT index, Device** out) {
     if (!out) return kPointer;
     *out = nullptr;
     if (index >= self->count || !host_sound()) return kNotFound;
@@ -124,16 +124,16 @@ HRESULT collection_item(Collection* self, UINT index, Device** out) {
     *out = d;
     return S_OK;
 }
-HRESULT device_activate(Device*, const ComGuid*, DWORD, void*, void** out) {
+VP_MS HRESULT device_activate(Device*, const ComGuid*, DWORD, void*, void** out) {
     if (!out) return kPointer;
     *out = nullptr;
     return kNotImplemented;
 }
-HRESULT device_properties(Device*, DWORD, void** out) {
+VP_MS HRESULT device_properties(Device*, DWORD, void** out) {
     if (out) *out = nullptr;
     return kNotImplemented;
 }
-HRESULT device_id(Device*, wchar_t** out) {
+VP_MS HRESULT device_id(Device*, wchar_t** out) {
     if (!out) return kPointer;
     const size_t n = sizeof kEndpointId;
     wchar_t* id = static_cast<wchar_t*>(malloc(n));
@@ -142,7 +142,7 @@ HRESULT device_id(Device*, wchar_t** out) {
     *out = id;
     return S_OK;
 }
-HRESULT device_state(Device*, DWORD* out) {
+VP_MS HRESULT device_state(Device*, DWORD* out) {
     if (!out) return kPointer;
     *out = host_sound() ? kActive : 0;
     return S_OK;
