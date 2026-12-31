@@ -4,7 +4,7 @@
 /*
  * 7OS phone compatibility imports for PE/ASI plugins.
  * These symbols are resolved from the loader's built-in ViceHook.dll module.
- * phoneAppIconAdd accepts exactly 128x128 tightly packed RGBA8 pixels.
+ * phoneAppIconAdd accepts exactly 128x128 tightly packed RGBA8 bytes.
  */
 #if defined(_MSC_VER)
 #define SEVENOS_VICEHOOK_IMPORT __declspec(dllimport)
@@ -17,6 +17,15 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+typedef void (*SevenOS_ScriptMainFn)(void);
+SEVENOS_VICEHOOK_IMPORT void scriptRegister(void* module, SevenOS_ScriptMainFn main);
+SEVENOS_VICEHOOK_IMPORT void scriptWait(uint32_t milliseconds);
+SEVENOS_VICEHOOK_IMPORT int layerBegin(int layer_id);
+SEVENOS_VICEHOOK_IMPORT void layerEnd(void);
+SEVENOS_VICEHOOK_IMPORT void layerFree(int layer_id);
+SEVENOS_VICEHOOK_IMPORT void drawRect(float x, float y, float width, float height, uint32_t rgba);
+SEVENOS_VICEHOOK_IMPORT void drawText(const char* text, float x, float y, float size, uint32_t rgba, int align);
 
 SEVENOS_VICEHOOK_IMPORT uint64_t phoneAppIconAdd(const uint8_t* rgba128);
 SEVENOS_VICEHOOK_IMPORT int phoneAppAdd(uint32_t id, uint64_t icon_key);
