@@ -18,7 +18,7 @@ share one identity.
 
 ## Import library
 
-Include [`sdk/7osmodapi.h`](../sdk/7osmodapi.h) and link against imports from `7osmodapi.dll`:
+Include [`sdk/7osmodapi.h`](../sdk/7osmodapi.h), load `7osmodapi.dll` with `LoadLibraryA`, and resolve the four function pointers with `GetProcAddress`:
 
 ```cpp
 #include <stdint.h>
@@ -50,7 +50,7 @@ void* SevenOS_GetModProcAddress(const char* id, const char* export_name);
 
 Use `SevenOS_GetModProcAddress` to discover optional features instead of
 assuming another mod is installed. Check for NULL before calling an export.
-The API exposes only modules that have successfully loaded.
+The API exposes only modules that have successfully loaded. The header provides function-pointer typedefs; resolve the exported names dynamically rather than relying on a separate import library.
 
 ## Current limitations
 
