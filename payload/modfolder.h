@@ -267,6 +267,27 @@ static int autoload_has(const char* name) {
     return found;
 }
 
+static int autoload_model_has(const char* name) {
+    if (strncasecmp(name, "mods/", 5)) return 1;
+    const char* const relative = name + 5;
+    const char* const slash = strchr(relative, '/');
+    char key[256], stem[256];
+    if (slash && slash != relative) {
+        const size_t n = (size_t)(slash - relative);
+        if (n < sizeof stem) {
+            memcpy(stem, relative, n);
+            stem[n] = 0;
+            snprintf(key, sizeof key, "model:%s", stem);
+            if (autoload_has(key)) return 1;
+        }
+    }
+    snprintf(stem, sizeof stem, "%s", mod_file_base(relative));
+    char* const dot = strrchr(stem, '.');
+    if (dot) *dot = 0;
+    snprintf(key, sizeof key, "model:%s", stem);
+    return autoload_has(key) || autoload_has("model:/modelos");
+}
+
 static void mods_choose(struct ModSet* s) {
     const int auto_only = autoload_enabled();
     struct ModFile** const line = malloc(sizeof *line * (size_t)(s->count + 1));
@@ -279,6 +300,7 @@ static void mods_choose(struct ModSet* s) {
             if (auto_only && !autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
             mods_dll(s, f);
         }
+        else if (auto_only && !autoload_model_has(f->name)) { f->where = MOD_OUT; s->skipped++; continue; }
         else if (f->view.front || f->loose || is_picture(f->name) || f->size > VP_KEEP_FILE || !line) f->where = MOD_DISK;
         else line[n++] = f;
         if (is_mod_file(f->name) && f->where == MOD_KEEP) bytes += f->size, kept++;
