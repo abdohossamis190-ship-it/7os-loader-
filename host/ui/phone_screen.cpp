@@ -225,8 +225,9 @@ PhoneTarget phone_screen_last() { return g_last; }
 void phone_screen_paint() {
     const bool page = page_sheet_sync(), layer = g_shown && layer_exists(g_shown);
     if (!vp::phone_open()) {
-        // Never leave a stale app layer selected across closing the handset.
-        g_shown = 0;
+        // Keep the selected app layer alive through the handset-close
+        // transition. The plugin owns its lifetime and clears it when the
+        // player returns to the phone home screen.
         ui_pass_repeat(0);
         return;
     }
