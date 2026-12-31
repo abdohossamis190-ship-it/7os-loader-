@@ -21,6 +21,8 @@ void phone_install(const PhoneGame& game, void (*log)(const char*));
 bool phone_app_add(uint32_t id, uint64_t icon);
 bool phone_app_remove(uint32_t id);
 int phone_app_shown(uint32_t id);
+// Returns 1 for one queued launch, 0 when none is pending, or -1 if unavailable/not registered.
+int phone_app_poll(uint32_t id);
 
 int phone_home(uint32_t* ids, uint32_t* flags, int cap);
 int phone_home_generation();
