@@ -554,7 +554,7 @@ swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
-/* USB discovery no longer copies files; no sync_usb hook is installed here. */
+# USB discovery no longer copies files; no sync_usb hook is installed here.
 open(PATH, "w", encoding="utf-8").write(s)
 print("Approval and backup ready")
 
