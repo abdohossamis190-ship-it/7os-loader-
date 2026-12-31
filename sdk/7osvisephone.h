@@ -18,6 +18,14 @@
 #define SEVENOS_VISE_PHONE_CALL
 #endif
 
+#if defined(_MSC_VER)
+#define SEVENOS_VISE_PHONE_IMPORT __declspec(dllimport)
+#elif defined(__GNUC__) && defined(__x86_64__)
+#define SEVENOS_VISE_PHONE_IMPORT __attribute__((dllimport))
+#else
+#define SEVENOS_VISE_PHONE_IMPORT
+#endif
+
 #define SEVENOS_VISE_PHONE_API_VERSION 1u
 
 typedef struct SevenOSVisePhoneApiV1 {
@@ -40,4 +48,9 @@ typedef struct SevenOSVisePhoneApiV1 {
     int32_t (SEVENOS_VISE_PHONE_CALL *home_focus)(uint32_t* app_id);
 } SevenOSVisePhoneApiV1;
 
+/* Link against the VISE core import library (module name: vise_core.dll). */
+SEVENOS_VISE_PHONE_IMPORT int32_t SEVENOS_VISE_PHONE_CALL
+vise_core_get_ps5_phone_api_v1(void* out_api, uint32_t api_size);
+
+#undef SEVENOS_VISE_PHONE_IMPORT
 #undef SEVENOS_VISE_PHONE_CALL

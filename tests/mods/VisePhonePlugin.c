@@ -2,9 +2,6 @@
 #include "vise.h"
 #include "7osvisephone.h"
 
-__declspec(dllimport) int VISE_CALL
-vise_core_get_ps5_phone_api_v1(void* out_api, uint32_t api_size);
-
 int _fltused = 0;
 
 #define PHONE_APP_ID 0x70000021u
