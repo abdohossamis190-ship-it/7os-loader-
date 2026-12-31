@@ -209,7 +209,7 @@ static void sync_usb(void) {
         if (!bad) {
             job.copy = 1, job.progress = sync_progress, job.told = time(NULL);
             if (job.files) notice("7os Loader: copying %d files from USB.", job.files);
-            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);
+            bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
         }
         if (bad) { notice("7os Loader: could not copy everything. Reading from USB."); continue; }
         g_usb_copied[i] = 1;
