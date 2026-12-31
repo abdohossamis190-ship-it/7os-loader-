@@ -166,10 +166,19 @@ VP_MS HRESULT collection_item(Collection* self, UINT index, Device** out) {
     *out = d;
     return S_OK;
 }
-VP_MS HRESULT device_activate(Device*, const ComGuid*, DWORD, void*, void** out) {
+VP_MS HRESULT device_activate(Device*, const ComGuid* iid, DWORD, void*, void** out) {
     if (!out) return kPointer;
     *out = nullptr;
-    return kNotImplemented;
+    if (!iid) return kPointer;
+    if (!same_guid(iid, kIidAudioClient)) return kNoInterface;
+    if (!host_sound()) return kNotFound;
+    AudioClient* a = static_cast<AudioClient*>(malloc(sizeof(AudioClient)));
+    if (!a) return kOutOfMemory;
+    memset(a, 0, sizeof *a);
+    a->vtable = &kAudioClientVtable;
+    a->refs = 1;
+    *out = a;
+    return S_OK;
 }
 VP_MS HRESULT device_properties(Device*, DWORD, void** out) {
     if (out) *out = nullptr;
@@ -279,12 +288,12 @@ VP_MS HRESULT audio_format_supported(AudioClient*, int, const WaveFormat* wf, Wa
 }
 VP_MS HRESULT audio_mix_format(AudioClient* a, WaveFormat** out) {
     if (!out) return kPointer;
-    if (!a->initialized) return static_cast<HRESULT>(0x88890001u);
     WaveFormat* f = static_cast<WaveFormat*>(malloc(sizeof(WaveFormat)));
     if (!f) return kOutOfMemory;
-    *f = {a->format.real ? 3u : 1u, a->format.channels, a->format.rate,
-          a->format.rate * a->format.channels * (a->format.bits/8u),
-          static_cast<uint16_t>(a->format.channels * (a->format.bits/8u)), a->format.bits, 0, 0, 0, 0};
+    const SoundFormat sf = a->initialized ? a->format : SoundFormat{48000, 2, 32, true};
+    *f = {sf.real ? 3u : 1u, sf.channels, sf.rate,
+          sf.rate * sf.channels * (sf.bits/8u),
+          static_cast<uint16_t>(sf.channels * (sf.bits/8u)), sf.bits, 0, 0, 0, 0};
     *out = f; return S_OK;
 }
 VP_MS HRESULT audio_period(AudioClient*, int64_t* def, int64_t* min) {
@@ -319,7 +328,7 @@ VP_MS HRESULT render_get_buffer(AudioRenderClient* r, UINT frames, uint8_t** out
     if (!out) return kPointer; *out=nullptr;
     AudioClient* a=r->owner;
     audio_collect(a);
-    if (!a->started || a->staging || !frames || frames > a->buffer_frames-a->queued_frames) return static_cast<HRESULT>(0x8889000Au);
+    if (!a->started || a->staging || !frames || a->queued_frames > a->buffer_frames || frames > a->buffer_frames-a->queued_frames) return static_cast<HRESULT>(0x8889000Au);
     const size_t bytes=static_cast<size_t>(frames)*a->format.channels*(a->format.bits/8u);
     a->staging=static_cast<uint8_t*>(malloc(bytes));
     if (!a->staging) return kOutOfMemory;
