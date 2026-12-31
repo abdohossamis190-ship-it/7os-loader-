@@ -1042,10 +1042,14 @@ NEEDS = r"""std::string plain(const std::string& file) {
     for (char& c : out) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
     return out;
 }
-std::string needs_of(const std::string& mod) {
+std::string needs_of(const Unit& mod) {
     FILE* f = fopen("/data/7osloader/7OSML.log", "r");
     if (!f) return "";
-    const std::string want = plain(mod + ".x");
+    std::vector<std::string> wanted;
+    for (const std::string& module : mod.modules) wanted.push_back(plain(module));
+    for (const std::string& piece : mod.pieces)
+        if (rules_is_code(piece.c_str())) wanted.push_back(plain(piece));
+    if (wanted.empty()) wanted.push_back(plain(mod.name + ".x"));
     std::vector<std::string> found;
     char line[512];
     while (fgets(line, sizeof line, f)) {
@@ -1053,7 +1057,9 @@ std::string needs_of(const std::string& mod) {
         char* bar = at ? strchr(at, '|') : nullptr;
         if (!bar) continue;
         *bar = 0, bar[1 + strcspn(bar + 1, "\r\n")] = 0;
-        if (plain(at + 6) != want) continue;
+        bool match = false;
+        for (const std::string& key : wanted) match = match || plain(at + 6) == key;
+        if (!match) continue;
         bool had = false;
         for (const std::string& one : found) had = had || one == bar + 1;
         if (!had) found.push_back(bar + 1);
@@ -1064,6 +1070,7 @@ std::string needs_of(const std::string& mod) {
     if (found.size() > 3) out += " and " + std::to_string(found.size() - 3) + " more (see report)";
     return out;
 }
+}
 
 """
 edit("payload/manage/manage.cpp", [
@@ -1071,7 +1078,7 @@ edit("payload/manage/manage.cpp", [
     ("        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n",
      "        for (Row& r : *list) if (r.unit.kind == Kind::Code) {\n"
      "            r.unit.name = tidy_name(r.unit.name);\n"
-     "            const std::string need = needs_of(r.unit.name);\n"
+     "            const std::string need = needs_of(r.unit);\n"
      "            if (!need.empty()) r.unit.version += (r.unit.version.empty() ? \"\" : \" \\xc2\\xb7 \") + need;\n"
      "        }\n"),
 ])
