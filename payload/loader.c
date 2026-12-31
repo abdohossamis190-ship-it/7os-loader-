@@ -770,6 +770,10 @@ static void start_tile(void) {
 }
 
 static int read_mods(int pid) {
+    // Clear the previous game's candidate list before scanning this launch.
+    // Otherwise a stale name can trigger a false "mods loaded" notice.
+    g_mod_names[0] = 0;
+    g_models_in = 0;
     struct ModSet s = {0};
     char game[1024];
     const char* roots[MOD_ROOTS];
@@ -987,7 +991,7 @@ static int hook_present(int pid) {
 
 static void announce(int st) {
 #ifdef MODS_FOLDER
-    if (st == INSTALLED && g_mod_names[0]) notice("7os Loader: mods loaded\nHave fun :)\n%s", g_mod_names);
+    if (st == INSTALLED && autoload_enabled() && g_mod_names[0]) notice("7os Loader: selected mods prepared\nHave fun :)\n%s", g_mod_names);
     else if (st != INSTALLED && g_mod_names[0]) notice("7os Loader: could not load the mods. Check " SAY_PATH);
 #else
     (void)st;
