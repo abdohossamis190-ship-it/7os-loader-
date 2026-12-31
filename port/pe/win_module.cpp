@@ -364,7 +364,7 @@ const Row kRows[] = {
     VP_ROW(GetProcAddress), VP_ROW(GetModuleFileNameW), VP_ROW(GetModuleFileNameA), VP_ROW(CreateToolhelp32Snapshot), ROW_MS(Module32FirstW),
     ROW_MS(Module32NextW), VP_ROW(ReadProcessMemory), VP_ROW(WriteProcessMemory), VP_ROW(VirtualQuery), VP_ROW(NtQueryVirtualMemory),
     VP_ROW(K32QueryWorkingSetEx), VP_ROW_AS("QueryWorkingSetEx", K32QueryWorkingSetEx),
-    VP_ROW(SevenOS_GetModCount), VP_ROW(SevenOS_GetModId), VP_ROW(SevenOS_FindMod), VP_ROW(SevenOS_GetModProcAddress),
+    ROW_MS(SevenOS_GetModCount), ROW_MS(SevenOS_GetModId), ROW_MS(SevenOS_FindMod), ROW_MS(SevenOS_GetModProcAddress),
 };
 const Table kTable = table_of(kRows);
 
