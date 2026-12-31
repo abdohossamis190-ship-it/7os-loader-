@@ -29,7 +29,7 @@ size_t g_room_size = sizeof g_own_room, g_room_used;
 Image g_images[kDlls];
 char g_paths[kDlls][kVfsName + 8];
 const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "gdiplus.dll", "winmm.dll", "ucrtbase.dll", "xinput1_4.dll", "bcrypt.dll",
-                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll"};
+                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll", "ole32.dll", "mmdevapi.dll"};
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
