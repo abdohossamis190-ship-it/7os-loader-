@@ -237,7 +237,12 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     if (f->where == MOD_KEEP) s->dll_room += room;
     s->mods++;
     const size_t used = strlen(s->names);
-    snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", strrchr(f->name, '/') + 1);
+    snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", mod_file_base(f->name));
+}
+
+static const char* mod_file_base(const char* path) {
+    const char* const slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
 }
 
 static int autoload_enabled(void) {
@@ -270,7 +275,7 @@ static void mods_choose(struct ModSet* s) {
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
         if (is_mod_file(f->name)) {
-            const char* const dll = strrchr(f->name, '/') + 1;
+            const char* const dll = mod_file_base(f->name);
             if (auto_only && !autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
             mods_dll(s, f);
         }
