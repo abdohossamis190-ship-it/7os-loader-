@@ -22,6 +22,7 @@ void* getGameBase();
 int phoneAppAdd(uint32_t id, uint64_t icon);
 int phoneAppRemove(uint32_t id);
 int phoneAppShown(uint32_t id);
+int phoneAppPoll(uint32_t id);
 int phoneHomeApps(uint32_t* out, int cap);
 int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
 int phoneHomeGeneration();
@@ -125,7 +126,7 @@ const Row kRows[] = {
     VP_ROW_AS("spawnVehicle", ::spawnVehicle), VP_ROW_AS("spawnObject", ::spawnObject), VP_ROW_AS("spawnPed", ::spawnPed),
     VP_ROW_AS("logLine", ::logLine), VP_ROW_AS("autosaveRunning", autosave_running), VP_ROW_AS("gameInView", ::gameInView),
     VP_ROW_AS("getGameBase", ::getGameBase), VP_ROW_AS("memRead", mem_read), VP_ROW_AS("memWrite", mem_write), VP_ROW_AS("phoneAppAdd", ::phoneAppAdd),
-    VP_ROW_AS("phoneAppRemove", ::phoneAppRemove), VP_ROW_AS("phoneAppShown", ::phoneAppShown), VP_ROW_AS("phoneHomeApps", ::phoneHomeApps),
+    VP_ROW_AS("phoneAppRemove", ::phoneAppRemove), VP_ROW_AS("phoneAppShown", ::phoneAppShown), VP_ROW_AS("phoneAppPoll", ::phoneAppPoll), VP_ROW_AS("phoneHomeApps", ::phoneHomeApps),
     VP_ROW_AS("phoneHomeStatus", ::phoneHomeStatus), VP_ROW_AS("phoneHomeGeneration", ::phoneHomeGeneration),
     VP_ROW_AS("phoneFocusedApp", ::phoneFocusedApp), VP_ROW_AS("phoneScreenShow", ::phoneScreenShow), VP_ROW_AS("phoneScreenOpen", ::phoneScreenOpen), VP_ROW_AS("phoneAppIconAdd", phone_app_icon_add),
     VP_ROW_AS("eventSubscribe", event_subscribe), VP_ROW_AS("eventUnsubscribe", event_unsubscribe), VP_ROW_AS("eventEmit", ::eventEmit),
