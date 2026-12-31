@@ -104,6 +104,66 @@ jobs:
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector -c tests/mods/TestModB.c -o /tmp/TestModB.obj
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 /out:test-mods/TestModB/TestModB.dll /tmp/TestModB.obj /tmp/7osmodapi.lib
 
+      - name: Assemble and validate PS5 VISE phone test package
+        run: |
+          rm -rf package
+          mkdir -p package/7osloader/mods
+          cp 7OSML.elf package/7OSML.elf
+          cp VisePhonePlugin.dll package/7osloader/mods/VisePhonePlugin.dll
+          cat > package/INSTALL.txt <<'EOF'
+          7OS Loader - PS5 VISE phone bridge test
+
+          Package contents:
+            7OSML.elf
+            7osloader/mods/VisePhonePlugin.dll
+
+          Install:
+          1. Copy the 7osloader folder to the root of a USB drive.
+          2. Keep VisePhonePlugin.dll at 7osloader/mods/VisePhonePlugin.dll.
+          3. Send 7OSML.elf to the PS5 payload listener on port 9021.
+          4. Launch GTA VI and open the in-game phone.
+          5. Look for the VISE test tile, open it, and check for the
+             "VISE API is running" / "PS5 phone bridge test" screen.
+
+          The tile may have a blank/default label. This package tests the
+          7OS-specific VISE phone bridge, not arbitrary PC VISE plugins.
+          If a step fails, preserve the 7OS loader log.
+          EOF
+          python3 - <<'PY'
+          import pathlib, struct, zipfile
+          root = pathlib.Path("package")
+          elf = (root / "7OSML.elf").read_bytes()
+          dll = (root / "7osloader/mods/VisePhonePlugin.dll").read_bytes()
+          if not elf.startswith(b"\\x7fELF"):
+              raise SystemExit("7OSML.elf is missing or is not an ELF file")
+          if len(dll) < 0x40 or dll[:2] != b"MZ":
+              raise SystemExit("VisePhonePlugin.dll is missing or is not a PE image")
+          pe = struct.unpack_from("<I", dll, 0x3c)[0]
+          if dll[pe:pe + 4] != b"PE\\0\\0" or struct.unpack_from("<H", dll, pe + 4)[0] != 0x8664:
+              raise SystemExit("VisePhonePlugin.dll is not an x86-64 PE DLL")
+          required = {
+              "7OSML.elf",
+              "7osloader/mods/VisePhonePlugin.dll",
+              "INSTALL.txt",
+          }
+          with zipfile.ZipFile("7os-ps5-vise-phone-test.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+              for path in sorted(root.rglob("*")):
+                  if path.is_file():
+                      archive.write(path, path.relative_to(root).as_posix())
+          with zipfile.ZipFile("7os-ps5-vise-phone-test.zip") as archive:
+              names = set(archive.namelist())
+              missing = required - names
+              if missing:
+                  raise SystemExit(f"Package is missing required files: {sorted(missing)}")
+          print("Validated package: loader ELF + x86-64 VISE plugin at 7osloader/mods/")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps5-vise-phone-test-package
+          path: 7os-ps5-vise-phone-test.zip
+          if-no-files-found: error
+
       - uses: actions/upload-artifact@v4
         with:
           name: vise-phone-plugin
