@@ -70,6 +70,7 @@ constexpr size_t kPathMax = 260;
 bool local_path(const wchar_t* path, char* out, size_t cap);
 
 const Table* kernel_table();
+const Table* com_table();
 const Table* sync_table();
 const Table* file_table();
 void files_open_game();
