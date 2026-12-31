@@ -2,7 +2,7 @@
 #define MODS_ROOT "/data/7osloader"
 #define MODS_FOLDER "7osloader/mods"
 #define MODS_HOME "/data/" MODS_FOLDER
-#define MODS_OFF MODS_HOME "-apagados"
+#define MODS_OFF MODS_ROOT "/.system/disabled-mods"
 #define SAY_PATH MODS_ROOT "/7OSML.log"
 #define SAVES_DIR "/data/viceport/saves"
 #define MODE_PATH "/data/vp_mode"
