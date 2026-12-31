@@ -884,3 +884,139 @@ edit("payload/loader.c", [
      "            }"),
 ])
 print("Compatibility doctor ready")
+
+# Faster first copy: small files are copied four at a time
+PARALLEL = r"""static void sync_add(struct SyncJob* job, const char* from, const char* to, const struct stat* st) {
+    if (job->queued == job->room) {
+        const int room = job->room ? job->room * 2 : 256;
+        struct SyncItem* more = realloc(job->list, (size_t)room * sizeof *more);
+        if (!more) { if (sync_file(from, to, st, job)) job->failed = 1; return; }
+        job->list = more, job->room = room;
+    }
+    struct SyncItem* it = &job->list[job->queued];
+    it->from = strdup(from), it->to = strdup(to), it->st = *st;
+    if (!it->from || !it->to) { job->failed = 1; free(it->from); free(it->to); return; }
+    job->queued++;
+}
+struct SyncCrew { struct SyncJob* job; pthread_mutex_t lock; int next; };
+static void* sync_worker(void* arg) {
+    struct SyncCrew* crew = arg;
+    for (;;) {
+        pthread_mutex_lock(&crew->lock);
+        const int i = crew->next < crew->job->queued ? crew->next++ : -1;
+        pthread_mutex_unlock(&crew->lock);
+        if (i < 0) return NULL;
+        struct SyncItem* it = &crew->job->list[i];
+        struct SyncJob mine;
+        memset(&mine, 0, sizeof mine);
+        mine.copy = 1;
+        const int bad = sync_file(it->from, it->to, &it->st, &mine);
+        pthread_mutex_lock(&crew->lock);
+        struct SyncJob* job = crew->job;
+        job->done += mine.done;
+        if (bad) job->failed = 1;
+        if (job->progress && time(NULL) - job->told >= 10) job->told = time(NULL), job->progress(job->done, job->files);
+        pthread_mutex_unlock(&crew->lock);
+    }
+}
+/* Copies what is waiting. Returns non-zero if anything failed. */
+static int sync_flush(struct SyncJob* job) {
+    struct SyncCrew crew = {job, PTHREAD_MUTEX_INITIALIZER, 0};
+    pthread_t threads[3];
+    int started = 0;
+    while (started < 3 && job->queued > 1 && !pthread_create(&threads[started], NULL, sync_worker, &crew)) started++;
+    sync_worker(&crew);
+    for (int i = 0; i < started; i++) pthread_join(threads[i], NULL);
+    pthread_mutex_destroy(&crew.lock);
+    for (int i = 0; i < job->queued; i++) free(job->list[i].from), free(job->list[i].to);
+    free(job->list);
+    job->list = NULL, job->queued = job->room = 0;
+    return job->failed;
+}
+
+"""
+edit("payload/usbsync.h", [
+    ("#include <dirent.h>\n", "#include <dirent.h>\n#include <pthread.h>\n#include <stdlib.h>\n"),
+    ("struct SyncJob {\n", "struct SyncItem { char *from, *to; struct stat st; };\nstruct SyncJob {\n"
+     "    int parallel, failed, queued, room;\n    struct SyncItem* list;\n"),
+    ("    static char buf[1 << 20];\n",
+     "    char* const buf = malloc(1 << 20);\n    if (!buf) { close(in); close(out); unlink(part); return -1; }\n"),
+    ("read(in, buf, sizeof buf)", "read(in, buf, 1 << 20)"),
+    ("    if (n < 0) bad = 1;\n", "    free(buf);\n    if (n < 0) bad = 1;\n"),
+    ("/* off: where turned-off mods live", PARALLEL + "/* off: where turned-off mods live"),
+    ("else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, job)) bad = -1;",
+     "else if (S_ISREG(st.st_mode)) {\n"
+     "            if (job->copy && job->parallel && st.st_size < (4 << 20)) sync_add(job, a, b, &st);\n"
+     "            else if (sync_file(a, b, &st, job)) bad = -1;\n"
+     "        }"),
+])
+edit("payload/loader.c", [
+    ("job.copy = 1, job.progress = sync_progress, job.told = time(NULL);\n",
+     "job.copy = 1, job.progress = sync_progress, job.told = time(NULL);\n"
+     "            job.parallel = stat(\"/data/7osloader-one-at-a-time.txt\", &st) != 0;\n"),
+    ('            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);\n',
+     '            bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);\n'
+     '            if (sync_flush(&job)) bad = -1;\n'),
+])
+
+# Say exactly what each mod asks for that the loader does not have
+edit("port/pe/win_module.cpp", [
+    ("void* resolve_import(const char* dll, const char* name, uint32_t ordinal) {\n",
+     "void* resolve_import(const char* dll, const char* name, uint32_t ordinal) {\n"
+     "    if (name && !find_windows(name) && !find_row(*vicehook_table(), name)) logf(\"[pe] NEEDS %s|%s!%s\", vp_loading_mod, dll, name);\n"),
+])
+s = open("port/pe/win_module.cpp", encoding="utf-8").read()
+last = s.rindex("#include ")
+cut = s.index("\n", last) + 1
+open("port/pe/win_module.cpp", "w", encoding="utf-8").write(s[:cut] + 'extern "C" { const char* vp_loading_mod = ""; }\n' + s[cut:])
+s = open("port/pe/loader.cpp", encoding="utf-8").read()
+last = s.rindex("#include ")
+cut = s.index("\n", last) + 1
+open("port/pe/loader.cpp", "w", encoding="utf-8").write(s[:cut] + 'extern "C" const char* vp_loading_mod;\n' + s[cut:])
+edit("port/pe/loader.cpp", [("    const Status s = put(c, &image);\n", "    vp_loading_mod = name;\n    const Status s = put(c, &image);\n")])
+
+# Show it under the mod in the menu
+NEEDS = r"""std::string plain(const std::string& file) {
+    std::string out = tidy_name(file.substr(0, file.rfind('.')));
+    for (char& c : out) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return out;
+}
+std::string needs_of(const std::string& mod) {
+    FILE* f = fopen("/data/7osloader/7osLoader.log", "r");
+    if (!f) return "";
+    const std::string want = plain(mod + ".x");
+    std::vector<std::string> found;
+    char line[512];
+    while (fgets(line, sizeof line, f)) {
+        char* at = strstr(line, "NEEDS ");
+        char* bar = at ? strchr(at, '|') : nullptr;
+        if (!bar) continue;
+        *bar = 0, bar[1 + strcspn(bar + 1, "\r\n")] = 0;
+        if (plain(at + 6) != want) continue;
+        bool had = false;
+        for (const std::string& one : found) had = had || one == bar + 1;
+        if (!had) found.push_back(bar + 1);
+    }
+    fclose(f);
+    std::string out;
+    for (size_t i = 0; i < found.size() && i < 3; i++) out += (i ? ", " : "Needs: ") + found[i];
+    if (found.size() > 3) out += " and " + std::to_string(found.size() - 3) + " more (see report)";
+    return out;
+}
+
+"""
+edit("payload/manage/manage.cpp", [
+    ("void publish() {\n", NEEDS + "void publish() {\n"),
+    ("        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n",
+     "        for (Row& r : *list) if (r.unit.kind == Kind::Code) {\n"
+     "            r.unit.name = tidy_name(r.unit.name);\n"
+     "            const std::string need = needs_of(r.unit.name);\n"
+     "            if (!need.empty()) r.unit.version += (r.unit.version.empty() ? \"\" : \" \\xc2\\xb7 \") + need;\n"
+     "        }\n"),
+])
+page = open("payload/screen/page.html", encoding="utf-8").read()
+for a, b in [("(m.version ? ' · v' + m.version : '')", "(m.version ? ' · ' + (m.version.indexOf('Needs') ? 'v' : '') + m.version : '')"),
+             ("(m.version ? ' \\u00b7 v' + m.version : '')", "(m.version ? ' \\u00b7 ' + (m.version.indexOf('Needs') ? 'v' : '') + m.version : '')")]:
+    page = page.replace(a, b)
+open("payload/screen/page.html", "w", encoding="utf-8").write(page)
+print("Faster copy and per-mod needs ready")
