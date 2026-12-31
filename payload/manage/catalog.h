@@ -19,7 +19,6 @@ struct Unit {
     std::string target;
     bool on = false, live = false;
     bool saved = false;
-    bool autoload = false;
     std::string home;
     uint32_t id = 0;
 };
