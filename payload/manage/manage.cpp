@@ -21,6 +21,7 @@
 #include "board.h"
 #include "install.h"
 #include "saved.h"
+#include "rules.h"
 
 namespace {
 using namespace manage;
@@ -60,11 +61,15 @@ std::unique_ptr<State> g;
 
 std::string auto_path() { return g->folders.mods + "-autoload.cfg"; }
 std::vector<std::string> auto_keys(const Unit& u) {
-    std::vector<std::string> keys = u.modules;
-    if (keys.empty() && !u.key.empty()) keys.push_back(u.key);
-    for (std::string& key : keys) {
-        for (char& c : key) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    // The runtime filters individual DLL filenames, so persist those exact
+    // basenames rather than the subset of modules currently detected as running.
+    std::vector<std::string> keys;
+    for (const std::string& piece : u.pieces) {
+        if (rules_is_code(piece.c_str())) keys.push_back(lower(base_of(piece)));
     }
+    if (keys.empty() && !u.key.empty()) keys.push_back(lower(u.key));
+    std::sort(keys.begin(), keys.end());
+    keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
     return keys;
 }
 bool auto_selected(const Unit& u) {
@@ -284,7 +289,7 @@ void work_on(const Order& order) {
     say(std::string(verb_name(order.verb)) + " " + safe_folder(name) + ": " + (why ? why : "hecho") + (what.empty() ? "" : " " + safe_folder(what)));
     stage_is(why ? "failed" : "done", why, what, true);
     if (order.verb != Verb::Install || screen_watched() || g->stopping) return;
-    g->hooks.notice((why ? name + " could not be installed." : name + " is installed.").c_str());
+    g->hooks.notice((why ? name + " could not be installed." : "Installed successfully: " + name + ".").c_str());
 }
 
 void run() {
