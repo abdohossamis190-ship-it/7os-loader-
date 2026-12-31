@@ -358,10 +358,10 @@ void* RtlPcToFileHeader(void* pc, void** base) {
 
 namespace {
 bool mod_id_of(const Module& m, char out[kPathMax]) {
-    constexpr char prefix[] = "mods\\\\";
+    constexpr char prefix[] = "mods\\";
     if (!m.image || strncasecmp(m.path, prefix, sizeof prefix - 1)) return false;
     const char* const start = m.path + sizeof prefix - 1;
-    const char* end = strchr(start, '\\\\');
+    const char* end = strchr(start, '\\');
     if (!end) {
         const char* leaf = nullptr;
         const size_t length = stem(start, &leaf);
