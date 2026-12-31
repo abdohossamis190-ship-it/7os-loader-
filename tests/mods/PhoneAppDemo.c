@@ -45,7 +45,9 @@ static void phone_demo_main(void) {
             }
         }
 
-        if (!phoneScreenOpen())
+        // Returning to the home grid means the app is no longer foregrounded.
+        // Clear the custom screen so it cannot cover the grid or the next app.
+        if (phoneHomeFocus() != 0 || !phoneScreenOpen())
             phoneScreenShow(0);
         scriptWait(0);
     }
