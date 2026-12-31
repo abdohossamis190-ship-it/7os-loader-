@@ -83,6 +83,12 @@ const Table kTable = table_of(kRows);
 
 }
 
+void com_thread_detach(Thread* thread) {
+    if (!thread) return;
+    Apartment* const apartment = apartment_for(thread, false);
+    if (apartment) *apartment = {};
+}
+
 const Table* com_table() {
     return &kTable;
 }
