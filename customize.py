@@ -426,7 +426,7 @@ swap("    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g-
      "    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n")
 swap("void run() {\n", TIDY + "void run() {\n")
 open(PATH, "w", encoding="utf-8").write(s)
-print("USB auto-add ready")
+print("USB catalogue-only mode ready; manual install required")
 
 # Faster repeat starts: a USB file dated ahead of the console clock was copied again every time
 PATH = "payload/usbsync.h"
@@ -554,8 +554,7 @@ swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
-swap("        sync_usb();\n",
-     "        if (backup_saves(SAVES_DIR, \"/data/7osloader-backup\")) notice(\"7OSML: mod saves backed up.\");\n")
+/* USB discovery no longer copies files; no sync_usb hook is installed here. */
 open(PATH, "w", encoding="utf-8").write(s)
 print("Approval and backup ready")
 
@@ -659,8 +658,7 @@ swap("        if (n >= 3) {\n            char name[256];\n",
      "            n = 0;\n"
      "        }\n"
      "        if (n >= 3) {\n            char name[256];\n")
-swap("        sync_usb();\n",
-     "        log_all_imports(MODS_HOME);\n")
+/* Import inventory is emitted by the normal mod scan/log path. */
 swap("    mods_gather(&s, roots, count);\n",
      "    const long long read_from = (long long)now_ms();\n"
      "    mods_gather(&s, roots, count);\n"
