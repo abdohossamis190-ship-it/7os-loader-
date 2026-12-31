@@ -1,31 +1,9 @@
 #!/usr/bin/env python3
-"""7OSML: USB .asi/.dll mods join "Your mods" by themselves, with tidy names. Run after customize.py."""
+"""7OSML: USB mods are catalogued read-only; install only after an explicit user action."""
 
 PATH = "payload/manage/manage.cpp"
 
-AUTO = r"""Why accept(const Order& order);
-
-std::set<std::string> added;
-
-// Added by 7OSML: a real mod on a USB drive (64-bit .asi / .dll) is added without pressing Install.
-void auto_add() {
-    if (busy()) return;
-    std::lock_guard<std::mutex> hold(g->lock);
-    if (g->has_order) return;
-    for (const Row& row : g->board.usb) {
-        if (row.unit.kind != Kind::Code || row.unit.why || !row.have.empty()) continue;
-        const std::string key = row.unit.home + "/" + row.unit.name;
-        if (added.count(key)) continue;
-        Order order;
-        order.verb = Verb::Install, order.id = row.unit.id;
-        // Remember it only once accepted; a refused one is retried and does not hold up the rest.
-        if (accept(order)) continue;
-        added.insert(key);
-        return;
-    }
-}
-
-std::string tidy_name(std::string name) {
+TIDY = r"""std::string tidy_name(std::string name) {
     bool start = true;
     for (char& c : name) {
         if (c == '_' || c == '-') c = ' ';
@@ -36,7 +14,6 @@ std::string tidy_name(std::string name) {
 }
 
 """
-
 s = open(PATH, encoding="utf-8").read()
 
 def swap(a, b):
@@ -45,16 +22,18 @@ def swap(a, b):
         raise SystemExit("customize_usb.py: not found: " + a)
     s = s.replace(a, b)
 
-swap("#include <mutex>\n", "#include <mutex>\n#include <set>\n")
 swap("void publish() {\n", "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
-swap("    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n",
+swap("    const uint64_t free = room();\n    const std::string diagnostics = diagnostic_tail();\n    std::lock_guard<std::mutex> hold(g->lock);\n",
      "    for (std::vector<Row>* list : {&mods, &usb})\n"
      "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
-     "    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n")
-swap("void run() {\n", AUTO + "void run() {\n")
-swap("        Order order;\n        bool has;\n", "        if (tidied) auto_add();\n        Order order;\n        bool has;\n")
+     "    const uint64_t free = room();\n"
+     "    const std::string diagnostics = diagnostic_tail();\n"
+     "    std::lock_guard<std::mutex> hold(g->lock);\n")
+swap("void run() {\n", TIDY + "void run() {\n")
+# USB catalogue is read-only; the user must press Install explicitly.
+
 open(PATH, "w", encoding="utf-8").write(s)
-print("USB auto-add ready")
+print("USB catalogue-only mode ready; manual install required")
 
 # Faster repeat starts: a USB file dated ahead of the console clock was copied again every time
 PATH = "payload/usbsync.h"
@@ -182,8 +161,7 @@ swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
-swap("        sync_usb();\n",
-     "        if (backup_saves(SAVES_DIR, \"/data/7osloader-backup\")) notice(\"7OSML: mod saves backed up.\");\n"
-     "        sync_usb();\n")
+# No automatic USB sync or copy: USB remains catalogue-only.
+
 open(PATH, "w", encoding="utf-8").write(s)
 print("Approval and backup ready")
