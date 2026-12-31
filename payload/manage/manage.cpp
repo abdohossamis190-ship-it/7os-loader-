@@ -62,12 +62,12 @@ std::unique_ptr<State> g;
 
 std::string auto_path() { return g->folders.mods + "-autoload.cfg"; }
 std::vector<std::string> auto_keys(const Unit& u) {
-    // The runtime filters individual DLL filenames, so persist those exact
-    // basenames rather than the subset of modules currently detected as running.
+    // Include DLLs discovered inside mod folders as well as root-level pieces.
     std::vector<std::string> keys;
-    for (const std::string& piece : u.pieces) {
+    for (const std::string& module : u.modules)
+        if (rules_is_code(module.c_str())) keys.push_back(lower(base_of(module)));
+    for (const std::string& piece : u.pieces)
         if (rules_is_code(piece.c_str())) keys.push_back(lower(base_of(piece)));
-    }
     if (keys.empty() && !u.key.empty()) keys.push_back(lower(u.key));
     std::sort(keys.begin(), keys.end());
     keys.erase(std::unique(keys.begin(), keys.end()), keys.end());
