@@ -109,7 +109,7 @@ uint64_t phone_app_icon_add(const uint8_t* rgba) {
     // Keep the 64 KiB conversion buffer off the plugin fiber stack. The
     // encoder and atlas allocator also use shared storage, so serialize calls.
     static uint32_t argb[kSide * kSide];
-    static uint32_t busy;
+    static bool busy;
     while (__atomic_test_and_set(&busy, __ATOMIC_ACQUIRE)) thread_breathe();
 
     // PE pointers are guest addresses. Translate and copy through the same
