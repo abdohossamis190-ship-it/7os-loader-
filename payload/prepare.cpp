@@ -50,26 +50,36 @@ bool autoload_enabled() {
     return g_autoload.enabled;
 }
 std::string autoload_model_name(const Source& source) {
-    std::string path;
-    if (!source.tail_files.empty()) path = source.tail_files.front().path;
-    else if (!source.loose.empty()) path = source.loose.front().path;
-    else if (!source.zip.empty()) path = source.zip;
-    if (path.empty()) return autoload_lower(source.name);
-    size_t at = path.rfind("/packages/");
-    size_t length = 10;
-    if (at == std::string::npos) {
-        const size_t plugins = path.rfind("/plugins/");
-        const size_t scripts = path.rfind("/scripts/");
-        const size_t mods = path.rfind("/mods/");
-        at = std::string::npos;
-        if (plugins != std::string::npos) at = plugins, length = 9;
-        if (scripts != std::string::npos && (at == std::string::npos || scripts > at)) at = scripts, length = 9;
-        if (mods != std::string::npos && (at == std::string::npos || mods > at)) at = mods, length = 6;
+    const File* file = !source.tail_files.empty() ? &source.tail_files.front() :
+                       !source.loose.empty() ? &source.loose.front() : nullptr;
+    std::string top, path;
+    if (file) top = file->top, path = file->path;
+    else path = source.zip;
+    if (!top.empty()) {
+        std::string root = autoload_lower(base_name(top));
+        if (root != "mods" && root != "plugins" && root != "packages" && root != "scripts")
+            return root;
+        if (path.size() > top.size() && path.compare(0, top.size(), top) == 0)
+            path = path.substr(top.size() + 1);
+        else path.clear();
+    } else if (!path.empty()) {
+        size_t at = std::string::npos, length = 0;
+        const char* const markers[] = {"/mods/", "/plugins/", "/packages/", "/scripts/"};
+        const size_t sizes[] = {6, 9, 10, 9};
+        for (size_t i = 0; i < 4; i++) {
+            const size_t found = path.find(markers[i]);
+            if (found != std::string::npos && (at == std::string::npos || found < at))
+                at = found, length = sizes[i];
+        }
+        if (at != std::string::npos) path = path.substr(at + length);
     }
-    if (at == std::string::npos) return autoload_lower(source.name);
-    std::string name = path.substr(at + length);
-    const size_t slash = name.find('/');
-    if (slash != std::string::npos) name.resize(slash);
+    size_t slash = path.find('/');
+    std::string name = slash == std::string::npos ? path : path.substr(0, slash);
+    if (name == "mods" || name == "plugins" || name == "packages" || name == "scripts") {
+        path = slash == std::string::npos ? "" : path.substr(slash + 1);
+        slash = path.find('/');
+        name = slash == std::string::npos ? path : path.substr(0, slash);
+    }
     return autoload_lower(name.empty() ? source.name : name);
 }
 bool autoload_selected(const Source& source) {
