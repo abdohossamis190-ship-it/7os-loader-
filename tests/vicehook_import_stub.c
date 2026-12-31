@@ -11,6 +11,7 @@ void scriptWait(uint32_t milliseconds) { (void)milliseconds; }
 uint64_t phoneAppIconAdd(const uint8_t* rgba128) { (void)rgba128; return 0; }
 int phoneAppAdd(uint32_t id, uint64_t icon_key) { (void)id; (void)icon_key; return 0; }
 int phoneAppPoll(uint32_t id) { (void)id; return 0; }
+uint32_t phoneHomeFocus(void) { return 0; }
 int phoneScreenShow(int layer_id) { (void)layer_id; return 0; }
 int phoneScreenOpen(void) { return 0; }
 int layerBegin(int layer_id) { (void)layer_id; return 0; }
