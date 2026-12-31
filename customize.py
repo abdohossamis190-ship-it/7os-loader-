@@ -194,14 +194,14 @@ static void sync_usb(void) {
     for (int i = 0; i < USB_DRIVES; i++) {
         char from[64], flag[96];
         struct stat st;
-        snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER, i);
+        snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER "/mods", i);
         if (stat(from, &st) || !S_ISDIR(st.st_mode)) continue;
         snprintf(flag, sizeof flag, "%s/no-copy.txt", from);
         if (!stat(flag, &st)) continue; /* read straight from USB */
         struct SyncJob job;
         memset(&job, 0, sizeof job);
         notice("7os Loader: checking your USB mods.");
-        int bad = sync_folder(from, MODS_HOME, "/data/" MODS_FOLDER "-apagados", &job);
+        int bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
         if (!bad && !sync_fits(MODS_HOME, job.bytes)) {
             notice("7os Loader: not enough space to copy (%d MB needed). Reading from USB.", (int)((job.bytes + SYNC_SPARE) >> 20));
             continue;
@@ -729,8 +729,22 @@ function renderDiagnostics() {
   add('Catalog scan', warnings.length
     ? warnings.length + ' item(s) need attention.'
     : 'No catalog warnings reported.', !!warnings.length);
+  var codes = {
+    needs: '7OS-DLL-001', bits: '7OS-PE-001',
+    zip: '7OS-ARCHIVE-001', archive: '7OS-ARCHIVE-002',
+    zip_inside: '7OS-ARCHIVE-003', parts: '7OS-MODEL-001',
+    inside: '7OS-FOLDER-001', nothing: '7OS-MOD-001',
+    lost: '7OS-FILE-001', many_files: '7OS-LIMIT-001',
+    room: '7OS-STORAGE-001', write: '7OS-STORAGE-002'
+  };
   warnings.forEach(function (m) {
-    add(nameOf(m), because(m.why, m.what), true);
+    var detail = because(m.why, m.what);
+    if (m.folder) detail += ' | Folder: ' + clean(m.folder);
+    if (m.files && m.files.length) detail += ' | Files: ' + m.files.map(clean).join(', ');
+    if (m.version) detail += ' | Version: ' + clean(m.version);
+    if (m.why === 'needs') detail += ' | Imported DLL dependency was not found in the loader built-ins or scanned mod set.';
+    if (m.why === 'bits') detail += ' | PE machine type is not x86-64.';
+    add((codes[m.why] || '7OS-CHECK-001') + ' · ' + nameOf(m), detail, true);
   });
   if (mods.op) {
     add(
