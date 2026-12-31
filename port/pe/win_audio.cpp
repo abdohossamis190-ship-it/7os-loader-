@@ -34,7 +34,9 @@ bool same_guid(const ComGuid* a, const ComGuid& b) { return a && memcmp(a, &b, s
 
 struct Enumerator;
 struct Collection;
-struct Device;\nstruct AudioClient;\nstruct AudioRenderClient;
+struct Device;
+struct AudioClient;
+struct AudioRenderClient;
 struct EnumeratorVtable {
     HRESULT (VP_MS *QueryInterface)(Enumerator*, const ComGuid*, void**);
     ULONG (VP_MS *AddRef)(Enumerator*);
@@ -95,6 +97,8 @@ struct AudioClient {
     uint8_t* staging; UINT staging_frames; AudioChunk chunks[64]; UINT first, count;
 };
 struct AudioRenderClient { const AudioRenderVtable* vtable; ULONG refs; AudioClient* owner; };
+extern const AudioClientVtable kAudioClientVtable;
+extern const AudioRenderVtable kAudioRenderVtable;
 
 extern const CollectionVtable kCollectionVtable;
 extern const DeviceVtable kDeviceVtable;
@@ -276,11 +280,11 @@ VP_MS HRESULT audio_format_supported(AudioClient*, int, const WaveFormat* wf, Wa
 VP_MS HRESULT audio_mix_format(AudioClient* a, WaveFormat** out) {
     if (!out) return kPointer;
     if (!a->initialized) return static_cast<HRESULT>(0x88890001u);
-    WaveFormat* f = static_cast<WaveFormat*>(CoTaskMemAlloc(sizeof(WaveFormat)));
+    WaveFormat* f = static_cast<WaveFormat*>(malloc(sizeof(WaveFormat)));
     if (!f) return kOutOfMemory;
     *f = {a->format.real ? 3u : 1u, a->format.channels, a->format.rate,
           a->format.rate * a->format.channels * (a->format.bits/8u),
-          static_cast<uint16_t>(a->format.channels * (a->format.bits/8u)), a->format.bits, 0, 0, 0, 0, 0};
+          static_cast<uint16_t>(a->format.channels * (a->format.bits/8u)), a->format.bits, 0, 0, 0, 0};
     *out = f; return S_OK;
 }
 VP_MS HRESULT audio_period(AudioClient*, int64_t* def, int64_t* min) {
