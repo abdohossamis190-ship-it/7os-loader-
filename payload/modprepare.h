@@ -20,7 +20,6 @@ static void add_converted(struct ModSet* s, int over) {
     for (int i = 0, is_over = 0; (folder = prepare_folder(i, &is_over)); i++) if (is_over == over) mods_add_ours(s, folder);
 }
 static void mods_gather(struct ModSet* s, const char* const* roots, int count) {
-    autoload_reset();
     add_converted(s, 0);
     for (int i = 0; i < count; i++) {
         if (i) printf("mods: tambien en %s\n", roots[i]);
