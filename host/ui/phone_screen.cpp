@@ -221,7 +221,13 @@ PhoneTarget phone_screen_last() { return g_last; }
 
 void phone_screen_paint() {
     const bool page = page_sheet_sync(), layer = g_shown && layer_exists(g_shown);
-    if ((!page && !layer) || !vp::phone_open()) {
+    if (!vp::phone_open()) {
+        // Never leave a stale app layer selected across closing the handset.
+        g_shown = 0;
+        ui_pass_repeat(0);
+        return;
+    }
+    if (!page && !layer) {
         ui_pass_repeat(0);
         return;
     }
