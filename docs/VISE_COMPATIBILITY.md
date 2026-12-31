@@ -43,6 +43,10 @@ The current PS5 build deliberately reports the Game UI backend as unavailable. I
 
 The existing phone-icon path is a useful reference implementation, but it is not yet a drop-in VISE Game UI backend:
 
+- The legacy 7OS/VISE compatibility table already exposes `phoneAppAdd`, `phoneAppRemove`, `phoneAppShown`, `phoneHomeApps`, `phoneHomeStatus`, `phoneHomeGeneration`, `phoneFocusedApp`, `phoneScreenShow`, `phoneScreenOpen`, and layer drawing functions. These are 7OS-specific calls, not the standard `vise_gameui_api_v1` callbacks used by upstream phone-kit.
+- A small bridge improvement now exposes `phoneAppIconAdd`: it accepts a readable 128x128 RGBA8 pixel buffer, creates a bounded icon in the existing 16-slot phone atlas, and returns the icon key for `phoneAppAdd`. It rejects null or unreadable buffers and returns 0 if the atlas cannot accept the icon.
+- This does not make the standard VISE `phone_app_add` callback available, does not provide arbitrary named pictures or custom text labels, and does not provide a browser/WebView runtime. The phone-kit Windows WebView2 host and Luau runtime therefore cannot be loaded unchanged on PS5.
+
 - `host/ui/app_icons.cpp` currently accepts BC7-compressed 128x128 icons, allocates from a fixed 16-icon atlas, and publishes that atlas through the GTA picture-store hook. The atlas is written while the phone is open and restored when it closes.
 - VISE `picture_rgba` accepts named RGBA8 images with caller-supplied dimensions. Supporting it requires a separate bounded image registry, RGBA-to-BC7 conversion, stable name-to-picture records, texture lifetime management, and a publication path that is not tied to the phone being open. Reusing the fixed phone atlas unchanged would impose the wrong size, capacity, naming, and lifetime rules.
 - `host/core/phone.cpp` already resolves phone tile labels through the game's label-text function. That is a read path for phone labels, not a general text-override mechanism. It does not currently provide VISE `text_set` or `text_clear` semantics.
