@@ -97,6 +97,14 @@ int native_watch(uint64_t id, void*) { return logf("[pe] nativeWatch 0x%llx: no 
 
 int autosave_running() { return -1; }
 
+// Creates a phone-atlas icon from a readable 128x128 RGBA8 buffer.
+// The atlas is bounded by app_icons and the returned key is suitable for phoneAppAdd.
+uint64_t phone_app_icon_add(const uint32_t* pixels) {
+    constexpr uint64_t kBytes = 128ull * 128ull * sizeof(uint32_t);
+    if (!pixels || !host_readable(reinterpret_cast<uint64_t>(pixels), kBytes)) return 0;
+    return host_app_icon(pixels, nullptr);
+}
+
 constexpr uint32_t kMostParts = 1024;
 int vehicle_parts(WorldRef vehicle, uint32_t* out, int cap) {
     static VehiclePart now[kMostParts];
@@ -118,7 +126,7 @@ const Row kRows[] = {
     VP_ROW_AS("getGameBase", ::getGameBase), VP_ROW_AS("memRead", mem_read), VP_ROW_AS("memWrite", mem_write), VP_ROW_AS("phoneAppAdd", ::phoneAppAdd),
     VP_ROW_AS("phoneAppRemove", ::phoneAppRemove), VP_ROW_AS("phoneAppShown", ::phoneAppShown), VP_ROW_AS("phoneHomeApps", ::phoneHomeApps),
     VP_ROW_AS("phoneHomeStatus", ::phoneHomeStatus), VP_ROW_AS("phoneHomeGeneration", ::phoneHomeGeneration),
-    VP_ROW_AS("phoneFocusedApp", ::phoneFocusedApp), VP_ROW_AS("phoneScreenShow", ::phoneScreenShow), VP_ROW_AS("phoneScreenOpen", ::phoneScreenOpen),
+    VP_ROW_AS("phoneFocusedApp", ::phoneFocusedApp), VP_ROW_AS("phoneScreenShow", ::phoneScreenShow), VP_ROW_AS("phoneScreenOpen", ::phoneScreenOpen), VP_ROW_AS("phoneAppIconAdd", phone_app_icon_add),
     VP_ROW_AS("eventSubscribe", event_subscribe), VP_ROW_AS("eventUnsubscribe", event_unsubscribe), VP_ROW_AS("eventEmit", ::eventEmit),
     VP_ROW_AS("nativeWatch", native_watch), VP_ROW_AS("getVehicleParts", vehicle_parts), VP_ROW_AS("addVehiclePart", add_vehicle_part),
     VP_ROW_AS("removeVehiclePart", remove_vehicle_part), VP_ROW_AS("vehicleModFits", part_fits), VP_ROW_AS("holdGameSaves", saves_hold),
