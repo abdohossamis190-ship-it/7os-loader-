@@ -14,6 +14,10 @@
 #include "modloose.h"
 #include "saves.h"
 
+#ifndef MODS_HOME
+#define MODS_HOME "/data/7osloader"
+#endif
+
 #define MOD_IMAGES 16384
 #define MOD_NAME 96
 #define MOD_BYTES (192u << 20)
