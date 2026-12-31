@@ -106,11 +106,10 @@ VP_MS int GetModuleHandleExW(uint32_t flags, const wchar_t* name, void** out) {
     constexpr uint32_t kFromAddress = 4;
     return flags & kFromAddress || !name ? handle_ex(flags, reinterpret_cast<const char*>(name), out) : handle_ex(flags, Utf8(name).text, out);
 }
-VP_MS void* LoadLibraryA(const char* name) { return handle_for(name ? name : "", CALLER); }
-VP_MS void* LoadLibraryW(const wchar_t* name) { return handle_for(Utf8(name).text, CALLER); }
-VP_MS void* LoadLibraryExW(const wchar_t* name, void*, uint32_t) { return handle_for(Utf8(name).text, CALLER); }
-VP_MS void* LoadLibraryExA(const char* name, void*, uint32_t) { return handle_for(name ? name : "", CALLER); }
-#undef CALLER
+VP_MS void* LoadLibraryA(const char* name) { return handle_for(name ? name : ""); }
+VP_MS void* LoadLibraryW(const wchar_t* name) { return handle_for(Utf8(name).text); }
+VP_MS void* LoadLibraryExW(const wchar_t* name, void*, uint32_t) { return handle_for(Utf8(name).text); }
+VP_MS void* LoadLibraryExA(const char* name, void*, uint32_t) { return handle_for(name ? name : ""); }
 int FreeLibrary(void*) { return 1; }
 int DisableThreadLibraryCalls(void*) { return 1; }
 
