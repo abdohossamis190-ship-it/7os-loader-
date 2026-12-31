@@ -89,9 +89,26 @@ struct SyncJob {
     time_t told;
 };
 
+/* Compare bytes when metadata differs: USB clocks and copied timestamps are not reliable. */
+static int sync_same_file(const char* from, const char* to, off_t size) {
+    int a = open(from, O_RDONLY), b = open(to, O_RDONLY);
+    if (a < 0 || b < 0) { if (a >= 0) close(a); if (b >= 0) close(b); return 0; }
+    static unsigned char left[65536], right[65536];
+    off_t left_bytes = size;
+    int same = 1;
+    while (left_bytes > 0) {
+        size_t want = left_bytes > (off_t)sizeof left ? sizeof left : (size_t)left_bytes;
+        ssize_t na = read(a, left, want), nb = read(b, right, want);
+        if (na != (ssize_t)want || nb != (ssize_t)want || memcmp(left, right, want)) { same = 0; break; }
+        left_bytes -= (off_t)want;
+    }
+    close(a); close(b);
+    return same;
+}
 static int sync_file(const char* from, const char* to, const struct stat* src, struct SyncJob* job) {
     struct stat dst;
-    if (!stat(to, &dst) && dst.st_size == src->st_size && dst.st_mtime >= src->st_mtime) return 0;
+    if (!stat(to, &dst) && S_ISREG(dst.st_mode) && dst.st_size == src->st_size &&
+        (dst.st_mtime >= src->st_mtime || sync_same_file(from, to, src->st_size))) return 0;
     if (!job->copy) { job->files++; job->bytes += (uint64_t)src->st_size; return 0; }
     char part[1100];
     snprintf(part, sizeof part, "%s.part", to);
@@ -240,20 +257,20 @@ static void sync_usb(void) {
         if (!stat(flag, &st)) continue; /* read straight from USB */
         struct SyncJob job;
         memset(&job, 0, sizeof job);
-        notice("7os Loader: checking your USB mods.");
         int bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
-        if (!bad && !sync_fits(MODS_HOME, job.bytes)) {
+        if (bad) { notice("7os Loader: USB scan failed. Check the USB and loader log."); continue; }
+        if (!job.files) { g_usb_copied[i] = 1; continue; }
+        notice("7os Loader: checking USB mods: %d changed file(s).", job.files);
+        if (!sync_fits(MODS_HOME, job.bytes)) {
             notice("7os Loader: not enough space to copy (%d MB needed). Reading from USB.", (int)((job.bytes + SYNC_SPARE) >> 20));
             continue;
         }
-        if (!bad) {
-            job.copy = 1, job.progress = sync_progress, job.told = time(NULL);
-            if (job.files) notice("7os Loader: copying %d files from USB.", job.files);
-            bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
-        }
-        if (bad) { notice("7os Loader: could not copy everything. Reading from USB."); continue; }
+        job.copy = 1, job.progress = sync_progress, job.told = time(NULL);
+        notice("7os Loader: copying %d changed file(s) from USB.", job.files);
+        bad = sync_folder(from, MODS_HOME "/mods", "/data/" MODS_FOLDER "-apagados", &job);
+        if (bad) { notice("7os Loader: USB copy failed. Check the loader log."); continue; }
         g_usb_copied[i] = 1;
-        notice("7os Loader: USB ready, %d files copied.", job.done);
+        notice("7os Loader: USB sync complete: %d file(s) updated.", job.done);
     }
 }
 """
