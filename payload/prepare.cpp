@@ -24,70 +24,6 @@ namespace {
 using namespace convert;
 using Clock = std::chrono::steady_clock;
 
-std::string autoload_lower(std::string value) {
-    for (char& c : value) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    return value;
-}
-struct AutoLoadSettings {
-    bool read = false, enabled = false;
-    std::set<std::string> names;
-} g_autoload;
-void autoload_read() {
-    if (g_autoload.read) return;
-    g_autoload.read = true;
-    FILE* f = fopen("/data/7osloader/mods-autoload.cfg", "r");
-    if (!f) return;
-    char line[256];
-    if (fgets(line, sizeof line, f)) g_autoload.enabled = line[0] == '1';
-    while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\r\n")] = 0;
-        if (*line) g_autoload.names.insert(autoload_lower(line));
-    }
-    fclose(f);
-}
-bool autoload_enabled() {
-    autoload_read();
-    return g_autoload.enabled;
-}
-std::string autoload_model_name(const Source& source) {
-    const File* file = !source.tail_files.empty() ? &source.tail_files.front() :
-                       !source.loose.empty() ? &source.loose.front() : nullptr;
-    std::string top, path;
-    if (file) top = file->top, path = file->path;
-    else path = source.zip;
-    if (!top.empty()) {
-        std::string root = autoload_lower(base_name(top));
-        if (root != "mods" && root != "plugins" && root != "packages" && root != "scripts")
-            return root;
-        if (path.size() > top.size() && path.compare(0, top.size(), top) == 0)
-            path = path.substr(top.size() + 1);
-        else path.clear();
-    } else if (!path.empty()) {
-        size_t at = std::string::npos, length = 0;
-        const char* const markers[] = {"/mods/", "/plugins/", "/packages/", "/scripts/"};
-        const size_t sizes[] = {6, 9, 10, 9};
-        for (size_t i = 0; i < 4; i++) {
-            const size_t found = path.find(markers[i]);
-            if (found != std::string::npos && (at == std::string::npos || found < at))
-                at = found, length = sizes[i];
-        }
-        if (at != std::string::npos) path = path.substr(at + length);
-    }
-    size_t slash = path.find('/');
-    std::string name = slash == std::string::npos ? path : path.substr(0, slash);
-    if (name == "mods" || name == "plugins" || name == "packages" || name == "scripts") {
-        path = slash == std::string::npos ? "" : path.substr(slash + 1);
-        slash = path.find('/');
-        name = slash == std::string::npos ? path : path.substr(0, slash);
-    }
-    return autoload_lower(name.empty() ? source.name : name);
-}
-bool autoload_selected(const Source& source) {
-    autoload_read();
-    const std::string name = source.name == "Loose models" ? "/modelos" : autoload_model_name(source);
-    return g_autoload.names.count("model:" + name) != 0;
-}
-
 constexpr int kThreads = 4;
 #ifdef __PROSPERO__
 constexpr char kHome[] = "/data/";
@@ -232,10 +168,7 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
     std::vector<uint64_t> prints;
     std::list<Task> tasks;
     g.ready.clear(), g.refused.clear();
-    const bool auto_only = autoload_enabled();
     for (Source& s : sources_of(files)) {
-        // Auto-Load OFF preserves normal enabled model packs; ON filters to selected packs.
-        if (auto_only && !autoload_selected(s)) continue;
         const uint64_t print = print_of(s, CONVERT_RULES);
         const std::string folder = store_folder(g.store, print);
         Note note;
@@ -258,14 +191,7 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
 
 void prepare_begin(const PrepareHooks* hooks, const char* store) {
     g = {};
-    g_autoload = {};
     g.hooks = *hooks, g.store = store;
-}
-
-void prepare_autoload_reload(void) {
-    g_autoload = {};
-    g.looked = false, g.finished = false, g.last = 0, g.done = 0;
-    g.ready.clear(), g.refused.clear();
 }
 
 PrepareState prepare_look(const char* const* roots, int count, int may_work) {
