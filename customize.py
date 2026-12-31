@@ -310,12 +310,8 @@ def swap(a, b):
     if s.count(a) != 1:
         raise SystemExit("customize.py: cannot add new features, not found: " + a)
     s = s.replace(a, b)
-swap('#include "gamebox.h"\n', '#include "gamebox.h"\n#include "usbsync.h"\nstatic int g_usb_copied[8];\n')
-swap('#define MOD_ROOTS (USB_DRIVES + 1)\n', '#define MOD_ROOTS (USB_DRIVES + 1)\n' + CALL)
-swap('if (is_folder(usb[i]))', 'if (!g_usb_copied[i] && is_folder(usb[i]))')
-swap('        const char* roots[MOD_ROOTS];\n        tell_needs(', '        sync_usb();\n        const char* roots[MOD_ROOTS];\n        tell_needs(')
-swap('    if (!manage_pause()) return;\n    prepare_idle(roots, mod_roots(roots));',
-     '    if (!manage_pause()) return;\n    sync_usb();\n    prepare_idle(roots, mod_roots(roots));')
+/* USB is catalogue-only: the Media app reads mods in place.
+   Installation/copying happens only after an explicit Install/Replace action. */
 swap('    starts_write(g_starts = n + 1);\n', SAFE + '    starts_write(g_starts = n + 1);\n')
 open("payload/loader.c", "w", encoding="utf-8").write(s)
 
@@ -403,29 +399,7 @@ edit("payload/loader.c", [
 
 PATH = "payload/manage/manage.cpp"
 
-AUTO = r"""Why accept(const Order& order);
-
-std::set<std::string> added;
-
-// Added by 7OSML: a real mod on a USB drive (64-bit .asi / .dll) is added without pressing Install.
-void auto_add() {
-    if (busy()) return;
-    std::lock_guard<std::mutex> hold(g->lock);
-    if (g->has_order) return;
-    for (const Row& row : g->board.usb) {
-        if (row.unit.kind != Kind::Code || row.unit.why || !row.have.empty()) continue;
-        const std::string key = row.unit.home + "/" + row.unit.name;
-        if (added.count(key)) continue;
-        Order order;
-        order.verb = Verb::Install, order.id = row.unit.id;
-        // Remember it only once accepted; a refused one is retried and does not hold up the rest.
-        if (accept(order)) continue;
-        added.insert(key);
-        return;
-    }
-}
-
-std::string tidy_name(std::string name) {
+TIDY = r"""std::string tidy_name(std::string name) {
     bool start = true;
     for (char& c : name) {
         if (c == '_' || c == '-') c = ' ';
@@ -445,14 +419,12 @@ def swap(a, b):
         raise SystemExit("customize_usb.py: not found: " + a)
     s = s.replace(a, b)
 
-swap("#include <mutex>\n", "#include <mutex>\n#include <set>\n")
 swap("void publish() {\n", "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
 swap("    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n",
      "    for (std::vector<Row>* list : {&mods, &usb})\n"
      "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
      "    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n")
-swap("void run() {\n", AUTO + "void run() {\n")
-swap("        Order order;\n        bool has;\n", "        if (tidied) auto_add();\n        Order order;\n        bool has;\n")
+swap("void run() {\n", TIDY + "void run() {\n")
 open(PATH, "w", encoding="utf-8").write(s)
 print("USB auto-add ready")
 
@@ -583,8 +555,7 @@ swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[n++] = MODS_HOME;\n")
 swap("        sync_usb();\n",
-     "        if (backup_saves(SAVES_DIR, \"/data/7osloader-backup\")) notice(\"7OSML: mod saves backed up.\");\n"
-     "        sync_usb();\n")
+     "        if (backup_saves(SAVES_DIR, \"/data/7osloader-backup\")) notice(\"7OSML: mod saves backed up.\");\n")
 open(PATH, "w", encoding="utf-8").write(s)
 print("Approval and backup ready")
 
@@ -689,9 +660,6 @@ swap("        if (n >= 3) {\n            char name[256];\n",
      "        }\n"
      "        if (n >= 3) {\n            char name[256];\n")
 swap("        sync_usb();\n",
-     "        const long long usb_from = (long long)now_ms();\n"
-     "        sync_usb();\n"
-     "        printf(\"time: USB check and copy %lld ms\\n\", (long long)now_ms() - usb_from);\n"
      "        log_all_imports(MODS_HOME);\n")
 swap("    mods_gather(&s, roots, count);\n",
      "    const long long read_from = (long long)now_ms();\n"
