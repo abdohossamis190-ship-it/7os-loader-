@@ -36,7 +36,6 @@
 #include <signal.h>
 #include "modprepare.h"
 #include "modneeds.h"
-#include "modsync.h"
 #include "gamefiles.h"
 #include "modpage.h"
 #include "screen/screen_serve.h"
@@ -694,16 +693,13 @@ static uint8_t* read_host(size_t* len) {
 }
 
 #define USB_DRIVES 8
-#define MOD_ROOTS (USB_DRIVES + 2)
+#define MOD_ROOTS (USB_DRIVES + 1)
 static char g_mod_names[256];
 
 static int mod_roots(const char* out[MOD_ROOTS]) {
     static char usb[USB_DRIVES][64];
-    static int synced;
     int n = 0;
-    if (!synced) sevenos_sync_usb_mods(), synced = 1;
     out[n++] = MODS_HOME;
-    out[n++] = "/data/7osloader";
     for (int i = 0; i < USB_DRIVES; i++) {
         snprintf(usb[i], sizeof usb[i], "/mnt/usb%d/" MODS_FOLDER, i);
         if (is_folder(usb[i])) out[n++] = usb[i];
