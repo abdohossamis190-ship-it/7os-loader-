@@ -166,7 +166,7 @@ void publish() {
     const std::string diagnostics = diagnostic_tail();
     std::lock_guard<std::mutex> hold(g->lock);
     g->board.mods = std::move(mods), g->board.usb = std::move(usb);
-    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true, g->board.auto_enabled = g->auto_enabled, g->board.diagnostics = diagnostics;
+    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true, g->board.diagnostics = diagnostics;
     changed();
 }
 void look_at_all() {
@@ -230,16 +230,6 @@ Why install(const Unit& u, bool replace, std::string* what) {
 
 Why obey(const Order& order, std::string* what) {
     look_at_mods();
-    if (order.verb == Verb::Auto) {
-        const Unit* const selected = find(order.id);
-        if (!selected || !selected->home.empty() || (selected->kind != Kind::Code && selected->kind != Kind::Models)) return "gone";
-        const Unit u = *selected;
-        const bool old = u.autoload;
-        auto_set(u, !old);
-        if (!auto_load_save()) { auto_set(u, old); return "write"; }
-        reset_prepare_autoload();
-        return nullptr;
-    }
     const Unit* const found = find(order.id);
     if (!found) return "gone";
     const Unit u = *found;
