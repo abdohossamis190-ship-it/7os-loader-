@@ -3,7 +3,7 @@
 
 namespace manage {
 
-enum class Verb { Look, On, Off, Install, Delete, Reset, Stop };
+enum class Verb { Look, On, Off, Install, Delete, Reset, Auto, AutoOn, AutoOff, Stop };
 struct Order { Verb verb = Verb::Look; uint32_t id = 0; bool replace = false; };
 const char* verb_name(Verb v);
 bool read_order(const char* text, size_t size, Order* out);
@@ -21,6 +21,7 @@ struct Board {
     int drives = 0;
     uint64_t free = 0;
     bool ready = false;
+    bool auto_enabled = false;
     Operation op = {0, "", "", 0, "", "", ""};
 
     const Row* find(uint32_t id) const;
