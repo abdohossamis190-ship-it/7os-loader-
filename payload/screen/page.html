@@ -608,7 +608,7 @@ document.addEventListener('keydown', function (e) {
   if (!managed) return;
   var arrow = ARROWS[e.key], view = document.body.getAttribute('data-view');
   if (arrow) { e.preventDefault(); move(arrow[0], arrow[1]); }
-  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'ask')) { e.preventDefault(); goHome(); }
+  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'ask' || view === 'diagnostics')) { e.preventDefault(); goHome(); }
 });
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
