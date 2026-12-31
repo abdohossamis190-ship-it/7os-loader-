@@ -93,6 +93,53 @@ static int sevenos_sync_copy_tree(const char* from, const char* to, int depth) {
     return bad ? -1 : 0;
 }
 
+static int sevenos_sync_files_equal(const char* a, const char* b) {
+    int x = open(a, O_RDONLY | O_NOFOLLOW), y = open(b, O_RDONLY | O_NOFOLLOW);
+    if (x < 0 || y < 0) { if (x >= 0) close(x); if (y >= 0) close(y); return 0; }
+    struct stat sx, sy;
+    int same = !fstat(x, &sx) && !fstat(y, &sy) && S_ISREG(sx.st_mode) && S_ISREG(sy.st_mode) && sx.st_size == sy.st_size;
+    char left[32768], right[32768];
+    while (same) {
+        ssize_t nx = read(x, left, sizeof left), ny = read(y, right, sizeof right);
+        if (nx < 0 && errno == EINTR) continue;
+        if (ny < 0 && errno == EINTR) continue;
+        if (nx < 0 || ny < 0 || nx != ny || (nx && memcmp(left, right, (size_t)nx))) { same = 0; break; }
+        if (!nx) break;
+    }
+    close(x); close(y);
+    return same;
+}
+
+static int sevenos_sync_tree_equal(const char* a, const char* b, int depth) {
+    if (depth > SEVENOS_SYNC_DEPTH) return 0;
+    struct stat sa, sb;
+    if (lstat(a, &sa) || lstat(b, &sb) || !S_ISDIR(sa.st_mode) || !S_ISDIR(sb.st_mode)) return 0;
+    DIR* da = opendir(a);
+    if (!da) return 0;
+    int same = 1;
+    struct dirent* e;
+    while (same && (e = readdir(da))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char ca[SEVENOS_SYNC_PATH], cb[SEVENOS_SYNC_PATH];
+        if (snprintf(ca, sizeof ca, "%s/%s", a, e->d_name) >= (int)sizeof ca ||
+            snprintf(cb, sizeof cb, "%s/%s", b, e->d_name) >= (int)sizeof cb || lstat(ca, &sa) || lstat(cb, &sb)) { same = 0; break; }
+        if (S_ISDIR(sa.st_mode)) same = S_ISDIR(sb.st_mode) && sevenos_sync_tree_equal(ca, cb, depth + 1);
+        else if (S_ISREG(sa.st_mode)) same = S_ISREG(sb.st_mode) && sevenos_sync_files_equal(ca, cb);
+        else same = 0;
+    }
+    closedir(da);
+    if (!same) return 0;
+    DIR* db = opendir(b);
+    if (!db) return 0;
+    while ((e = readdir(db))) {
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        char ca[SEVENOS_SYNC_PATH];
+        if (snprintf(ca, sizeof ca, "%s/%s", a, e->d_name) >= (int)sizeof ca || lstat(ca, &sa)) { same = 0; break; }
+    }
+    closedir(db);
+    return same;
+}
+
 /* Import each immediate USB mod folder as one transaction. Internal-only mods
    are never enumerated for deletion, and the active loader log is outside this tree. */
 static void sevenos_sync_usb_mods(void) {
@@ -121,6 +168,10 @@ static void sevenos_sync_usb_mods(void) {
             snprintf(backup, sizeof backup, "%s/.old-%d-%d", destination, drive, (int)getpid());
             sevenos_sync_remove_tree(stage);
             sevenos_sync_remove_tree(backup);
+            if (sevenos_sync_tree_equal(from, target, 0)) {
+                printf("[modsync] %s is already identical; left internal copy untouched\\n", e->d_name);
+                continue;
+            }
             if (sevenos_sync_copy_tree(from, stage, 0)) {
                 printf("[modsync] failed to stage %s (errno %d); internal copy unchanged\n", e->d_name, errno);
                 sevenos_sync_remove_tree(stage);
