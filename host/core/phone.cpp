@@ -36,6 +36,8 @@ struct App {
     uint64_t icon;
     int shown;
     uint32_t launches;
+    uint64_t last_event;
+    uint32_t last_index;
 };
 
 struct List {
@@ -301,7 +303,8 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     if (ctx->argc < 2 || static_cast<uint32_t>(ctx->args[0]) != kCellphone) return;
     store(g_quiet, 0u);
     if (!(ctx->ret[0] & 0xff) || !ctx->args[1]) return;
-    const uint32_t event = at<uint32_t>(ctx->args[1]), param = at<uint32_t>(ctx->args[1] + 8);
+    const uint32_t event = at<uint32_t>(ctx->args[1]), index = at<uint32_t>(ctx->args[1] + 4);
+    const uint32_t param = at<uint32_t>(ctx->args[1] + 8);
     if (event != kItemFocused && event != kItemSelected) return;
     __atomic_add_fetch(&g_stats.messages, 1, __ATOMIC_RELAXED);
     if (event == kItemFocused) {
@@ -332,8 +335,14 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     if (selected_home) {
         const Guard guard;
         for (int i = 0; guard.held && i < g_app_count; i++) {
-            if (g_apps[i].id != focused) continue;
-            if (g_apps[i].launches != UINT32_MAX) ++g_apps[i].launches;
+            App& app = g_apps[i];
+            if (app.id != focused) continue;
+            const bool repeat = app.last_event == ctx->args[1];
+            if (!repeat || app.last_index != index || app.launches == 0u) {
+                if (app.launches != UINT32_MAX) ++app.launches;
+                app.last_event = ctx->args[1];
+                app.last_index = index;
+            }
             break;
         }
     }
@@ -363,7 +372,7 @@ bool phone_app_add(uint32_t id, uint64_t icon) {
         return true;
     }
     if (g_app_count == kPhoneApps) return false;
-    g_apps[g_app_count++] = {id, icon, 0, 0};
+    g_apps[g_app_count++] = {id, icon, 0, 0, 0, 0};
     return true;
 }
 
