@@ -15,6 +15,14 @@ namespace {
 
 constexpr size_t kChunk = 1 << 20;
 
+bool is_part_folder(const char* name) {
+    if (strncmp(name, ".part", 5)) return false;
+    const char* p = name + 5;
+    if (!*p) return false;
+    for (; *p; ++p) if (*p < '0' || *p > '9') return false;
+    return true;
+}
+
 Why write_why() { return errno == ENOSPC || errno == EDQUOT || errno == EFBIG ? "room" : "write"; }
 bool look_at(const std::string& path, struct stat* st) { return !lstat(path.c_str(), st); }
 
@@ -40,7 +48,7 @@ std::string join(const std::string& folder, const std::string& name) { return na
 std::vector<std::string> names_in(const std::string& folder) {
     std::vector<std::string> out;
     DIR* const d = is_real_folder(folder) ? opendir(folder.c_str()) : nullptr;
-    while (const dirent* const e = d ? readdir(d) : nullptr) if (e->d_name[0] != '.') out.emplace_back(e->d_name);
+    while (const dirent* const e = d ? readdir(d) : nullptr) if (e->d_name[0] != '.' || is_part_folder(e->d_name)) out.emplace_back(e->d_name);
     if (d) closedir(d);
     std::sort(out.begin(), out.end());
     return out;
