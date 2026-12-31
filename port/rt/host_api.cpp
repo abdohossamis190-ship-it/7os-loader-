@@ -197,12 +197,13 @@ int host_image_make(int id, const uint32_t* px, int w, int h) { return ui::made_
 uint64_t host_app_icon(const uint32_t* px, void (*breathe)()) {
     constexpr int kSide = ui::kAppIconSide;
     static uint8_t blocks[ui::kAppIconBytes];
-    for (int y = 0; y < kSide; y += 4, breathe())
+    for (int y = 0; y < kSide; y += 4)
         for (int x = 0; x < kSide; x += 4) {
             uint32_t p[16];
             for (int i = 0; i < 16; i++) p[i] = px[(y + i / 4) * kSide + x + i % 4];
             ui::bc7_encode(p, blocks + (y / 4 * (kSide / 4) + x / 4) * 16);
         }
+        if (breathe) breathe();
     ui::app_icons_memory(&malloc, &free);
     return ui::app_icon_add(blocks);
 }
