@@ -252,10 +252,11 @@ VP_MS HRESULT audio_initialize(AudioClient* a, int share, DWORD flags, int64_t d
     a->voice = sound_open(sf);
     if (!a->voice) return kOutOfMemory;
     a->format = sf;
-    const int64_t wanted = duration > 0 ? duration : 100000;
-    uint64_t frames = static_cast<uint64_t>(wanted) * sf.rate / 10000000ull;
+    if (duration < 0) { sound_close(a->voice); a->voice = 0; return kInvalidArgument; }
+    const uint64_t wanted = duration > 0 ? static_cast<uint64_t>(duration) : 100000ull;
+    const uint64_t max_duration = 8192ull * 10000000ull / sf.rate;
+    uint64_t frames = wanted >= max_duration ? 8192ull : wanted * sf.rate / 10000000ull;
     if (frames < 128) frames = 128;
-    if (frames > 8192) frames = 8192;
     a->buffer_frames = static_cast<UINT>(frames);
     a->initialized = true;
     return S_OK;
@@ -315,7 +316,8 @@ VP_MS HRESULT audio_stop(AudioClient* a) {
     a->started = false; sound_run(a->voice, false); return S_OK;
 }
 VP_MS HRESULT audio_reset(AudioClient* a) {
-    if (!a->initialized || a->started) return static_cast<HRESULT>(0x88890005u);
+    if (!a->initialized) return static_cast<HRESULT>(0x88890001u);
+    if (a->started) return static_cast<HRESULT>(0x88890005u);
     sound_flush(a->voice); audio_collect(a); return S_OK;
 }
 VP_MS HRESULT audio_event(AudioClient*, void* event) { return event ? kNotImplemented : kPointer; }
