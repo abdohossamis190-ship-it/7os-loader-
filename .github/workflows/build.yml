@@ -20,6 +20,13 @@ jobs:
         run: |
           CXX=clang++-18 bash tests/run-pe-image-tests.sh
 
+      - name: Test named image registry
+        run: |
+          clang++-18 -std=c++17 -Wall -Wextra -Werror \
+            tests/made_images_test.cpp host/ui/made_images.cpp host/ui/bc7.cpp \
+            -o /tmp/7osml-made-images-test
+          /tmp/7osml-made-images-test
+
       - name: Build the PS5 SDK
         run: |
           git clone https://github.com/ps5-payload-dev/sdk.git ../sdk-src
@@ -36,7 +43,7 @@ jobs:
           python3 - <<'PY'
           import pathlib, re, subprocess
           page = pathlib.Path("payload/screen/page.html").read_text(encoding="utf-8")
-          scripts = re.findall(r"<script\b[^>]*>(.*?)</script>", page, flags=re.S | re.I)
+          scripts = re.findall(r"<script\\b[^>]*>(.*?)</script>", page, flags=re.S | re.I)
           if not scripts:
               raise SystemExit("Media app: no script block found")
           for index, script in enumerate(scripts):
