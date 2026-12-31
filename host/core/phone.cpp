@@ -412,8 +412,17 @@ bool phone_app_add(uint32_t id, uint64_t icon) {
         g_apps[i].icon = icon;
         return true;
     }
-    if (g_app_count == kPhoneApps) return false;
+    if (g_app_count == kPhoneApps) {
+        if (g_log) g_log("diag: phone app registration failed: app table full");
+        return false;
+    }
     g_apps[g_app_count++] = {id, icon, 0, 0, 0, 0};
+    if (g_log) {
+        char line[112];
+        snprintf(line, sizeof line, "diag: phone app registered id=%u icon=%u:%u", id,
+                 static_cast<uint32_t>(icon >> 32), static_cast<uint32_t>(icon));
+        g_log(line);
+    }
     return true;
 }
 
@@ -446,6 +455,11 @@ int phone_app_poll(uint32_t id) {
         if (app.id != id) continue;
         if (!app.launches) return 0;
         --app.launches;
+        if (g_log) {
+            char line[80];
+            snprintf(line, sizeof line, "diag: phone app launch consumed id=%u", id);
+            g_log(line);
+        }
         return 1;
     }
     return -1;
