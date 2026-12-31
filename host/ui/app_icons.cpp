@@ -41,6 +41,8 @@ uint32_t g_frame;
 Note g_notes[kNotes];
 uint32_t g_noted, g_told;
 AppIconStats g_stats;
+WatchState g_store_watch = kWatchFree;
+bool g_store_watch_reported, g_sheet_reported;
 
 bool ours(uint64_t name) { return name - kNameTag < static_cast<uint64_t>(kAppIconMost); }
 
@@ -155,13 +157,27 @@ bool app_icons_ready() { return g_count && watch_function(g_game.store, reinterp
 void app_icons_frame(bool phone_out) {
     if (!g_count) return;
     tell();
-    // The picture-store native may not be patchable at the instant the first
-    // plugin registers an icon. Retry until the replacement is actually live;
-    // otherwise custom icon keys remain registered but the game never asks
-    // our atlas for their pixels.
-    if (!app_icons_ready()) (void)app_icons_ready();
+    // The loader services kWatchWanted asynchronously. Calling
+    // watch_function again does not re-arm kWatchFailed, so keep the actual
+    // state and report a permanent hook failure instead of pretending that a
+    // second identical request is a retry.
+    g_store_watch = g_game.store ? watch_function(g_game.store, reinterpret_cast<uint64_t>(&on_store)) : kWatchFree;
+    if (g_store_watch == kWatchFailed && !g_store_watch_reported) {
+        if (g_log) g_log("iconos: fallo permanente al enganchar picture-store; iconos personalizados no disponibles");
+        g_store_watch_reported = true;
+    } else if (g_store_watch == kWatchOn && g_store_watch_reported) {
+        if (g_log) g_log("iconos: picture-store enganchado");
+        g_store_watch_reported = false;
+    }
     constexpr uint32_t kLook = 32;
-    if (phone_out || g_frame++ % kLook == 0) __atomic_store_n(&g_usable, find_pixels() != nullptr, __ATOMIC_RELEASE);
+    if (phone_out || g_frame++ % kLook == 0) {
+        const bool usable = find_pixels() != nullptr;
+        __atomic_store_n(&g_usable, usable, __ATOMIC_RELEASE);
+        if (!usable && !g_sheet_reported) {
+            if (g_log) g_log("iconos: no se encuentra la textura del atlas");
+            g_sheet_reported = true;
+        } else if (usable) g_sheet_reported = false;
+    }
     if (phone_out && vp_app_icons == 1) write();
     else if (g_shown) give_back();
 }
@@ -178,6 +194,8 @@ void app_icons_reset() {
     memset(g_notes, 0, sizeof g_notes);
     g_noted = g_told = 0;
     g_stats = AppIconStats{};
+    g_store_watch = kWatchFree;
+    g_store_watch_reported = g_sheet_reported = false;
     vp_app_icons = 0;
     pictures_clear();
 }
