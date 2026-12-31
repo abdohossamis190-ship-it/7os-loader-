@@ -42,17 +42,30 @@ bool of_interest(const std::string& path) {
 }
 bool is_root_name(const char* s) { return !strcasecmp(s, "mods") || !strcasecmp(s, "plugins") || !strcasecmp(s, "scripts"); }
 
+// Model packs may be split across hidden .part1, .part2, ... directories.
+// Keep ordinary hidden/system directories excluded, but walk these numbered
+// part directories so their index and model-tail files are catalogued together.
+bool is_part_folder(const char* s) {
+    if (strncasecmp(s, ".part", 5)) return false;
+    const char* p = s + 5;
+    if (!*p) return false;
+    for (; *p; ++p) if (*p < '0' || *p > '9') return false;
+    return true;
+}
+
 void walk(const std::string& folder, const std::string& top, int depth, std::vector<File>* out) {
     DIR* const d = opendir(folder.c_str());
     if (!d) return;
     while (const dirent* const e = readdir(d)) {
-        if (e->d_name[0] == '.') continue;
+        if (e->d_name[0] == '.' && !is_part_folder(e->d_name)) continue;
         const std::string path = folder + "/" + e->d_name;
         struct stat st;
         if (stat(path.c_str(), &st)) continue;
         if (S_ISDIR(st.st_mode)) {
-            if (depth < kDeep) walk(path, depth || is_root_name(e->d_name) ? top : path, depth + 1, out);
-        } else if (of_interest(path)) out->push_back({path, top, static_cast<uint64_t>(st.st_size), static_cast<int64_t>(st.st_mtime)});
+            if (depth < kDeep) walk(path, depth || is_root_name(e->d_name) || is_part_folder(e->d_name) ? top : path, depth + 1, out);
+        } else if (e->d_name[0] != '.' && of_interest(path)) {
+            out->push_back({path, top, static_cast<uint64_t>(st.st_size), static_cast<int64_t>(st.st_mtime)});
+        }
     }
     closedir(d);
 }
