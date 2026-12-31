@@ -50,7 +50,25 @@ The existing phone-icon path is a useful reference implementation, but it is not
 
 A first storage-layer step is now implemented in `host/ui/made_images.*`: a bounded name-to-image registry reuses the existing RGBA-to-BC7 encoder and returns stable image IDs for repeated names. It accepts up to 64 names of at most 127 bytes, while the existing image dimension limits and double-buffered encoded storage remain in force. The registry is already consumed by `host/ui/images.cpp`: named images can be uploaded into the loader's existing runtime image sheet and drawn by the 7OS overlay through `image_part`. This confirms that RGBA-to-BC7 conversion and overlay texture residency are reusable. It does **not** publish those images into GTA's native picture store, and the overlay image ID is not a substitute for a GTA picture handle. The remaining work is a separate bridge from the named registry and runtime sheet to the verified `PictureGame` store/texture-dictionary path, including update and removal lifetime rules. This is only the host-side storage and overlay-rendering path; it does not make `picture_rgba` available to plugins.
 
-Accordingly, `picture_rgba` and `text_set`/`text_clear` remain disabled. The next safe step is to connect the named image records to the verified PS5 picture-store publication mechanism and test their lifetime independently. Text overrides remain blocked until the label lookup hook contract is verified.
+## Upstream VISE code that can be reused
+
+The upstream source was checked at revision `83b36ecc9038ea118273c15dbfa5c3440bc69a29`:
+
+- `core/src/game_ui.cpp` contains the reusable Game UI behavior: RGBA input validation, picture-name/key generation, bounded picture records, replacement/release rules, radio station bookkeeping, and the double-buffered text-set logic.
+- `core/include/vise/game_ui_runtime.hpp` separates that behavior from game-specific operations through the `GameUiGame` callback table. The picture path needs a title picture store, texture creation, dictionary insertion/registration, holder counts, removal, and texture release. The text path needs a verified title text-exists check and a working lookup hook.
+- `hosts/test-host/game_ui_tests.cpp` and the upstream test host provide a model for testing the shared behavior against fake game callbacks before enabling a real title backend.
+- `docs/ui/c-abi.md` and `docs/ui/README.md` define the API contract and the current upstream feature boundaries.
+
+This is a useful shortcut: we do not need to invent the API's validation, keying, bookkeeping, or lifetime rules. We should port those shared parts and supply PS5 implementations for the callback table. We must not copy the PC profile's addresses or memory layouts: upstream's picture-store comment and Game UI implementation are tied to its Windows game image/profile, and those values are not PS5 offsets.
+
+The immediate porting order is:
+1. Extract or adapt the platform-independent picture bookkeeping and validation, preserving the VISE ABI and bounded ownership rules.
+2. Implement the PS5 picture-store callbacks only after the target build's object layout, function signatures, locking, and holder-count behavior are verified.
+3. Port the generic text-set double-buffer logic, then connect it to a PS5-verified text lookup hook and title-owned-hash check.
+4. Port radio station publication only after the PS5 radio registry and texture-hash consumer are verified.
+5. Run fake-backend tests, PS5 build tests, then in-game tests before setting any availability flag.
+
+Accordingly, `picture_rgba` and `text_set`/`text_clear` remain disabled until their PS5 callbacks exist. The next safe coding step is to port the shared runtime behavior behind fakeable callbacks, not to guess at the PS5 game's internal addresses.
 
 ## How new plugins will be evaluated
 
