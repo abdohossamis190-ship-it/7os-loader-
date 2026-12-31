@@ -1,4 +1,5 @@
 #include "host_api.h"
+#include "thread.h"
 #include "pc_camera.h"
 #include "pc_text.h"
 #include "pc_world.h"
@@ -102,7 +103,7 @@ int autosave_running() { return -1; }
 uint64_t phone_app_icon_add(const uint32_t* pixels) {
     constexpr uint64_t kBytes = 128ull * 128ull * sizeof(uint32_t);
     if (!pixels || !host_readable(reinterpret_cast<uint64_t>(pixels), kBytes)) return 0;
-    return host_app_icon(pixels, nullptr);
+    return host_app_icon(pixels, &thread_breathe);
 }
 
 constexpr uint32_t kMostParts = 1024;
