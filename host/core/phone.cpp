@@ -324,8 +324,8 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     }
     store(g_home_focus, 0u);
     const uint32_t focused = load(g_focus);
-    const bool selected_home = focused != 0u && param != kTempExitScreen &&
-                               load(g_last_focus) == focused;
+    const bool selected_home = focused != 0u && param == focused &&
+                               param != kTempExitScreen && load(g_last_focus) == focused;
     store(g_select_focus, focused);
     store(g_select_item, param);
     store(g_select_home, selected_home);
