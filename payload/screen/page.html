@@ -186,7 +186,7 @@ button.main:hover, button.lit:hover { background: #b9001d; }
 'use strict';
 
 var T = {
-  diagnostics: 'Diagnostics', back: 'Back', title: 'Preparing your mods', calm: 'This only happens the first time. You don’t have to do anything.',
+  diagnostics: 'Diagnostics', title: 'Preparing your mods', calm: 'This only happens the first time. You don’t have to do anything.',
   reading: 'Looking at which mods you have', now: 'Now', past: 'Ready', nameless: 'A model with no name',
   ofTotal: function (n, one) { return 'of ' + n + (one ? ' model' : ' models'); },
   from: function (mod) { return 'Mod: ' + mod; },
@@ -521,8 +521,9 @@ function renderDiagnostics() {
     code.textContent = diagnosticCode(m) + ' · ' + clean(m.why).toUpperCase();
     title.textContent = nameOf(m) + (m.what ? ' · ' + clean(m.what) : '');
     detail.textContent = 'Type: ' + clean(m.kind) + ' | Size: ' + bytes(m.size) + (m.version ? ' | Version: ' + clean(m.version) : '') +
-      (m.why === 'needs' ? ' | A PE import references a DLL not recognized as built-in or included with the scanned mods.' :
-       m.why === 'bits' ? ' | The file is not identified as a 64-bit Windows PE image.' :
+      (m.folder ? ' | Folder: ' + clean(m.folder) : '') + (m.files && m.files.length ? ' | Files: ' + m.files.map(clean).join(', ') : '') +
+      (m.why === 'needs' ? ' | PE import dependency is not recognized as built-in or present in the scanned mod set.' :
+       m.why === 'bits' ? ' | PE machine type is not recognized as 64-bit x86-64.' :
        ' | Catalog validation reported: ' + clean(m.why) + '.');
     row.appendChild(code); row.appendChild(title); row.appendChild(detail); list.appendChild(row);
   });
