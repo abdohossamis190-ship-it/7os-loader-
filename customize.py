@@ -810,7 +810,7 @@ function renderDiagnostics() {
   var runtime = String(mods.diagnostics || '').split(/\r?\n/).filter(Boolean);
   var hasRuntime = runtime.length && runtime[0] !== 'No runtime error events recorded in the latest report.';
   add('Runtime diagnostics', hasRuntime ? runtime.length + ' recent event(s). Details and codes follow.' : 'No runtime error events recorded in the latest report.', !!hasRuntime);
-  runtime.forEach(function (line) {
+  if (hasRuntime) runtime.forEach(function (line) {
     var code = '7OS-RUNTIME-001';
     var subject = 'Runtime';
     var value;
