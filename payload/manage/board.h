@@ -22,6 +22,7 @@ struct Board {
     uint64_t free = 0;
     bool ready = false;
     bool auto_enabled = false;
+    std::string diagnostics;
     Operation op = {0, "", "", 0, "", "", ""};
 
     const Row* find(uint32_t id) const;
