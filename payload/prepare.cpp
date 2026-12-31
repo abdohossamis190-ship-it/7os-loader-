@@ -235,7 +235,8 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
     const bool auto_only = autoload_enabled();
     for (Source& s : sources_of(files)) {
         // Do not prepare model packs while the Auto-Load master switch is OFF.
-        if (!auto_only || !autoload_selected(s)) continue;
+        // Auto-Load OFF preserves normal enabled model packs; ON filters to selected packs.
+        if (auto_only && !autoload_selected(s)) continue;
         const uint64_t print = print_of(s, CONVERT_RULES);
         const std::string folder = store_folder(g.store, print);
         Note note;
