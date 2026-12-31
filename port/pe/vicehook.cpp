@@ -104,12 +104,18 @@ int autosave_running() { return -1; }
 uint64_t phone_app_icon_add(const uint8_t* rgba) {
     constexpr uint32_t kSide = 128u;
     constexpr uint64_t kBytes = uint64_t{kSide} * kSide * 4u;
-    if (!rgba || !host_readable(reinterpret_cast<uint64_t>(rgba), kBytes)) return 0;
+    if (!rgba) return 0;
+
+    // PE pointers are guest addresses. Translate and copy through the same
+    // guarded reader used by memRead instead of dereferencing them as host RAM.
+    uint32_t argb[kSide * kSide];
+    if (!mem_read(rgba, argb, kBytes)) return 0;
+
     // host_app_icon consumes packed 0xAARRGGBB words; the plugin API accepts
     // tightly packed RGBA bytes, so convert explicitly instead of swapping R/B.
-    uint32_t argb[kSide * kSide];
+    const uint8_t* const bytes = reinterpret_cast<const uint8_t*>(argb);
     for (uint32_t i = 0; i < kSide * kSide; ++i) {
-        const uint8_t* const p = rgba + uint64_t{i} * 4u;
+        const uint8_t* const p = bytes + uint64_t{i} * 4u;
         argb[i] = (uint32_t{p[3]} << 24) | (uint32_t{p[0]} << 16) |
                   (uint32_t{p[1]} << 8) | uint32_t{p[2]};
     }
