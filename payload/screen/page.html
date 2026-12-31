@@ -91,6 +91,11 @@ button[aria-disabled="true"] { opacity: .45; }
 .row button { flex: none; margin-left: 1.4rem; }
 .row .switch { width: 15.5rem; }
 .empty { top: 21rem; width: 74rem; font-size: 2.3rem; line-height: 1.4; }
+.mods #toDiagnostics { right: 18rem; }
+.diaglist { top: 18.6rem; width: 91rem; height: 34.8rem; overflow-x: hidden; overflow-y: auto; }
+.diagrow { padding: 1.2rem 1.5rem; border-top: .1rem solid rgba(255,255,255,.14); font-size: 1.8rem; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.diagrow b { display: block; color: #ff5267; font-size: 2.2rem; margin-bottom: .35rem; }
+.diagrow span { display: block; color: var(--quiet); margin-top: .3rem; }
 .empty b { display: block; margin-bottom: .6rem; font-size: 3.4rem; line-height: 1.2; }
 .ask .trouble { width: 90rem; }
 .ask h1 { max-height: 2.3em; white-space: normal; overflow: hidden; overflow-wrap: anywhere; word-break: break-word; }
@@ -165,8 +170,9 @@ button.main:hover, button.lit:hover { background: #b9001d; }
     <p class="foot"><span data-text="once"></span><small id="summary"></small></p><button class="home main" data-text="home"></button></section>
   <section class="view failed"><div class="trouble"><h1 data-text="failed"></h1><p id="message"></p></div><p class="foot" data-text="retry"></p><button class="home main" data-text="home"></button></section>
   <section class="view lost"><div class="trouble"><h1 data-text="lost"></h1><p data-text="lostWhy"></p></div><p class="foot" data-text="lostReady"></p></section>
-  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button>
+  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button><button class="corner" id="toDiagnostics" data-text="diagnostics"></button>
     <div class="list" id="modsList"></div><p class="empty" id="modsEmpty"></p></section>
+  <section class="view diagnostics"><h1 data-text="diagnostics"></h1><p class="soft" id="diagnosticsNote"></p><button class="corner" id="diagnosticsBack" data-text="back"></button><div class="list diaglist" id="diagnosticsList"></div><p class="empty" id="diagnosticsEmpty"></p></section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
   <section class="view ask"><div class="trouble"><h1 id="askTitle"></h1><p id="askText"></p></div><div class="actions" id="askButtons"></div></section>
@@ -180,7 +186,7 @@ button.main:hover, button.lit:hover { background: #b9001d; }
 'use strict';
 
 var T = {
-  title: 'Preparing your mods', calm: 'This only happens the first time. You don’t have to do anything.',
+  diagnostics: 'Diagnostics', back: 'Back', title: 'Preparing your mods', calm: 'This only happens the first time. You don’t have to do anything.',
   reading: 'Looking at which mods you have', now: 'Now', past: 'Ready', nameless: 'A model with no name',
   ofTotal: function (n, one) { return 'of ' + n + (one ? ' model' : ' models'); },
   from: function (mod) { return 'Mod: ' + mod; },
@@ -497,6 +503,31 @@ function showWork(now) {
   say('workName', clean(op.name) || T.looseName);
   fill(p);
 }
+function diagnosticCode(m) {
+  return ({ needs: '7OS-DLL-001', bits: '7OS-PE-001', zip: '7OS-ARCHIVE-001', archive: '7OS-ARCHIVE-002',
+    zip_inside: '7OS-ARCHIVE-003', parts: '7OS-MODEL-001', inside: '7OS-FOLDER-001',
+    nothing: '7OS-MOD-001', lost: '7OS-FILE-001', many_files: '7OS-LIMIT-001',
+    room: '7OS-STORAGE-001', write: '7OS-STORAGE-002' })[m.why] || '7OS-CHECK-001';
+}
+function renderDiagnostics() {
+  var list = $('diagnosticsList');
+  list.textContent = '';
+  if (!mods) return;
+  var issues = mods.mods.filter(function (m) { return !!m.why; });
+  note('diagnosticsNote', issues.length ? issues.length + ' issue(s). Codes are 7OS diagnostic identifiers, not system errno values.' : 'No catalog issues were reported. This does not guarantee runtime compatibility.');
+  issues.forEach(function (m) {
+    var row = document.createElement('div'), code = document.createElement('b'), title = document.createElement('div'), detail = document.createElement('span');
+    row.className = 'diagrow';
+    code.textContent = diagnosticCode(m) + ' · ' + clean(m.why).toUpperCase();
+    title.textContent = nameOf(m) + (m.what ? ' · ' + clean(m.what) : '');
+    detail.textContent = 'Type: ' + clean(m.kind) + ' | Size: ' + bytes(m.size) + (m.version ? ' | Version: ' + clean(m.version) : '') +
+      (m.why === 'needs' ? ' | A PE import references a DLL not recognized as built-in or included with the scanned mods.' :
+       m.why === 'bits' ? ' | The file is not identified as a 64-bit Windows PE image.' :
+       ' | Catalog validation reported: ' + clean(m.why) + '.');
+    row.appendChild(code); row.appendChild(title); row.appendChild(detail); list.appendChild(row);
+  });
+  empty('diagnosticsEmpty', issues.length ? null : ['No catalog problems found', 'The scanner did not report any current mod issues. Check the loader log for runtime errors and failed imports.']);
+}
 function render() {
   if (!mods) return;
   var now = Date.now(), working = mods.op.verb === 'install' && (mods.op.stage === 'run' || mods.op.stage === 'wait');
@@ -510,6 +541,7 @@ function render() {
   else note('modsNote', !mods.ready ? T.looking : mods.mods.length ? T.status(on, bytes(mods.free)) : '');
   note('usbNote', mods.busy ? clean(mods.busy) : mods.usb.length ? T.usbNote : '', mods.busy ? 'warn' : '');
   showList('modsList', mods.mods, [pressMod, erase], showMod);
+  if (wanted === 'diagnostics') renderDiagnostics();
   showList('usbList', mods.usb, [install], showDrive);
   empty('modsEmpty', mods.ready && !mods.mods.length ? T.noMods : null);
   empty('usbEmpty', mods.usb.length || !mods.ready ? null : mods.drives ? T.noneUsb : T.noUsb);
@@ -579,6 +611,8 @@ document.addEventListener('keydown', function (e) {
 });
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
+press('toDiagnostics', function () { open('diagnostics'); renderDiagnostics(); });
+press('diagnosticsBack', goHome);
 press('usbBack', goHome);
 press('workStop', function () { request('POST', '/do', 'stop 0', function () {}); });
 [].forEach.call(document.querySelectorAll('.home'), function (b) { b.type = 'button'; b.addEventListener('click', function () { dismissed = lastRun; setView(wanted); }); });
