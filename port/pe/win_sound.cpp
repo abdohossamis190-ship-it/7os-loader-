@@ -9,7 +9,10 @@ bool wave_format(const WaveFormat* f, SoundFormat* out) {
     constexpr uint16_t kPcm = 1, kReal = 3, kExtensible = 0xFFFE;
     if (!f || !out) return false;
     const bool extensible = f->tag == kExtensible;
-    if (extensible && f->extra < 22) return false;
+    if (extensible) {
+        constexpr uint8_t kSubFormatTail[14] = {0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
+        if (f->extra < 22 || memcmp(reinterpret_cast<const uint8_t*>(f) + 26, kSubFormatTail, sizeof kSubFormatTail)) return false;
+    }
     const uint16_t tag = extensible ? f->sub_tag : f->tag;
     SoundFormat format = {f->rate, f->channels, f->bits, tag == kReal};
     if ((tag != kPcm && tag != kReal) || !sound_format_ok(format)) return false;
