@@ -320,3 +320,517 @@ edit("payload/loader.c", [
      '        snprintf(from, sizeof from, "/mnt/usb%d/" MODS_FOLDER, i);\n        if (stat(from, &st)'),
     ('static void sync_usb(void) {\n', 'static void sync_usb(void) {\n    gather_mods(MODS_HOME "/asi", MODS_HOME);\n    gather_mods(MODS_HOME "/dll", MODS_HOME);\n'),
 ])
+
+PATH = "payload/manage/manage.cpp"
+
+AUTO = r"""Why accept(const Order& order);
+
+std::set<std::string> added;
+
+// Added by 7OSML: a real mod on a USB drive (64-bit .asi / .dll) is added without pressing Install.
+void auto_add() {
+    if (busy()) return;
+    std::lock_guard<std::mutex> hold(g->lock);
+    if (g->has_order) return;
+    for (const Row& row : g->board.usb) {
+        if (row.unit.kind != Kind::Code || row.unit.why || !row.have.empty()) continue;
+        const std::string key = row.unit.home + "/" + row.unit.name;
+        if (added.count(key)) continue;
+        Order order;
+        order.verb = Verb::Install, order.id = row.unit.id;
+        // Remember it only once accepted; a refused one is retried and does not hold up the rest.
+        if (accept(order)) continue;
+        added.insert(key);
+        return;
+    }
+}
+
+std::string tidy_name(std::string name) {
+    bool start = true;
+    for (char& c : name) {
+        if (c == '_' || c == '-') c = ' ';
+        else if (start && c >= 'a' && c <= 'z') c = static_cast<char>(c - 'a' + 'A');
+        start = c == ' ';
+    }
+    return name;
+}
+
+"""
+
+s = open(PATH, encoding="utf-8").read()
+
+def swap(a, b):
+    global s
+    if s.count(a) != 1:
+        raise SystemExit("customize_usb.py: not found: " + a)
+    s = s.replace(a, b)
+
+swap("#include <mutex>\n", "#include <mutex>\n#include <set>\n")
+swap("void publish() {\n", "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
+swap("    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n",
+     "    for (std::vector<Row>* list : {&mods, &usb})\n"
+     "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
+     "    const uint64_t free = room();\n    std::lock_guard<std::mutex> hold(g->lock);\n")
+swap("void run() {\n", AUTO + "void run() {\n")
+swap("        Order order;\n        bool has;\n", "        if (tidied) auto_add();\n        Order order;\n        bool has;\n")
+open(PATH, "w", encoding="utf-8").write(s)
+print("USB auto-add ready")
+
+# Faster repeat starts: a USB file dated ahead of the console clock was copied again every time
+PATH = "payload/usbsync.h"
+s = open(PATH, encoding="utf-8").read()
+swap("#include <time.h>\n", "#include <time.h>\n#include <sys/time.h>\n")
+swap("    if (bad || rename(part, to)) { unlink(part); return -1; }\n",
+     "    if (bad || rename(part, to)) { unlink(part); return -1; }\n"
+     "    if (src->st_mtime > time(NULL)) {\n"
+     "        const struct timeval when[2] = {{src->st_mtime, 0}, {src->st_mtime, 0}};\n"
+     "        utimes(to, when);\n"
+     "    }\n")
+open(PATH, "w", encoding="utf-8").write(s)
+print("USB date fix ready")
+
+# Approval for new mods, and a backup of what mods have saved
+SAFETY = r"""
+/* A new mod is moved to "turned off" until it is turned on in the menu. The first run approves what is there. */
+static int ok_listed(const char* list, const char* name) {
+    FILE* f = fopen(list, "r");
+    if (!f) return 0;
+    char line[300];
+    int found = 0;
+    while (!found && fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        found = !strcasecmp(line, name);
+    }
+    fclose(f);
+    return found;
+}
+static int ok_is_code(const char* path, const char* name, int depth) {
+    struct stat st;
+    if (stat(path, &st)) return 0;
+    if (!S_ISDIR(st.st_mode)) return sync_is_mod(name);
+    if (depth > 2) return 0;
+    DIR* d = opendir(path);
+    if (!d) return 0;
+    struct dirent* e;
+    int found = 0;
+    while (!found && (e = readdir(d))) {
+        char sub[1024];
+        if (e->d_name[0] == '.') continue;
+        snprintf(sub, sizeof sub, "%s/%s", path, e->d_name);
+        found = ok_is_code(sub, e->d_name, depth + 1);
+    }
+    closedir(d);
+    return found;
+}
+static int approve_gate(const char* mods, const char* off, const char* list) {
+    struct stat st;
+    const int first = stat(list, &st) != 0;
+    int held = 0;
+    for (int turns = 0; turns < 300; turns++) {
+        DIR* d = opendir(mods);
+        if (!d) return held;
+        struct dirent* e;
+        char name[256] = "", a[1024], b[1024];
+        while ((e = readdir(d))) {
+            if (e->d_name[0] == '.' || ok_listed(list, e->d_name)) continue;
+            snprintf(a, sizeof a, "%s/%s", mods, e->d_name);
+            if (!ok_is_code(a, e->d_name, 0)) continue;
+            snprintf(name, sizeof name, "%s", e->d_name);
+            break;
+        }
+        closedir(d);
+        if (!name[0]) break;
+        FILE* f = fopen(list, "a");
+        if (!f) return held;
+        fprintf(f, "%s\n", name);
+        fclose(f);
+        if (first) continue;
+        snprintf(a, sizeof a, "%s/%s", mods, name);
+        snprintf(b, sizeof b, "%s/%s", off, name);
+        mkdir(off, 0777);
+        if (!stat(b, &st) || rename(a, b)) continue;
+        held++;
+        char* dot = strrchr(a, '.');
+        char* dot2 = strrchr(b, '.');
+        if (sync_is_mod(name) && dot && dot2) {
+            *dot = 0, *dot2 = 0; /* its folder of the same name */
+            if (!stat(a, &st) && S_ISDIR(st.st_mode) && stat(b, &st)) rename(a, b);
+        }
+    }
+    if (first) { FILE* f = fopen(list, "a"); if (f) fclose(f); }
+    return held;
+}
+static void drop_old(const char* path) {
+    DIR* d = opendir(path);
+    if (!d) { unlink(path); return; }
+    struct dirent* e;
+    while ((e = readdir(d))) {
+        char sub[1024];
+        struct stat st;
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
+        snprintf(sub, sizeof sub, "%s/%s", path, e->d_name);
+        if (!lstat(sub, &st) && S_ISDIR(st.st_mode)) drop_old(sub);
+        else unlink(sub);
+    }
+    closedir(d);
+    rmdir(path);
+}
+/* Keeps the last three copies of the files mods have saved. Not the game's own saves. */
+static int backup_saves(const char* saves, const char* root) {
+    struct stat st;
+    if (stat(saves, &st) || !S_ISDIR(st.st_mode)) return 0;
+    mkdir(root, 0777);
+    char a[512], b[512];
+    snprintf(a, sizeof a, "%s/saves-3", root);
+    drop_old(a); /* only the oldest of the three copies */
+    snprintf(b, sizeof b, "%s/saves-2", root);
+    rename(b, a);
+    snprintf(a, sizeof a, "%s/saves-1", root);
+    rename(a, b);
+    struct SyncJob job;
+    memset(&job, 0, sizeof job);
+    job.copy = 1;
+    return !sync_folder(saves, a, NULL, &job);
+}
+"""
+with open("payload/usbsync.h", "a", encoding="utf-8") as f:
+    f.write(SAFETY)
+PATH = "payload/loader.c"
+s = open(PATH, encoding="utf-8").read()
+swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
+     "    int n = 0;\n"
+     "    if (approve_gate(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-approved.txt\"))\n"
+     "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
+     "    out[n++] = MODS_HOME;\n")
+swap("        sync_usb();\n",
+     "        if (backup_saves(SAVES_DIR, \"/data/7osloader-backup\")) notice(\"7OSML: mod saves backed up.\");\n"
+     "        sync_usb();\n")
+open(PATH, "w", encoding="utf-8").write(s)
+print("Approval and backup ready")
+
+# Timings and imported DLLs in the log, and safe mode that goes back to the last working setup
+SMART = r"""
+/* The mods that were on during the last session that lasted. */
+static void save_good(const char* mods, const char* list) {
+    DIR* d = opendir(mods);
+    if (!d) return;
+    FILE* f = fopen(list, "w");
+    struct dirent* e;
+    while (f && (e = readdir(d)))
+        if (e->d_name[0] != '.') fprintf(f, "%s\n", e->d_name);
+    if (f) fclose(f);
+    closedir(d);
+}
+/* Turns off the mods added since then. Never turns anything on. Returns how many. */
+static int undo_new(const char* mods, const char* off, const char* list) {
+    struct stat st;
+    if (stat(list, &st)) return 0;
+    int moved = 0;
+    for (int turns = 0; turns < 300; turns++) {
+        DIR* d = opendir(mods);
+        if (!d) break;
+        struct dirent* e;
+        char a[1024], b[1024];
+        int found = 0;
+        while (!found && (e = readdir(d))) {
+            if (e->d_name[0] == '.' || ok_listed(list, e->d_name)) continue;
+            snprintf(a, sizeof a, "%s/%s", mods, e->d_name);
+            snprintf(b, sizeof b, "%s/%s", off, e->d_name);
+            if (!ok_is_code(a, e->d_name, 0) || !stat(b, &st)) continue;
+            mkdir(off, 0777);
+            found = !rename(a, b);
+        }
+        closedir(d);
+        if (!found) break;
+        moved++;
+    }
+    return moved;
+}
+/* Writes to the log which DLLs each loose 64-bit mod asks Windows for. Information only. */
+static uint32_t pe_u32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24; }
+static long pe_at(const uint8_t* sec, int n, uint32_t rva) {
+    for (int i = 0; i < n; i++, sec += 40) {
+        const uint32_t va = pe_u32(sec + 12), size = pe_u32(sec + 16), raw = pe_u32(sec + 20);
+        if (rva >= va && rva - va < size) return (long)(raw + (rva - va));
+    }
+    return -1;
+}
+static void log_imports(const char* path, const char* mod) {
+    FILE* f = fopen(path, "rb");
+    if (!f) return;
+    uint8_t h[4096], opt[240], sec[96 * 40], row[32];
+    if (fread(h, 1, 64, f) != 64 || h[0] != 'M' || h[1] != 'Z') goto end;
+    const long pe = (long)pe_u32(h + 60);
+    if (fseek(f, pe, SEEK_SET) || fread(h, 1, 24, f) != 24 || memcmp(h, "PE\0\0", 4)) goto end;
+    const int n = h[6] | h[7] << 8, optsize = h[20] | h[21] << 8;
+    if (n > 96 || optsize < 240 || fread(opt, 1, 240, f) != 240 || (opt[0] | opt[1] << 8) != 0x20b) goto end;
+    if (fseek(f, pe + 24 + optsize, SEEK_SET) || fread(sec, 40, (size_t)n, f) != (size_t)n) goto end;
+    for (int kind = 0; kind < 2; kind++) { /* imports, then delay-loaded imports */
+        const uint32_t dir = pe_u32(opt + 112 + 8 * (kind ? 13 : 1));
+        const int size = kind ? 32 : 20, name_at = kind ? 4 : 12;
+        long at = dir ? pe_at(sec, n, dir) : -1;
+        for (int i = 0; at >= 0 && i < 100; i++) {
+            if (fseek(f, at + (long)i * size, SEEK_SET) || fread(row, 1, (size_t)size, f) != (size_t)size) break;
+            const uint32_t rva = pe_u32(row + name_at);
+            const long where = rva ? pe_at(sec, n, rva) : -1;
+            char name[64] = "";
+            if (where < 0 || fseek(f, where, SEEK_SET) || !fread(name, 1, sizeof name - 1, f)) break;
+            printf("mods: %s asks for %s%s\n", mod, name, kind ? " (when needed)" : "");
+        }
+    }
+end:
+    fclose(f);
+}
+static void log_all_imports(const char* mods) {
+    DIR* d = opendir(mods);
+    if (!d) return;
+    struct dirent* e;
+    while ((e = readdir(d))) {
+        char p[1024];
+        if (e->d_name[0] == '.' || !sync_is_mod(e->d_name)) continue;
+        snprintf(p, sizeof p, "%s/%s", mods, e->d_name);
+        log_imports(p, e->d_name);
+    }
+    closedir(d);
+}
+"""
+with open("payload/usbsync.h", "a", encoding="utf-8") as f:
+    f.write(SMART)
+PATH = "payload/loader.c"
+s = open(PATH, encoding="utf-8").read()
+swap("static void starts_good(void) { if (g_starts > 0) starts_write(g_starts = 0); }\n",
+     "static void starts_good(void) {\n"
+     "    if (g_starts > 0) starts_write(g_starts = 0), save_good(MODS_HOME, \"/data/7osloader-lastgood.txt\");\n"
+     "}\n")
+swap("        if (n >= 3) {\n            char name[256];\n",
+     "        if (n >= 3 && undo_new(MODS_HOME, \"/data/\" MODS_FOLDER \"-apagados\", \"/data/7osloader-lastgood.txt\")) {\n"
+     "            notice(\"7OSML: back to your last working setup.\\nClose the game and open it again.\");\n"
+     "            n = 0;\n"
+     "        }\n"
+     "        if (n >= 3) {\n            char name[256];\n")
+swap("        sync_usb();\n",
+     "        const long long usb_from = (long long)now_ms();\n"
+     "        sync_usb();\n"
+     "        printf(\"time: USB check and copy %lld ms\\n\", (long long)now_ms() - usb_from);\n"
+     "        log_all_imports(MODS_HOME);\n")
+swap("    mods_gather(&s, roots, count);\n",
+     "    const long long read_from = (long long)now_ms();\n"
+     "    mods_gather(&s, roots, count);\n"
+     "    printf(\"time: reading the mods %lld ms\\n\", (long long)now_ms() - read_from);\n")
+open(PATH, "w", encoding="utf-8").write(s)
+print("Timings, import log and last working setup ready")
+
+# Searchable mod library and diagnostics screens (was customize_library.py)
+PAGE = "payload/screen/page.html"
+html = open(PAGE, encoding="utf-8").read()
+
+def replace_once(source, old, new, label):
+    count = source.count(old)
+    if count != 1:
+        raise SystemExit(f"customize.py: expected one match for {label}, found {count}")
+    return source.replace(old, new, 1)
+
+html = replace_once(html, '<section class="view ask">', """
+  <section class="view library">
+    <h1>Mod Library</h1>
+    <button class="corner" id="libraryBack">Back</button>
+    <input id="librarySearch" type="search" placeholder="Search mods">
+    <div class="list" id="libraryList"></div>
+    <p class="empty" id="libraryEmpty"></p>
+  </section>
+  <section class="view diagnostics">
+    <h1>Diagnostics</h1>
+    <button class="corner" id="diagBack">Back</button>
+    <div class="list" id="diagnosticsList"></div>
+  </section>
+  <section class="view ask">""", "new screens")
+
+html = replace_once(html, "</style>", """
+[data-view="library"] .library,
+[data-view="diagnostics"] .diagnostics {
+  opacity: 1;
+  visibility: visible;
+}
+[data-view="library"] .track,
+[data-view="diagnostics"] .track {
+  visibility: hidden;
+}
+.library input {
+  position: absolute;
+  left: var(--margin);
+  top: 14.8rem;
+  width: 55rem;
+  height: 3.8rem;
+  padding: 0 1rem;
+  border: .15rem solid #a9001b;
+  border-radius: .6rem;
+  background: #111;
+  color: #fff;
+  font-size: 1.8rem;
+}
+.library .list,
+.diagnostics .list {
+  top: 19.1rem;
+}
+</style>""", "style closing tag")
+
+html = replace_once(html, "function render() {", r"""
+function renderLibrary() {
+  var list = $('libraryList');
+  var emptyBox = $('libraryEmpty');
+  if (!list || !mods) return;
+  list.textContent = '';
+  var query = $('librarySearch').value.toLowerCase().trim();
+  var items = mods.mods.filter(isMod).filter(function (m) {
+    return !query || nameOf(m).toLowerCase().indexOf(query) !== -1;
+  });
+  if (!items.length) {
+    empty('libraryEmpty', ['No matching mods', 'Try another search.']);
+    return;
+  }
+  empty('libraryEmpty', null);
+  sorted(items).forEach(function (m) {
+    var row = document.createElement('div');
+    row.className = 'row' + (m.why && m.why !== 'nothing' ? ' warn' : '');
+    var info = document.createElement('div');
+    var title = document.createElement('b');
+    var detail = document.createElement('span');
+    title.textContent = nameOf(m);
+    detail.textContent =
+      (T.kinds[m.kind] || 'Other') + ' \u00b7 ' +
+      (m.on ? 'Enabled' : 'Disabled') +
+      (m.version ? ' \u00b7 v' + m.version : '');
+    info.appendChild(title);
+    info.appendChild(detail);
+    row.appendChild(info);
+    list.appendChild(row);
+  });
+}
+function renderDiagnostics() {
+  var list = $('diagnosticsList');
+  if (!list || !mods) return;
+  list.textContent = '';
+  function add(titleText, detailText, warning) {
+    var row = document.createElement('div');
+    row.className = 'row' + (warning ? ' warn' : '');
+    var info = document.createElement('div');
+    var title = document.createElement('b');
+    var detail = document.createElement('span');
+    title.textContent = titleText;
+    detail.textContent = detailText;
+    info.appendChild(title);
+    info.appendChild(detail);
+    row.appendChild(info);
+    list.appendChild(row);
+  }
+  var warnings = mods.mods.filter(function (m) {
+    return m.why && m.why !== 'nothing';
+  });
+  add('Catalog scan', warnings.length
+    ? warnings.length + ' item(s) need attention.'
+    : 'No catalog warnings reported.', !!warnings.length);
+  warnings.forEach(function (m) {
+    add(nameOf(m), because(m.why, m.what), true);
+  });
+  if (mods.op) {
+    add(
+      'Latest operation',
+      String(mods.op.verb || 'Unknown') + ' \u00b7 ' +
+      String(mods.op.name || '') + ' \u00b7 ' +
+      String(mods.op.stage || 'Unknown') +
+      (mods.op.why ? ' \u00b7 ' + String(mods.op.what || mods.op.why) : ''),
+      mods.op.stage === 'failed'
+    );
+  }
+}
+function render() {""", "render function")
+
+html = replace_once(html,
+    "  showList('modsList', mods.mods.filter(isMod), [pressMod, erase], showMod);",
+    """  showList('modsList', mods.mods.filter(isMod), [pressMod, erase], showMod);
+  renderLibrary();
+  renderDiagnostics();""", "filtered mod list")
+
+html = replace_once(html, "press('usbBack', goHome);", """press('usbBack', goHome);
+press('libraryBack', goHome);
+press('diagBack', goHome);
+$('librarySearch').addEventListener('input', renderLibrary);
+var libraryButton = button('Mod Library', function () {
+  open('library');
+}, '');
+libraryButton.className = 'corner';
+libraryButton.style.right = '22rem';
+$('toUsb').parentNode.insertBefore(libraryButton, $('toUsb'));
+var diagnosticsButton = button('Diagnostics', function () {
+  open('diagnostics');
+}, '');
+diagnosticsButton.className = 'corner';
+diagnosticsButton.style.right = '39rem';
+$('toUsb').parentNode.insertBefore(diagnosticsButton, $('toUsb'));""", "navigation controls")
+
+# The original author's credit stays on screen (GPL-3.0)
+if 'class="about"' not in html:
+    html = replace_once(html, "</body>",
+        '<p style="position:fixed;right:2rem;bottom:.5rem;margin:0;font-size:1.3rem;color:#ccc">'
+        'Based on VIModLoader by flashierpeak &middot; GPL-3.0</p>\n</body>', "credit")
+
+open(PAGE, "w", encoding="utf-8").write(html)
+print("7OSML library and diagnostics ready")
+
+# One report file (also put on the USB drive), and the build date on the menu
+import datetime
+
+REPORT = r"""
+static void report_list(FILE* out, const char* title, const char* folder) {
+    fprintf(out, "\n== %s ==\n", title);
+    DIR* d = opendir(folder);
+    if (!d) return;
+    struct dirent* e;
+    while ((e = readdir(d)))
+        if (e->d_name[0] != '.') fprintf(out, "%s\n", e->d_name);
+    closedir(d);
+}
+static void write_report(const char* path, const char* mods, const char* off, const char* log) {
+    FILE* out = fopen(path, "w");
+    if (!out) return;
+    fprintf(out, "7OSML report. Built %s %s\n", __DATE__, __TIME__);
+    report_list(out, "Mods folder", mods);
+    report_list(out, "Turned off", off);
+    fprintf(out, "\n== Log ==\n");
+    FILE* in = log ? fopen(log, "r") : NULL;
+    if (in) {
+        char buf[4096];
+        size_t n;
+        while ((n = fread(buf, 1, sizeof buf, in)) > 0) fwrite(buf, 1, n, out);
+        fclose(in);
+    }
+    fclose(out);
+}
+"""
+with open("payload/usbsync.h", "a", encoding="utf-8") as f:
+    f.write(REPORT)
+
+PATH = "payload/loader.c"
+s = open(PATH, encoding="utf-8").read()
+swap('    printf("time: reading the mods %lld ms\\n", (long long)now_ms() - read_from);\n',
+     '    printf("time: reading the mods %lld ms\\n", (long long)now_ms() - read_from);\n'
+     '#ifdef SAY_PATH\n'
+     '    const char* const log_at = SAY_PATH;\n'
+     '#else\n'
+     '    const char* const log_at = NULL;\n'
+     '#endif\n'
+     '    write_report("/data/7osloader-report.txt", MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);\n'
+     '    for (int i = 0; i < USB_DRIVES; i++) {\n'
+     '        char at[64];\n'
+     '        struct stat there;\n'
+     '        snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);\n'
+     '        if (stat(at, &there)) continue;\n'
+     '        snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);\n'
+     '        write_report(at, MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);\n'
+     '    }\n')
+open(PATH, "w", encoding="utf-8").write(s)
+
+stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%d %b %H:%M UTC")
+edit("payload/screen/page.html", [("</body>",
+     '<p style="position:fixed;left:2rem;bottom:.5rem;margin:0;font-size:1.3rem;color:#ccc">Build ' + stamp + '</p>\n</body>')])
+print("Report and build date ready")
