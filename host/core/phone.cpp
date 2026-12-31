@@ -35,6 +35,7 @@ struct App {
     uint32_t id;
     uint64_t icon;
     int shown;
+    uint32_t launches;
 };
 
 struct List {
@@ -322,9 +323,20 @@ void on_peek(NativeCtx* ctx, uint64_t) {
         store(g_exiting, true);
     }
     store(g_home_focus, 0u);
-    store(g_select_focus, load(g_focus));
+    const uint32_t focused = load(g_focus);
+    const bool selected_home_app = focused != 0u && param == focused &&
+                                   param != kTempExitScreen && load(g_last_focus) == focused;
+    store(g_select_focus, focused);
     store(g_select_item, param);
-    store(g_select_home, load(g_last_focus) == load(g_focus));
+    store(g_select_home, selected_home_app);
+    if (selected_home_app) {
+        const Guard guard;
+        for (int i = 0; guard.held && i < g_app_count; i++) {
+            if (g_apps[i].id != focused) continue;
+            if (g_apps[i].launches != UINT32_MAX) ++g_apps[i].launches;
+            break;
+        }
+    }
     store(g_select, true);
 }
 
@@ -351,7 +363,7 @@ bool phone_app_add(uint32_t id, uint64_t icon) {
         return true;
     }
     if (g_app_count == kPhoneApps) return false;
-    g_apps[g_app_count++] = {id, icon, 0};
+    g_apps[g_app_count++] = {id, icon, 0, 0};
     return true;
 }
 
@@ -372,6 +384,20 @@ int phone_app_shown(uint32_t id) {
     if (!guard.held) return -1;
     for (int i = 0; i < g_app_count; i++)
         if (g_apps[i].id == id) return g_apps[i].shown;
+    return -1;
+}
+
+int phone_app_poll(uint32_t id) {
+    if (!id) return -1;
+    const Guard guard;
+    if (!guard.held) return -1;
+    for (int i = 0; i < g_app_count; i++) {
+        App& app = g_apps[i];
+        if (app.id != id) continue;
+        if (!app.launches) return 0;
+        --app.launches;
+        return 1;
+    }
     return -1;
 }
 
