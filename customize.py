@@ -816,7 +816,10 @@ function renderDiagnostics() {
     var value;
     if (line.indexOf('NEEDS ') !== -1) code = '7OS-DLL-002';
     else if ((value = line.match(/\bcode=([A-Za-z0-9_-]+)/))) code = value[1];
-    else if ((value = line.match(/\bstatus=([0-9]+)/))) code = '7OS-PE-STATUS-' + value[1];
+    else if ((value = line.match(/\bstatus=([0-9]+)/))) {
+      var peCodes = { '1': '7OS-PE-002', '2': '7OS-PE-001', '3': '7OS-PE-003', '4': '7OS-PE-004', '5': '7OS-PE-005', '6': '7OS-PE-006', '7': '7OS-PE-007' };
+      code = peCodes[value[1]] || '7OS-PE-STATUS-' + value[1];
+    }
     else if (line.indexOf('[pe][error]') !== -1) code = '7OS-PE-LOAD-001';
     else if (line.indexOf('no tiene') !== -1) code = '7OS-EXPORT-001';
     else if (line.indexOf('FALTA') !== -1) code = '7OS-IMPORT-001';
@@ -825,6 +828,7 @@ function renderDiagnostics() {
     else if ((value = line.match(/\bmod=([^ ]+)/))) subject = value[1];
     add(code + ' · ' + subject, line, true);
   });
+  add('PE status reference', '1 Not PE · 2 Not x86-64 · 3 No memory · 4 Bad section · 5 Bad relocation · 6 Bad import · 7 Bad TLS.', false);
   add('Runtime compatibility report', '/data/7osloader-report.txt contains the full compatibility report and loader log.', false);
 }
 function render() {""", "render function")
