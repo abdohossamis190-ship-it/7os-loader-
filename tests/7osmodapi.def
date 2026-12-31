@@ -1,0 +1,6 @@
+LIBRARY 7osmodapi.dll
+EXPORTS
+    SevenOS_GetModCount
+    SevenOS_GetModId
+    SevenOS_FindMod
+    SevenOS_GetModProcAddress
