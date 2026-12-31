@@ -420,6 +420,9 @@ int manage_start(const ManageHooks* hooks, const ManagePaths* paths) {
     try {
         g.reset(new State);
         g->hooks = *hooks, g->folders = {p.mods, p.off}, g->usb = p.usb, g->drives = p.drives, g->saves = p.saves, g->aside = p.aside;
+        // Preserve existing disabled mods while moving their storage out of the visible mods root.
+        const char* const old_off = "/data/7osloader/mods-apagados";
+        if (is_real_folder(old_off) && !is_there(p.off)) rename(old_off, p.off.c_str());
         if (!make_folders(p.mods) || !make_folders(p.off)) { g.reset(); return -1; }
         auto_load_read();
         const ScreenApp app = {nullptr, answer, changes, hooks->say};
