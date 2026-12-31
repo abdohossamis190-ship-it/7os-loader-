@@ -11,7 +11,7 @@ __attribute__((format(printf, 1, 2))) static inline int quiet(const char* format
 #endif
 #include "../say.h"
 #ifndef MODS_HOME
-#define MODS_HOME "/data/7osloader"
+#define MODS_HOME "/data/7osloader/mods"
 #endif
 #define printf quiet
 #ifndef SAVES_DIR
