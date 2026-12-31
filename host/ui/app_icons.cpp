@@ -155,6 +155,11 @@ bool app_icons_ready() { return g_count && watch_function(g_game.store, reinterp
 void app_icons_frame(bool phone_out) {
     if (!g_count) return;
     tell();
+    // The picture-store native may not be patchable at the instant the first
+    // plugin registers an icon. Retry until the replacement is actually live;
+    // otherwise custom icon keys remain registered but the game never asks
+    // our atlas for their pixels.
+    if (!app_icons_ready()) (void)app_icons_ready();
     constexpr uint32_t kLook = 32;
     if (phone_out || g_frame++ % kLook == 0) __atomic_store_n(&g_usable, find_pixels() != nullptr, __ATOMIC_RELEASE);
     if (phone_out && vp_app_icons == 1) write();
