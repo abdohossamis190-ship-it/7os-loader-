@@ -10,7 +10,7 @@ namespace {
 
 constexpr struct { const char* word; Verb verb; bool replace; } kWords[] = {
     {"look", Verb::Look, false}, {"on", Verb::On, false}, {"off", Verb::Off, false}, {"install", Verb::Install, false},
-    {"replace", Verb::Install, true}, {"delete", Verb::Delete, false}, {"reset", Verb::Reset, false}, {"stop", Verb::Stop, false}};
+    {"replace", Verb::Install, true}, {"delete", Verb::Delete, false}, {"reset", Verb::Reset, false}, {"auto", Verb::Auto, false}, {"auto-on", Verb::AutoOn, false}, {"auto-off", Verb::AutoOff, false}, {"stop", Verb::Stop, false}};
 
 const char* kind_name(Kind k) { return k == Kind::Code ? "code" : k == Kind::Models ? "models" : k == Kind::Archive ? "zip" : "other"; }
 
@@ -20,7 +20,7 @@ std::string row_json(const Row& r) {
     for (const std::string& piece : u.pieces) files += (files.size() > 1 ? "," : "") + quoted(piece);
     files += "]";
     return "{\"id\":" + std::to_string(u.id) + ",\"name\":" + quoted(u.name) + ",\"kind\":\"" + kind_name(u.kind) + "\",\"size\":" + std::to_string(u.size) + ",\"version\":" + quoted(u.version) +
-           ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") +
+           ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") + ",\"autoload\":" + (u.autoload ? "1" : "0") +
            ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"folder\":" + quoted(u.folder) + ",\"files\":" + files +
            ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) + "}";
 }
@@ -63,7 +63,7 @@ const Row* Board::find(uint32_t id) const {
 
 std::string Board::json(const char* busy, const Meter& meter, unsigned long long changes) const {
     return "{\"rev\":" + std::to_string(changes) + ",\"ready\":" + (ready ? "1" : "0") + ",\"busy\":" + quoted(busy ? busy : "") + ",\"free\":" + std::to_string(free) +
-           ",\"drives\":" + std::to_string(drives) + ",\"mods\":" + rows_json(mods) + ",\"usb\":" + rows_json(usb) + ",\"op\":{\"n\":" + std::to_string(op.number) +
+           ",\"drives\":" + std::to_string(drives) + ",\"autoEnabled\":" + (auto_enabled ? "1" : "0") + ",\"mods\":" + rows_json(mods) + ",\"usb\":" + rows_json(usb) + ",\"op\":{\"n\":" + std::to_string(op.number) +
            ",\"verb\":" + quoted(op.verb) + ",\"name\":" + quoted(op.name) + ",\"id\":" + std::to_string(op.id) + ",\"stage\":" + quoted(op.stage) +
            ",\"done\":" + std::to_string(meter.done.load()) + ",\"total\":" + std::to_string(meter.total.load()) + ",\"why\":" + quoted(op.why) + ",\"what\":" + quoted(op.what) + "}}";
 }
