@@ -505,6 +505,41 @@ VISE_CALL int32_t phone_api_app_shown(uint32_t id, int32_t* shown) {
     *shown = result;
     return VISE_OK;
 }
+
+VISE_CALL int32_t phone_api_layer_begin(int32_t requested, int32_t* actual) {
+    if (actual) *actual = 0;
+    if (requested < 0 || !actual) return VISE_ERR_INVALID_ARG;
+    const auto begin = vicehook_fn<int, int>("layerBegin");
+    if (!begin) return VISE_ERR_UNAVAILABLE;
+    *actual = begin(requested);
+    return *actual > 0 ? VISE_OK : VISE_ERR_OUT_OF_MEMORY;
+}
+VISE_CALL int32_t phone_api_layer_end(void) {
+    const auto end = vicehook_fn<void>("layerEnd");
+    if (!end) return VISE_ERR_UNAVAILABLE;
+    end();
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_layer_free(int32_t layer) {
+    if (layer <= 0) return VISE_ERR_INVALID_ARG;
+    const auto release = vicehook_fn<void, int>("layerFree");
+    if (!release) return VISE_ERR_UNAVAILABLE;
+    release(layer);
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_draw_rect(float x, float y, float w, float h, uint32_t rgba) {
+    const auto draw = vicehook_fn<void, float, float, float, float, uint32_t>("drawRect");
+    if (!draw) return VISE_ERR_UNAVAILABLE;
+    draw(x, y, w, h, rgba);
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_draw_text(const char* text, float x, float y, float size, uint32_t rgba, int32_t align) {
+    if (!text) return VISE_ERR_INVALID_ARG;
+    const auto draw = vicehook_fn<void, const char*, float, float, float, uint32_t, int>("drawText");
+    if (!draw) return VISE_ERR_UNAVAILABLE;
+    draw(text, x, y, size, rgba, align);
+    return VISE_OK;
+}
 VISE_CALL int32_t phone_api_screen_show(int32_t layer) {
     if (layer < 0) return VISE_ERR_INVALID_ARG;
     const auto show = vicehook_fn<int, int>("phoneScreenShow");
@@ -531,7 +566,7 @@ VISE_CALL int32_t phone_api_home_focus(uint32_t* id) {
 const SevenOSVisePhoneApiV1 kPs5PhoneApi = {
     sizeof(SevenOSVisePhoneApiV1), SEVENOS_VISE_PHONE_API_VERSION, 1, 0,
     phone_api_icon_add, phone_api_app_add, phone_api_app_remove, phone_api_app_poll,
-    phone_api_app_shown, phone_api_screen_show, phone_api_screen_open, phone_api_home_focus
+    phone_api_app_shown, phone_api_layer_begin, phone_api_layer_end, phone_api_layer_free,\n    phone_api_draw_rect, phone_api_draw_text, phone_api_screen_show, phone_api_screen_open, phone_api_home_focus
 };
 int core_ps5_phone_api(void* out_api, uint32_t api_size) {
     if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;

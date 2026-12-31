@@ -30,6 +30,11 @@ typedef struct SevenOSVisePhoneApiV1 {
     int32_t (SEVENOS_VISE_PHONE_CALL *app_remove)(uint32_t app_id);
     int32_t (SEVENOS_VISE_PHONE_CALL *app_poll)(uint32_t app_id, int32_t* launched);
     int32_t (SEVENOS_VISE_PHONE_CALL *app_shown)(uint32_t app_id, int32_t* shown);
+    int32_t (SEVENOS_VISE_PHONE_CALL *layer_begin)(int32_t requested_layer, int32_t* actual_layer);
+    int32_t (SEVENOS_VISE_PHONE_CALL *layer_end)(void);
+    int32_t (SEVENOS_VISE_PHONE_CALL *layer_free)(int32_t layer_id);
+    int32_t (SEVENOS_VISE_PHONE_CALL *draw_rect)(float x, float y, float width, float height, uint32_t rgba);
+    int32_t (SEVENOS_VISE_PHONE_CALL *draw_text)(const char* text, float x, float y, float size, uint32_t rgba, int32_t align);
     int32_t (SEVENOS_VISE_PHONE_CALL *screen_show)(int32_t layer_id);
     int32_t (SEVENOS_VISE_PHONE_CALL *screen_open)(int32_t* open);
     int32_t (SEVENOS_VISE_PHONE_CALL *home_focus)(uint32_t* app_id);
