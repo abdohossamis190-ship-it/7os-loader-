@@ -451,10 +451,14 @@ def swap(a, b):
     s = s.replace(a, b)
 
 swap("void publish() {\n", ("" if "std::string diagnostic_tail()" in s else DIAGNOSTICS) + "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
-swap("    const uint64_t free = room();\n",
-     "    for (Row& r : mods) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
-     "    for (Row& r : usb) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
-     "    const uint64_t free = room();\n")
+if "tidy_name(r.unit.name)" not in s:
+    anchor = "    const uint64_t free = room();\\n"
+    at = s.find(anchor)
+    if at < 0:
+        raise SystemExit("customize_usb.py: publish room anchor not found")
+    tidy = ("    for (Row& r : mods) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\\n"
+            "    for (Row& r : usb) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\\n")
+    s = s[:at] + tidy + s[at:]
 swap("void run() {\n", TIDY + "void run() {\n")
 open(PATH, "w", encoding="utf-8").write(s)
 print("USB catalogue-only mode ready; manual install required")
