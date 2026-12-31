@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <map>
+#include <set>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -50,10 +51,61 @@ struct State {
 
     std::vector<Unit> mods, on_usb;
     std::map<std::string, uint32_t> ids;
+    std::set<std::string> auto_mods;
+    bool auto_enabled = false;
     uint64_t stamp = 0;
     unsigned drives_seen = 0;
 };
 std::unique_ptr<State> g;
+
+std::string auto_path() { return g->folders.mods + "-autoload.cfg"; }
+std::vector<std::string> auto_keys(const Unit& u) {
+    std::vector<std::string> keys = u.modules;
+    if (keys.empty() && !u.key.empty()) keys.push_back(u.key);
+    for (std::string& key : keys) {
+        for (char& c : key) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return keys;
+}
+bool auto_selected(const Unit& u) {
+    const std::vector<std::string> keys = auto_keys(u);
+    if (keys.empty()) return false;
+    for (const std::string& key : keys) if (!g->auto_mods.count(key)) return false;
+    return true;
+}
+void auto_load_read() {
+    FILE* f = fopen(auto_path().c_str(), "r");
+    if (!f) return;
+    char line[256];
+    if (fgets(line, sizeof line, f)) g->auto_enabled = line[0] == '1';
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\\r\\n")] = 0;
+        if (*line) {
+            std::string key(line);
+            for (char& c : key) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+            g->auto_mods.insert(key);
+        }
+    }
+    fclose(f);
+}
+bool auto_load_save() {
+    const std::string path = auto_path(), temp = path + ".tmp";
+    FILE* f = fopen(temp.c_str(), "w");
+    if (!f) return false;
+    bool bad = fprintf(f, "%d\\n", g->auto_enabled ? 1 : 0) < 0;
+    for (const std::string& key : g->auto_mods) if (fprintf(f, "%s\\n", key.c_str()) < 0) bad = true;
+    if (fflush(f)) bad = true;
+    if (fsync(fileno(f))) bad = true;
+    if (fclose(f)) bad = true;
+    if (bad || rename(temp.c_str(), path.c_str())) { unlink(temp.c_str()); return false; }
+    return true;
+}
+void auto_set(const Unit& u, bool selected) {
+    for (const std::string& key : auto_keys(u)) {
+        if (selected) g->auto_mods.insert(key);
+        else g->auto_mods.erase(key);
+    }
+}
 
 const char* busy() { return g->hooks.busy ? g->hooks.busy() : nullptr; }
 void say(const std::string& text) { g->hooks.say(("mods: " + text).c_str()); }
@@ -96,8 +148,8 @@ void look_at_mods() {
     mark_needs(&all, used);
     used.push_back(g->folders.off);
     mark_needs(&off, used);
-    for (Unit& u : all) u.on = true;
-    for (Unit& u : off) all.push_back(std::move(u));
+    for (Unit& u : all) u.on = true, u.autoload = auto_selected(u);
+    for (Unit& u : off) u.autoload = auto_selected(u), all.push_back(std::move(u));
     const std::vector<std::string> saved = names_in(g->saves);
     for (Unit& u : all) u.id = id_of(u), u.saved = u.kind != Kind::Archive && !saved_by(u, saved).empty();
     g->mods = std::move(all);
@@ -131,7 +183,7 @@ void publish() {
     const uint64_t free = room();
     std::lock_guard<std::mutex> hold(g->lock);
     g->board.mods = std::move(mods), g->board.usb = std::move(usb);
-    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true;
+    g->board.drives = __builtin_popcount(g->drives_seen), g->board.free = free, g->board.ready = true, g->board.auto_enabled = g->auto_enabled;
     changed();
 }
 void look_at_all() {
@@ -189,7 +241,22 @@ Why install(const Unit& u, bool replace, std::string* what) {
 }
 
 Why obey(const Order& order, std::string* what) {
+    if (order.verb == Verb::AutoOn || order.verb == Verb::AutoOff) {
+        const bool old = g->auto_enabled;
+        g->auto_enabled = order.verb == Verb::AutoOn;
+        if (!auto_load_save()) { g->auto_enabled = old; return "write"; }
+        return nullptr;
+    }
     look_at_mods();
+    if (order.verb == Verb::Auto) {
+        const Unit* const selected = find(order.id);
+        if (!selected || !selected->home.empty() || selected->kind != Kind::Code) return "gone";
+        const Unit u = *selected;
+        const bool old = u.autoload;
+        auto_set(u, !old);
+        if (!auto_load_save()) { auto_set(u, old); return "write"; }
+        return nullptr;
+    }
     const Unit* const found = find(order.id);
     if (!found) return "gone";
     const Unit u = *found;
@@ -261,11 +328,14 @@ bool start_worker() {
 Why accept(const Order& order) {
     if (order.verb == Verb::Stop) { g->meter.stop = true; return nullptr; }
     if (g->has_order) return order.verb == Verb::Look ? nullptr : "working";
-    if (order.verb != Verb::Look) {
+    if (order.verb != Verb::Look && order.verb != Verb::AutoOn && order.verb != Verb::AutoOff) {
         const Row* const row = g->board.find(order.id);
         if (!row) return "gone";
         if (busy()) return "busy";
         g->board.op = {g->board.op.number + 1, verb_name(order.verb), row->unit.name, order.id, "run", "", ""};
+    } else if (order.verb == Verb::AutoOn || order.verb == Verb::AutoOff) {
+        if (busy()) return "busy";
+        g->board.op = {g->board.op.number + 1, verb_name(order.verb), "Auto-Load", 0, "run", "", ""};
     }
     g->meter.stop = false, g->meter.done = g->meter.total = 0;
     g->order = order, g->has_order = true;
@@ -303,6 +373,7 @@ int manage_start(const ManageHooks* hooks, const ManagePaths* paths) {
         g.reset(new State);
         g->hooks = *hooks, g->folders = {p.mods, p.off}, g->usb = p.usb, g->drives = p.drives, g->saves = p.saves, g->aside = p.aside;
         if (!make_folders(p.mods) || !make_folders(p.off)) { g.reset(); return -1; }
+        auto_load_read();
         const ScreenApp app = {nullptr, answer, changes, hooks->say};
         if (screen_serve(&app)) { g.reset(); return -1; }
         if (start_worker()) return 0;
