@@ -29,7 +29,7 @@ size_t g_room_size = sizeof g_own_room, g_room_used;
 Image g_images[kDlls];
 char g_paths[kDlls][kVfsName + 8];
 const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "gdiplus.dll", "winmm.dll", "ucrtbase.dll", "xinput1_4.dll", "bcrypt.dll",
-                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll", "ole32.dll", "mmdevapi.dll"};
+                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll", "ole32.dll", "mmdevapi.dll", "7osmodapi.dll"};
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
@@ -41,7 +41,7 @@ bool ends_with(const char* s, const char* end) {
 }
 bool is_dll_of(const char* path, const char* folder) {
     const size_t len = strlen(folder);
-    return !strncasecmp(path, folder, len) && !strchr(path + len, '/') && (ends_with(path, ".dll") || ends_with(path, ".asi"));
+    return !strncasecmp(path, folder, len) && (ends_with(path, ".dll") || ends_with(path, ".asi"));
 }
 
 struct Candidate { const char* name; const VfsFile* file; const VpDiskFile* placed; };
