@@ -140,7 +140,12 @@ uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
     const uint64_t name = kNameTag + static_cast<uint64_t>(g_count);
     if (!picture_set(name, {g_tex, at})) return 0;
     g_count++;
+    // A plugin registering its first icon opts into the phone icon atlas.
+    // Also request the picture-store hook here; otherwise the atlas can be
+    // populated without the game ever consulting our replacement callback.
+    __atomic_store_n(&vp_app_icons, 1u, __ATOMIC_RELEASE);
     __atomic_store_n(&g_changed, true, __ATOMIC_RELEASE);
+    (void)app_icons_ready();
     return name;
 }
 
