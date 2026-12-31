@@ -22,7 +22,7 @@ jobs:
 
       - name: Test named image registry
         run: |
-          clang++-18 -std=c++17 -mavx512f -Wall -Wextra -Werror \
+          clang++-18 -std=c++17 -Wno-psabi -Wall -Wextra -Werror \
             -Ihost/core -Ihost/ui tests/made_images_test.cpp \
             host/ui/made_images.cpp host/ui/bc7.cpp \
             -o /tmp/7osml-made-images-test
