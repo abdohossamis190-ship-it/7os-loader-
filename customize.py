@@ -798,6 +798,7 @@ function renderDiagnostics() {
       mods.op.stage === 'failed'
     );
   }
+  add('Runtime compatibility report', '/data/7osloader-report.txt contains unresolved PE imports, missing exports/modules, and the normal loader log. Runtime codes are recorded there.', false);
 }
 function render() {""", "render function")
 
@@ -893,9 +894,9 @@ print("Report and build date ready")
 
 # Compatibility doctor: what a mod asked for that the loader lacks, gathered at the top of the report
 edit("port/pe/win_module.cpp", [
-    ('"[pe] FALTA %s!%s: el mod la ha llamado"', '"[pe] MISSING %s!%s: the mod called it"'),
-    ('"[pe] el mod busca el modulo %s, que no esta"', '"[pe] MISSING module %s: the mod looked for it"'),
-    ('"[pe] %s no tiene %s"', '"[pe] MISSING in %s: %s"'),
+    ('"[pe] FALTA %s!%s: el mod la ha llamado"', '"[7OS-PE-002] MISSING %s!%s: the mod called it"'),
+    ('"[pe] el mod busca el modulo %s, que no esta"', '"[7OS-PE-003] MISSING module %s: the mod looked for it"'),
+    ('"[pe] %s no tiene %s"', '"[7OS-PE-004] MISSING in %s: %s"'),
 ])
 
 DOCTOR = r"""    fprintf(out, "\n== What mods asked for and did not get ==\n");
