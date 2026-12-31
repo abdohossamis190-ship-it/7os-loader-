@@ -242,7 +242,7 @@ VP_MS ULONG audio_client_release(AudioClient* a) {
 }
 VP_MS HRESULT audio_initialize(AudioClient* a, int share, DWORD flags, int64_t duration, int64_t, const WaveFormat* wf, const ComGuid*) {
     constexpr DWORD kEventCallback = 0x00040000u;
-    if (a->initialized || !wf || (share != 0 && share != 1) || (flags & ~0x0008007Fu)) return kInvalidArgument;
+    if (a->initialized || !wf || (share != 0 && share != 1) || (flags & ~(0x0008007Fu | kEventCallback))) return kInvalidArgument;
     // Event-driven streams require a functioning event signal path. Do not accept
     // the flag until SetEventHandle and completion signalling are implemented.
     if (flags & kEventCallback) return kNotImplemented;
