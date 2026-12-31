@@ -24,6 +24,33 @@ namespace {
 using namespace convert;
 using Clock = std::chrono::steady_clock;
 
+std::string autoload_lower(std::string value) {
+    for (char& c : value) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    return value;
+}
+bool autoload_enabled() {
+    FILE* f = fopen("/data/7osloader/mods-autoload.cfg", "r");
+    char line[32];
+    if (!f) return false;
+    const bool enabled = fgets(line, sizeof line, f) && line[0] == '1';
+    fclose(f);
+    return enabled;
+}
+bool autoload_selected(const Source& source) {
+    FILE* f = fopen("/data/7osloader/mods-autoload.cfg", "r");
+    if (!f) return false;
+    char line[256];
+    (void)fgets(line, sizeof line, f);
+    const std::string key = source.name == "Loose models" ? "model:/modelos" : "model:" + autoload_lower(source.name);
+    bool selected = false;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (key == autoload_lower(line)) { selected = true; break; }
+    }
+    fclose(f);
+    return selected;
+}
+
 constexpr int kThreads = 4;
 #ifdef __PROSPERO__
 constexpr char kHome[] = "/data/";
@@ -168,7 +195,9 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
     std::vector<uint64_t> prints;
     std::list<Task> tasks;
     g.ready.clear(), g.refused.clear();
+    const bool auto_only = autoload_enabled();
     for (Source& s : sources_of(files)) {
+        if (auto_only && !autoload_selected(s)) continue;
         const uint64_t print = print_of(s, CONVERT_RULES);
         const std::string folder = store_folder(g.store, print);
         Note note;
