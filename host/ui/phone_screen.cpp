@@ -58,6 +58,9 @@ int g_shown;
 PhoneTarget g_last;
 bool g_listed;
 uint32_t g_missing;
+int32_t g_diag_target = -1;
+bool g_diag_pass = false, g_diag_render = false;
+int g_diag_layer = -1;
 
 template <typename T> T at(uint64_t p) {
     T v;
@@ -244,6 +247,20 @@ void phone_screen_paint() {
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
     const bool phone_target = t.id && !vp_phone_view.panel && set_target(t.id);
+    const int layer_id = layer ? g_shown : 0;
+    if (g_log && (g_diag_target != t.id || g_diag_pass != repeat_pass ||
+                  g_diag_render != phone_target || g_diag_layer != layer_id)) {
+        char line[160];
+        snprintf(line, sizeof line,
+                 "diag: phone target=%d size=%ux%u pass_hook=%u render_target=%u layer=%d fallback=%u",
+                 t.id, unsigned{t.w}, unsigned{t.h}, repeat_pass ? 1u : 0u,
+                 phone_target ? 1u : 0u, layer_id, phone_target ? 0u : 1u);
+        g_log(line);
+        g_diag_target = t.id;
+        g_diag_pass = repeat_pass;
+        g_diag_render = phone_target;
+        g_diag_layer = layer_id;
+    }
     if (phone_target) {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
@@ -263,6 +280,9 @@ void phone_screen_reset() {
     g_shown = 0;
     g_last = PhoneTarget{};
     g_listed = false;
+    g_diag_target = -1;
+    g_diag_pass = g_diag_render = false;
+    g_diag_layer = -1;
 }
 
 }
