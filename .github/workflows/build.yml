@@ -106,6 +106,12 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: vise-phone-plugin
+          path: VisePhonePlugin.dll
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: phone-app-demo
           path: PhoneAppDemo.dll
           if-no-files-found: error

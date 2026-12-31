@@ -5,6 +5,8 @@
 __declspec(dllimport) int VISE_CALL
 vise_core_get_ps5_phone_api_v1(void* out_api, uint32_t api_size);
 
+int _fltused = 0;
+
 #define PHONE_APP_ID 0x70000021u
 
 static SevenOSVisePhoneApiV1 g_phone;
@@ -58,7 +60,7 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
 }
 
 VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
-    if (!host || !info || !vise_host_compatible(host) || info->size < sizeof(*info))
+    if (!host || !info || !vise_host_compatible(host) || !host->register_tick || info->size < sizeof(*info))
         return VISE_ERR_INVALID_ARG;
     if (!vise_core_get_ps5_phone_api_v1(&g_phone, sizeof(g_phone)) ||
         g_phone.size < sizeof(g_phone) ||
