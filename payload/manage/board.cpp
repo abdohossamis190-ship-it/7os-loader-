@@ -63,7 +63,7 @@ const Row* Board::find(uint32_t id) const {
 
 std::string Board::json(const char* busy, const Meter& meter, unsigned long long changes) const {
     return "{\"rev\":" + std::to_string(changes) + ",\"ready\":" + (ready ? "1" : "0") + ",\"busy\":" + quoted(busy ? busy : "") + ",\"free\":" + std::to_string(free) +
-           ",\"drives\":" + std::to_string(drives)  ",\"diagnostics\":" + quoted(diagnostics) + ",\"mods\":" + rows_json(mods) + ",\"usb\":" + rows_json(usb) + ",\"op\":{\"n\":" + std::to_string(op.number) +
+           ",\"drives\":" + std::to_string(drives) + ",\"diagnostics\":" + quoted(diagnostics) + ",\"mods\":" + rows_json(mods) + ",\"usb\":" + rows_json(usb) + ",\"op\":{\"n\":" + std::to_string(op.number) +
            ",\"verb\":" + quoted(op.verb) + ",\"name\":" + quoted(op.name) + ",\"id\":" + std::to_string(op.id) + ",\"stage\":" + quoted(op.stage) +
            ",\"done\":" + std::to_string(meter.done.load()) + ",\"total\":" + std::to_string(meter.total.load()) + ",\"why\":" + quoted(op.why) + ",\"what\":" + quoted(op.what) + "}}";
 }

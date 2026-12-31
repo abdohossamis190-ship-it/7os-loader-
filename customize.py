@@ -870,8 +870,8 @@ function renderDiagnostics() {
 function render() {""", "render function")
 
 html = replace_once(html,
-    "  showList('modsList', mods.mods, [pressMod, pressAuto, erase], showMod);",
-    """  showList('modsList', mods.mods.filter(isMod), [pressMod, pressAuto, erase], showMod);
+    "  showList('modsList', mods.mods, [pressMod, erase], showMod);",
+    """  showList('modsList', mods.mods.filter(isMod), [pressMod, erase], showMod);
   renderLibrary();
   renderDiagnostics();""", "filtered mod list")
 
