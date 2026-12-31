@@ -52,3 +52,16 @@ swap("void run() {\n", AUTO + "void run() {\n")
 swap("        Order order;\n        bool has;\n", "        if (tidied) auto_add();\n        Order order;\n        bool has;\n")
 open(PATH, "w", encoding="utf-8").write(s)
 print("USB auto-add ready")
+
+# Faster repeat starts: a USB file dated ahead of the console clock was copied again every time
+PATH = "payload/usbsync.h"
+s = open(PATH, encoding="utf-8").read()
+swap("#include <time.h>\n", "#include <time.h>\n#include <sys/time.h>\n")
+swap("    if (bad || rename(part, to)) { unlink(part); return -1; }\n",
+     "    if (bad || rename(part, to)) { unlink(part); return -1; }\n"
+     "    if (src->st_mtime > time(NULL)) {\n"
+     "        const struct timeval when[2] = {{src->st_mtime, 0}, {src->st_mtime, 0}};\n"
+     "        utimes(to, when);\n"
+     "    }\n")
+open(PATH, "w", encoding="utf-8").write(s)
+print("USB date fix ready")
