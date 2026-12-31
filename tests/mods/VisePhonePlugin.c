@@ -4,6 +4,14 @@
 
 int _fltused = 0;
 
+/* Freestanding PE test plugin: no CRT is linked in CI. */
+void* memset(void* destination, int value, size_t size) {
+    unsigned char* out = (unsigned char*)destination;
+    while (size--) *out++ = (unsigned char)value;
+    return destination;
+}
+
+
 #define PHONE_APP_ID 0x70000021u
 
 static SevenOSVisePhoneApiV1 g_phone;
