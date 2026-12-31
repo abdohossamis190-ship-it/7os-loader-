@@ -261,6 +261,12 @@ void prepare_begin(const PrepareHooks* hooks, const char* store) {
     g.hooks = *hooks, g.store = store;
 }
 
+void prepare_autoload_reload(void) {
+    g_autoload = {};
+    g.looked = false, g.finished = false, g.last = 0, g.done = 0;
+    g.ready.clear(), g.refused.clear();
+}
+
 PrepareState prepare_look(const char* const* roots, int count, int may_work) {
     try {
         const std::vector<File> files = look(std::vector<std::string>(roots, roots + count));
