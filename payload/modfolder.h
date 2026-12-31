@@ -245,26 +245,36 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", mod_file_base(f->name));
 }
 
-static int autoload_enabled(void) {
+static int g_autoload_read = 0, g_autoload_on = 0, g_autoload_count = 0;
+static char* g_autoload_names[4096];
+
+static void autoload_read(void) {
+    if (g_autoload_read) return;
+    g_autoload_read = 1;
     FILE* f = fopen(MODS_HOME "-autoload.cfg", "r");
-    char line[16];
-    if (!f) return 0;
-    const int enabled = fgets(line, sizeof line, f) && line[0] == '1';
-    fclose(f);
-    return enabled;
-}
-static int autoload_has(const char* name) {
-    FILE* f = fopen(MODS_HOME "-autoload.cfg", "r");
+    if (!f) return;
     char line[256];
-    if (!f) return 0;
-    (void)fgets(line, sizeof line, f);
-    int found = 0;
-    while (fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\r\n")] = 0;
-        if (!strcasecmp(line, name)) { found = 1; break; }
+    if (fgets(line, sizeof line, f)) g_autoload_on = line[0] == '1';
+    while (g_autoload_count < (int)(sizeof g_autoload_names / sizeof g_autoload_names[0]) &&
+           fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\\r\\n")] = 0;
+        if (*line) {
+            char* const copy = strdup(line);
+            if (!copy) break;
+            g_autoload_names[g_autoload_count++] = copy;
+        }
     }
     fclose(f);
-    return found;
+}
+static int autoload_enabled(void) {
+    autoload_read();
+    return g_autoload_on;
+}
+static int autoload_has(const char* name) {
+    autoload_read();
+    for (int i = 0; i < g_autoload_count; i++)
+        if (!strcasecmp(g_autoload_names[i], name)) return 1;
+    return 0;
 }
 
 static int autoload_model_has(const char* name) {
