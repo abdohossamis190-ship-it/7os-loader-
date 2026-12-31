@@ -318,7 +318,6 @@ open("payload/loader.c", "w", encoding="utf-8").write(s)
 # Show only mods in the list: hide leftover folders
 p = "payload/screen/page.html"
 edit(p, [
-    ("showList('modsList', mods.mods, ", "showList('modsList', mods.mods.filter(isMod), "),
     ("var on = mods.mods.filter(function (m) { return m.on && m.kind !== 'zip'; })",
      "var on = mods.mods.filter(isMod).filter(function (m) { return m.on && m.kind !== 'zip'; })"),
     ("function render() {\n",
