@@ -1,5 +1,6 @@
 #include "vise_core.h"
 
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -441,6 +442,11 @@ VISE_CALL vise_status_t gameui_status(void*, const char** out_text) {
     *out_text = kStatus;
     return VISE_OK;
 }
+// AuxVI 0.10.5 reads this stable v1 prefix by byte offset.
+static_assert(offsetof(vise_gameui_api_v1, picture_rgba) == 592, "VISE picture_rgba ABI offset");
+static_assert(offsetof(vise_gameui_api_v1, text_set) == 616, "VISE text_set ABI offset");
+static_assert(offsetof(vise_gameui_api_v1, text_clear) == 624, "VISE text_clear ABI offset");
+static_assert(sizeof(vise_gameui_api_v1) >= 632, "VISE Game UI ABI prefix is truncated");
 const vise_gameui_api_v1 kGameUiApi = {
     sizeof(vise_gameui_api_v1), VISE_GAMEUI_API_VERSION, 0, 0, nullptr, &gameui_status
 };
