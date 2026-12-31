@@ -18,7 +18,7 @@
 extern "C" {
 #endif
 
-SEVENOS_VICEHOOK_IMPORT uint64_t phoneAppIconAdd(const uint32_t* rgba128);
+SEVENOS_VICEHOOK_IMPORT uint64_t phoneAppIconAdd(const uint8_t* rgba128);
 SEVENOS_VICEHOOK_IMPORT int phoneAppAdd(uint32_t id, uint64_t icon_key);
 SEVENOS_VICEHOOK_IMPORT int phoneAppRemove(uint32_t id);
 SEVENOS_VICEHOOK_IMPORT int phoneAppShown(uint32_t id);
