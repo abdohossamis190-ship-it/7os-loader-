@@ -356,56 +356,6 @@ void* RtlPcToFileHeader(void* pc, void** base) {
     return *base = m ? m->base : nullptr;
 }
 
-const Row kRows[] = {
-    VP_ROW(VirtualAlloc), VP_ROW(VirtualFree), VP_ROW(VirtualProtect), VP_ROW(FlushInstructionCache), VP_ROW(RtlPcToFileHeader),
-#define ROW_MS(f) {#f, reinterpret_cast<void*>(&f)}
-    ROW_MS(GetModuleHandleA), ROW_MS(GetModuleHandleW), ROW_MS(GetModuleHandleExA), ROW_MS(GetModuleHandleExW),
-    ROW_MS(LoadLibraryA), ROW_MS(LoadLibraryW), ROW_MS(LoadLibraryExW), ROW_MS(LoadLibraryExA), VP_ROW(FreeLibrary), VP_ROW(DisableThreadLibraryCalls),
-    VP_ROW(GetProcAddress), VP_ROW(GetModuleFileNameW), VP_ROW(GetModuleFileNameA), VP_ROW(CreateToolhelp32Snapshot), ROW_MS(Module32FirstW),
-    ROW_MS(Module32NextW), VP_ROW(ReadProcessMemory), VP_ROW(WriteProcessMemory), VP_ROW(VirtualQuery), VP_ROW(NtQueryVirtualMemory),
-    VP_ROW(K32QueryWorkingSetEx), VP_ROW_AS("QueryWorkingSetEx", K32QueryWorkingSetEx),
-    ROW_MS(SevenOS_GetModCount), ROW_MS(SevenOS_GetModId), ROW_MS(SevenOS_FindMod), ROW_MS(SevenOS_GetModProcAddress),
-};
-const Table kTable = table_of(kRows);
-
-}
-
-bool module_add(const Module& m) {
-    if (g_module_count == kModules) return false;
-    g_modules[g_module_count++] = m;
-    return true;
-}
-const Module* module_find(const char* name) {
-    const char *want, *have;
-    const size_t n = stem(name, &want);
-    for (int i = 0; i < g_module_count; i++)
-        if (stem(g_modules[i].name, &have) == n && !strncasecmp(want, have, n)) return &g_modules[i];
-    return nullptr;
-}
-const Module* module_at(const void* address) {
-    const uint64_t p = reinterpret_cast<uint64_t>(address);
-    for (int i = 0; i < g_module_count; i++)
-        if (p - reinterpret_cast<uint64_t>(g_modules[i].base) < g_modules[i].size) return &g_modules[i];
-    return nullptr;
-}
-void module_note_script(const void* address) {
-    if (const Module* const m = module_at(address)) g_scripted[m - g_modules] = true;
-}
-bool module_has_script(const void* address) {
-    const Module* const m = module_at(address);
-    return !m || !m->image || g_scripted[m - g_modules];
-}
-const Module* module_plugin(int index) {
-    for (int i = 0; index >= 0 && i < g_module_count; i++)
-        if (g_modules[i].image && index-- == 0) return &g_modules[i];
-    return nullptr;
-}
-int module_plugins() {
-    int n = 0;
-    while (module_plugin(n)) n++;
-    return n;
-}
-
 namespace {
 bool mod_id_of(const Module& m, char out[kPathMax]) {
     constexpr char prefix[] = "mods\\\\";
@@ -470,6 +420,57 @@ VP_MS void* SevenOS_GetModProcAddress(const char* id, const char* name) {
     return nullptr;
 }
 }
+
+const Row kRows[] = {
+    VP_ROW(VirtualAlloc), VP_ROW(VirtualFree), VP_ROW(VirtualProtect), VP_ROW(FlushInstructionCache), VP_ROW(RtlPcToFileHeader),
+#define ROW_MS(f) {#f, reinterpret_cast<void*>(&f)}
+    ROW_MS(GetModuleHandleA), ROW_MS(GetModuleHandleW), ROW_MS(GetModuleHandleExA), ROW_MS(GetModuleHandleExW),
+    ROW_MS(LoadLibraryA), ROW_MS(LoadLibraryW), ROW_MS(LoadLibraryExW), ROW_MS(LoadLibraryExA), VP_ROW(FreeLibrary), VP_ROW(DisableThreadLibraryCalls),
+    VP_ROW(GetProcAddress), VP_ROW(GetModuleFileNameW), VP_ROW(GetModuleFileNameA), VP_ROW(CreateToolhelp32Snapshot), ROW_MS(Module32FirstW),
+    ROW_MS(Module32NextW), VP_ROW(ReadProcessMemory), VP_ROW(WriteProcessMemory), VP_ROW(VirtualQuery), VP_ROW(NtQueryVirtualMemory),
+    VP_ROW(K32QueryWorkingSetEx), VP_ROW_AS("QueryWorkingSetEx", K32QueryWorkingSetEx),
+    ROW_MS(SevenOS_GetModCount), ROW_MS(SevenOS_GetModId), ROW_MS(SevenOS_FindMod), ROW_MS(SevenOS_GetModProcAddress),
+};
+const Table kTable = table_of(kRows);
+
+}
+
+bool module_add(const Module& m) {
+    if (g_module_count == kModules) return false;
+    g_modules[g_module_count++] = m;
+    return true;
+}
+const Module* module_find(const char* name) {
+    const char *want, *have;
+    const size_t n = stem(name, &want);
+    for (int i = 0; i < g_module_count; i++)
+        if (stem(g_modules[i].name, &have) == n && !strncasecmp(want, have, n)) return &g_modules[i];
+    return nullptr;
+}
+const Module* module_at(const void* address) {
+    const uint64_t p = reinterpret_cast<uint64_t>(address);
+    for (int i = 0; i < g_module_count; i++)
+        if (p - reinterpret_cast<uint64_t>(g_modules[i].base) < g_modules[i].size) return &g_modules[i];
+    return nullptr;
+}
+void module_note_script(const void* address) {
+    if (const Module* const m = module_at(address)) g_scripted[m - g_modules] = true;
+}
+bool module_has_script(const void* address) {
+    const Module* const m = module_at(address);
+    return !m || !m->image || g_scripted[m - g_modules];
+}
+const Module* module_plugin(int index) {
+    for (int i = 0; index >= 0 && i < g_module_count; i++)
+        if (g_modules[i].image && index-- == 0) return &g_modules[i];
+    return nullptr;
+}
+int module_plugins() {
+    int n = 0;
+    while (module_plugin(n)) n++;
+    return n;
+}
+
 void* find_row(const Table& t, const char* name) {
     for (size_t i = 0; i < t.count; i++)
         if (!strcmp(t.rows[i].name, name)) return t.rows[i].fn;
