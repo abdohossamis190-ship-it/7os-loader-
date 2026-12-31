@@ -243,11 +243,12 @@ void phone_screen_paint() {
     g_missing = t.id ? 0 : g_missing + 1;
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
-    if (t.id && !vp_phone_view.panel && set_target(t.id)) {
+    const bool phone_target = t.id && !vp_phone_view.panel && set_target(t.id);
+    if (phone_target) {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(0);
-    } else if (!on_top || g_missing > kPanelAfter) {
+    } else if (!repeat_pass || g_missing > kPanelAfter) {
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
         if (page) draw_page(v.right - w, v.top, w, v.height);
