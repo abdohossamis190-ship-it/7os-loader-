@@ -191,6 +191,10 @@ CALL = r"""static void sync_progress(int done, int files) {
     notice("7os Loader: copying from USB, %d of %d files.", done, files);
 }
 static void sync_usb(void) {
+    static time_t last_check;
+    const time_t now = time(NULL);
+    if (page_busy() || (last_check && now - last_check < 5)) return;
+    last_check = now;
     for (int i = 0; i < USB_DRIVES; i++) {
         char from[64], flag[96];
         struct stat st;
@@ -236,6 +240,8 @@ swap('#include "gamebox.h"\n', '#include "gamebox.h"\n#include "usbsync.h"\nstat
 swap('#define MOD_ROOTS (USB_DRIVES + 1)\n', '#define MOD_ROOTS (USB_DRIVES + 1)\n' + CALL)
 swap('if (is_folder(usb[i]))', 'if (!g_usb_copied[i] && is_folder(usb[i]))')
 swap('        const char* roots[MOD_ROOTS];\n        tell_needs(', '        sync_usb();\n        const char* roots[MOD_ROOTS];\n        tell_needs(')
+swap('    if (!manage_pause()) return;\n    prepare_idle(roots, mod_roots(roots));',
+     '    if (!manage_pause()) return;\n    sync_usb();\n    prepare_idle(roots, mod_roots(roots));')
 swap('    starts_write(g_starts = n + 1);\n', SAFE + '    starts_write(g_starts = n + 1);\n')
 open("payload/loader.c", "w", encoding="utf-8").write(s)
 
