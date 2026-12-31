@@ -1,0 +1,13 @@
+LIBRARY ViceHook.dll
+EXPORTS
+    scriptRegister
+    scriptWait
+    phoneAppIconAdd
+    phoneAppAdd
+    phoneAppPoll
+    phoneScreenShow
+    phoneScreenOpen
+    layerBegin
+    layerEnd
+    drawRect
+    drawText
