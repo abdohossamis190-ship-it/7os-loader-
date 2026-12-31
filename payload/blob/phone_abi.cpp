@@ -11,6 +11,7 @@ extern "C" {
 int phoneAppAdd(uint32_t id, uint64_t icon) { return vp::phone_app_add(id, icon); }
 int phoneAppRemove(uint32_t id) { return vp::phone_app_remove(id); }
 int phoneAppShown(uint32_t id) { return vp::phone_app_shown(id); }
+int phoneAppPoll(uint32_t id) { return vp::phone_app_poll(id); }
 int phoneHomeApps(uint32_t* out, int cap) { return cap && !out ? -1 : vp::phone_home(out, nullptr, cap); }
 int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { return cap && (!ids || !flags) ? -1 : vp::phone_home(ids, flags, cap); }
 int phoneHomeGeneration() { return vp::phone_home_generation(); }
