@@ -452,8 +452,8 @@ def swap(a, b):
 
 swap("void publish() {\n", ("" if "std::string diagnostic_tail()" in s else DIAGNOSTICS) + "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
 swap("    const uint64_t free = room();\n",
-     "    for (std::vector<Row>* list : {&mods, &usb})\n"
-     "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
+     "    for (Row& r : mods) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
+     "    for (Row& r : usb) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
      "    const uint64_t free = room();\n")
 swap("void run() {\n", TIDY + "void run() {\n")
 open(PATH, "w", encoding="utf-8").write(s)
