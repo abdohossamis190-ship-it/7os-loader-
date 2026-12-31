@@ -27,6 +27,7 @@ int phoneHomeApps(uint32_t* out, int cap);
 int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
 int phoneHomeGeneration();
 uint32_t phoneFocusedApp();
+uint32_t phoneHomeFocus();
 int phoneScreenShow(int layer);
 int phoneScreenOpen();
 int eventSubscribe(void* module, const char* name, void (*handler)(const char*, const char*, void*), void* ctx);
@@ -153,7 +154,7 @@ const Row kRows[] = {
     VP_ROW_AS("getGameBase", ::getGameBase), VP_ROW_AS("memRead", mem_read), VP_ROW_AS("memWrite", mem_write), VP_ROW_AS("phoneAppAdd", ::phoneAppAdd),
     VP_ROW_AS("phoneAppRemove", ::phoneAppRemove), VP_ROW_AS("phoneAppShown", ::phoneAppShown), VP_ROW_AS("phoneAppPoll", ::phoneAppPoll), VP_ROW_AS("phoneHomeApps", ::phoneHomeApps),
     VP_ROW_AS("phoneHomeStatus", ::phoneHomeStatus), VP_ROW_AS("phoneHomeGeneration", ::phoneHomeGeneration),
-    VP_ROW_AS("phoneFocusedApp", ::phoneFocusedApp), VP_ROW_AS("phoneScreenShow", ::phoneScreenShow), VP_ROW_AS("phoneScreenOpen", ::phoneScreenOpen), VP_ROW_AS("phoneAppIconAdd", phone_app_icon_add),
+    VP_ROW_AS("phoneFocusedApp", ::phoneFocusedApp), VP_ROW_AS("phoneHomeFocus", ::phoneHomeFocus), VP_ROW_AS("phoneScreenShow", ::phoneScreenShow), VP_ROW_AS("phoneScreenOpen", ::phoneScreenOpen), VP_ROW_AS("phoneAppIconAdd", phone_app_icon_add),
     VP_ROW_AS("eventSubscribe", event_subscribe), VP_ROW_AS("eventUnsubscribe", event_unsubscribe), VP_ROW_AS("eventEmit", ::eventEmit),
     VP_ROW_AS("nativeWatch", native_watch), VP_ROW_AS("getVehicleParts", vehicle_parts), VP_ROW_AS("addVehiclePart", add_vehicle_part),
     VP_ROW_AS("removeVehiclePart", remove_vehicle_part), VP_ROW_AS("vehicleModFits", part_fits), VP_ROW_AS("holdGameSaves", saves_hold),
