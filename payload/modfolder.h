@@ -15,7 +15,7 @@
 #include "saves.h"
 
 #ifndef MODS_HOME
-#define MODS_HOME "/data/7osloader"
+#define MODS_HOME "/data/7osloader/mods"
 #endif
 
 #define MOD_IMAGES 16384
