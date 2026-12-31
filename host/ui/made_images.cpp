@@ -13,6 +13,9 @@ constexpr size_t kBody = sizeof(CutoutHead) + kMadeHigh / 4 * (kMadeHigh / 4) * 
 
 struct Image { Made copy[2]; uint8_t* memory; size_t room; uint32_t version; };
 Image g_images[kMadeMost];
+struct NamedImage { int id; char name[kMadeNameMost + 1]; };
+NamedImage g_named[kMadeMost];
+int g_named_count;
 int g_count;
 void* (*g_take)(size_t);
 
@@ -84,16 +87,50 @@ int made_put(int id, const uint32_t* px, int w, int h) {
     return kMadeFirst + at;
 }
 
+int made_find_named(const char* name) {
+    if (!name) return -1;
+    size_t length = 0;
+    while (length <= kMadeNameMost && name[length]) length++;
+    if (length == 0 || length > kMadeNameMost) return -1;
+    for (int i = 0; i < __atomic_load_n(&g_named_count, __ATOMIC_ACQUIRE); i++)
+        if (strcmp(g_named[i].name, name) == 0) return g_named[i].id;
+    return -1;
+}
+
+int made_put_named(const char* name, const uint32_t* px, int w, int h) {
+    if (!name) return -1;
+    size_t length = 0;
+    while (length <= kMadeNameMost && name[length]) length++;
+    if (length == 0 || length > kMadeNameMost) return -1;
+
+    const int existing = made_find_named(name);
+    if (existing >= 0) return made_put(existing, px, w, h);
+
+    const int count = __atomic_load_n(&g_named_count, __ATOMIC_ACQUIRE);
+    if (count >= kMadeMost) return -1;
+    const int id = made_put(-1, px, w, h);
+    if (id < 0) return -1;
+
+    NamedImage& named = g_named[count];
+    memcpy(named.name, name, length);
+    named.name[length] = '\\0';
+    named.id = id;
+    __atomic_store_n(&g_named_count, count + 1, __ATOMIC_RELEASE);
+    return id;
+}
+
 bool made_find(int id, Made* out) {
     const int at = id - kMadeFirst;
-    if (at < 0 || at >= __atomic_load_n(&g_count, __ATOMIC_ACQUIRE)) return false;
+    if (!out || at < 0 || at >= __atomic_load_n(&g_count, __ATOMIC_ACQUIRE)) return false;
     *out = g_images[at].copy[__atomic_load_n(&g_images[at].version, __ATOMIC_ACQUIRE) % 2];
     return true;
 }
 
 void made_reset() {
     memset(static_cast<void*>(g_images), 0, sizeof g_images);
-    g_count = 0;
+    memset(static_cast<void*>(g_named), 0, sizeof g_named);
+    __atomic_store_n(&g_named_count, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_count, 0, __ATOMIC_RELEASE);
 }
 
 }
