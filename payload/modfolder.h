@@ -234,13 +234,40 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", strrchr(f->name, '/') + 1);
 }
 
+static int autoload_enabled(void) {
+    FILE* f = fopen(MODS_HOME "-autoload.cfg", "r");
+    char line[16];
+    if (!f) return 0;
+    const int enabled = fgets(line, sizeof line, f) && line[0] == '1';
+    fclose(f);
+    return enabled;
+}
+static int autoload_has(const char* name) {
+    FILE* f = fopen(MODS_HOME "-autoload.cfg", "r");
+    char line[256];
+    if (!f) return 0;
+    (void)fgets(line, sizeof line, f);
+    int found = 0;
+    while (fgets(line, sizeof line, f)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strcasecmp(line, name)) { found = 1; break; }
+    }
+    fclose(f);
+    return found;
+}
+
 static void mods_choose(struct ModSet* s) {
+    const int auto_only = autoload_enabled();
     struct ModFile** const line = malloc(sizeof *line * (size_t)(s->count + 1));
     uint64_t bytes = 0;
     int n = 0, kept = 0;
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
-        if (is_mod_file(f->name)) mods_dll(s, f);
+        if (is_mod_file(f->name)) {
+            const char* const dll = strrchr(f->name, '/') + 1;
+            if (auto_only && !autoload_has(dll)) { f->where = MOD_OUT; s->skipped++; continue; }
+            mods_dll(s, f);
+        }
         else if (f->view.front || f->loose || is_picture(f->name) || f->size > VP_KEEP_FILE || !line) f->where = MOD_DISK;
         else line[n++] = f;
         if (is_mod_file(f->name) && f->where == MOD_KEEP) bytes += f->size, kept++;
