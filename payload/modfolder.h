@@ -257,7 +257,7 @@ static void autoload_read(void) {
     if (fgets(line, sizeof line, f)) g_autoload_on = line[0] == '1';
     while (g_autoload_count < (int)(sizeof g_autoload_names / sizeof g_autoload_names[0]) &&
            fgets(line, sizeof line, f)) {
-        line[strcspn(line, "\\r\\n")] = 0;
+        line[strcspn(line, "\r\n")] = 0;
         if (*line) {
             char* const copy = strdup(line);
             if (!copy) break;
