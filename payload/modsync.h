@@ -100,9 +100,9 @@ static int sevenos_sync_files_equal(const char* a, const char* b) {
     int same = !fstat(x, &sx) && !fstat(y, &sy) && S_ISREG(sx.st_mode) && S_ISREG(sy.st_mode) && sx.st_size == sy.st_size;
     char left[32768], right[32768];
     while (same) {
-        ssize_t nx = read(x, left, sizeof left), ny = read(y, right, sizeof right);
-        if (nx < 0 && errno == EINTR) continue;
-        if (ny < 0 && errno == EINTR) continue;
+        ssize_t nx, ny;
+        do { nx = read(x, left, sizeof left); } while (nx < 0 && errno == EINTR);
+        do { ny = read(y, right, sizeof right); } while (ny < 0 && errno == EINTR);
         if (nx < 0 || ny < 0 || nx != ny || (nx && memcmp(left, right, (size_t)nx))) { same = 0; break; }
         if (!nx) break;
     }
