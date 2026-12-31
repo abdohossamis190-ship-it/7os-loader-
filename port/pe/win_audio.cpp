@@ -61,6 +61,9 @@ struct Enumerator { const EnumeratorVtable* vtable; ULONG refs; };
 struct Collection { const CollectionVtable* vtable; ULONG refs; UINT count; };
 struct Device { const DeviceVtable* vtable; ULONG refs; };
 
+extern const CollectionVtable kCollectionVtable;
+extern const DeviceVtable kDeviceVtable;
+
 constexpr wchar_t kEndpointId[] = L"7OSML-Audio-Render-Endpoint";
 
 VP_MS HRESULT enum_query(Enumerator* self, const ComGuid* iid, void** out);
