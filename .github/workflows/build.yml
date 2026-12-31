@@ -66,7 +66,7 @@ jobs:
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
             -Isdk -c tests/phone_api_smoke_test.c -o /tmp/phone_api_smoke_test.obj
 
-      - name: Build VISE phone app demo plugin
+      - name: Build 7OS phone app demo plugin
         run: |
           lld-link-18 /dll /noentry /nodefaultlib /machine:x64 \
             /def:tests/vicehook.def /out:/tmp/ViceHook.dll /implib:/tmp/ViceHook.lib
