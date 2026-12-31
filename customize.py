@@ -108,7 +108,7 @@ static int sync_same_file(const char* from, const char* to, off_t size) {
 static int sync_file(const char* from, const char* to, const struct stat* src, struct SyncJob* job) {
     struct stat dst;
     if (!stat(to, &dst) && S_ISREG(dst.st_mode) && dst.st_size == src->st_size &&
-        (dst.st_mtime >= src->st_mtime || sync_same_file(from, to, src->st_size))) return 0;
+        sync_same_file(from, to, src->st_size)) return 0;
     if (!job->copy) { job->files++; job->bytes += (uint64_t)src->st_size; return 0; }
     char part[1100];
     snprintf(part, sizeof part, "%s.part", to);
