@@ -231,14 +231,19 @@ void phone_screen_paint() {
         ui_pass_repeat(0);
         return;
     }
-    const bool on_top = ui_pass_ready() && !vp_phone_view.panel;
+    // The UI-pass hook is an optimization for drawing after the game's
+    // phone pass. It is not a prerequisite for drawing into the phone's
+    // render target during our own paint callback. On builds where the pass
+    // hook cannot be installed, still try the actual phone target before
+    // falling back to the desktop-side diagnostic panel.
+    const bool repeat_pass = ui_pass_ready() && !vp_phone_view.panel;
     PhoneTarget t = phone_screen_find();
     report(t);
     g_last = t;
     g_missing = t.id ? 0 : g_missing + 1;
-    ui_pass_repeat(on_top ? t.id : 0);
+    ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
-    if (on_top && t.id && set_target(t.id)) {
+    if (t.id && !vp_phone_view.panel && set_target(t.id)) {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(0);
