@@ -7,10 +7,18 @@ namespace pe {
 
 bool wave_format(const WaveFormat* f, SoundFormat* out) {
     constexpr uint16_t kPcm = 1, kReal = 3, kExtensible = 0xFFFE;
-    if (!f) return false;
-    const uint16_t tag = f->tag == kExtensible && f->extra >= 22 ? f->sub_tag : f->tag;
-    *out = {f->rate, f->channels, f->bits, tag == kReal};
-    return (tag == kPcm || tag == kReal) && sound_format_ok(*out);
+    if (!f || !out) return false;
+    const bool extensible = f->tag == kExtensible;
+    if (extensible && f->extra < 22) return false;
+    const uint16_t tag = extensible ? f->sub_tag : f->tag;
+    SoundFormat format = {f->rate, f->channels, f->bits, tag == kReal};
+    if ((tag != kPcm && tag != kReal) || !sound_format_ok(format)) return false;
+    const uint32_t bytes = static_cast<uint32_t>(format.channels) * (format.bits / 8u);
+    const uint64_t rate_bytes = static_cast<uint64_t>(format.rate) * bytes;
+    if (f->block != bytes || rate_bytes > UINT32_MAX || f->bytes_per_second != rate_bytes) return false;
+    if (extensible && f->valid_bits && f->valid_bits > f->bits) return false;
+    *out = format;
+    return true;
 }
 namespace {
 VP_MS uint32_t pump_thread(void* arg) {
