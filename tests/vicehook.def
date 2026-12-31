@@ -5,6 +5,7 @@ EXPORTS
     phoneAppIconAdd
     phoneAppAdd
     phoneAppPoll
+    phoneHomeFocus
     phoneScreenShow
     phoneScreenOpen
     layerBegin
