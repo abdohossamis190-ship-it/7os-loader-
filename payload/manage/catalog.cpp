@@ -212,14 +212,16 @@ void mark_needs(std::vector<Unit>* units, const std::vector<std::string>& folder
 }
 
 std::vector<Unit> units_on_drive(const std::string& home, const std::string& mods) {
-    std::vector<Unit> found, out;
-    group(home, "", &found);
-    const size_t outside = found.size();
-    group(join(home, mods), "", &found);
-    for (size_t i = 0; i < found.size(); i++) {
-        Unit& u = found[i];
-        if (i < outside && (is_system(u.pieces[0]) || !strcasecmp(u.pieces[0].c_str(), mods.c_str()))) continue;
-        u.home = home, u.live = i >= outside && u.kind != Kind::Archive;
+    // The USB catalogue is intentionally restricted to:
+    // <USB> / 7osloader / mods
+    // Never inspect the USB root or sibling folders.
+    std::vector<Unit> out;
+    const std::string root = join(home, mods);
+    std::vector<Unit> found;
+    group(root, "", &found);
+    for (Unit& u : found) {
+        u.home = home;
+        u.live = u.kind != Kind::Archive;
         if (judge_on_drive(&u)) out.push_back(std::move(u));
     }
     std::sort(out.begin(), out.end(), by_name);
