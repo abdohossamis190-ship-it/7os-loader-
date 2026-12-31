@@ -282,7 +282,15 @@ static int autoload_model_has(const char* name) {
                            !strncasecmp(name, "plugins/", 8) ? name + 8 :
                            !strncasecmp(name, "packages/", 9) ? name + 9 : 0;
     if (!relative) return 1;
-    const char* const slash = strchr(relative, '/');
+    const char* slash = strchr(relative, '/');
+    if (slash && slash != relative &&
+        (!strncasecmp(relative, "mods", (size_t)(slash - relative)) ||
+         !strncasecmp(relative, "plugins", (size_t)(slash - relative)) ||
+         !strncasecmp(relative, "packages", (size_t)(slash - relative)) ||
+         !strncasecmp(relative, "scripts", (size_t)(slash - relative)))) {
+        relative = slash + 1;
+        slash = strchr(relative, '/');
+    }
     char key[256], stem[256];
     if (slash && slash != relative) {
         const size_t n = (size_t)(slash - relative);
