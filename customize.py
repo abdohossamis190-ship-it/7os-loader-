@@ -801,7 +801,31 @@ function renderDiagnostics() {
       mods.op.stage === 'failed'
     );
   }
-  add('Runtime compatibility report', '/data/7osloader-report.txt contains unresolved PE imports, missing exports/modules, and the normal loader log. Runtime codes are recorded there.', false);
+  var dependencies = mods.mods.filter(function (m) {
+    return m.version && m.version.indexOf('Needs:') !== -1;
+  });
+  dependencies.forEach(function (m) {
+    add('7OS-DLL-002 · ' + nameOf(m), m.version + (m.folder ? ' | Folder: ' + clean(m.folder) : ''), true);
+  });
+  var runtime = String(mods.diagnostics || '').split(/\r?\n/).filter(Boolean);
+  var hasRuntime = runtime.length && runtime[0] !== 'No runtime error events recorded in the latest report.';
+  add('Runtime diagnostics', hasRuntime ? runtime.length + ' recent event(s). Details and codes follow.' : 'No runtime error events recorded in the latest report.', !!hasRuntime);
+  runtime.forEach(function (line) {
+    var code = '7OS-RUNTIME-001';
+    var subject = 'Runtime';
+    var value;
+    if (line.indexOf('NEEDS ') !== -1) code = '7OS-DLL-002';
+    else if ((value = line.match(/\bcode=([A-Za-z0-9_-]+)/))) code = value[1];
+    else if ((value = line.match(/\bstatus=([0-9]+)/))) code = '7OS-PE-STATUS-' + value[1];
+    else if (line.indexOf('[pe][error]') !== -1) code = '7OS-PE-LOAD-001';
+    else if (line.indexOf('no tiene') !== -1) code = '7OS-EXPORT-001';
+    else if (line.indexOf('FALTA') !== -1) code = '7OS-IMPORT-001';
+    if ((value = line.match(/\bmodule=([^ ]+)/))) subject = value[1];
+    else if ((value = line.match(/NEEDS ([^|]+)/))) subject = value[1];
+    else if ((value = line.match(/\bmod=([^ ]+)/))) subject = value[1];
+    add(code + ' · ' + subject, line, true);
+  });
+  add('Runtime compatibility report', '/data/7osloader-report.txt contains the full compatibility report and loader log.', false);
 }
 function render() {""", "render function")
 
@@ -908,7 +932,7 @@ DOCTOR = r"""    fprintf(out, "\n== What mods asked for and did not get ==\n");
         char line[512];
         int found = 0;
         while (found < 200 && fgets(line, sizeof line, scan))
-            if (strstr(line, "MISSING")) fputs(line, out), found++;
+            if (strstr(line, "MISSING") || strstr(line, "NEEDS ") || strstr(line, "[pe][error]") || strstr(line, "[diagnostic]") || strstr(line, "no tiene") || strstr(line, "FALTA")) fputs(line, out), found++;
         if (!found) fprintf(out, "Nothing recorded so far.\n");
         fclose(scan);
     }
