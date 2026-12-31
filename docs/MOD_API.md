@@ -18,7 +18,7 @@ share one identity.
 
 ## Import library
 
-Mods can import these functions from `7osmodapi.dll`:
+Include [`sdk/7osmodapi.h`](../sdk/7osmodapi.h) and link against imports from `7osmodapi.dll`:
 
 ```cpp
 #include <stdint.h>
