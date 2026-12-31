@@ -834,3 +834,53 @@ stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%d %b %H:%M UTC")
 edit("payload/screen/page.html", [("</body>",
      '<p style="position:fixed;left:2rem;bottom:.5rem;margin:0;font-size:1.3rem;color:#ccc">Build ' + stamp + '</p>\n</body>')])
 print("Report and build date ready")
+
+# Compatibility doctor: what a mod asked for that the loader lacks, gathered at the top of the report
+edit("port/pe/win_module.cpp", [
+    ('"[pe] FALTA %s!%s: el mod la ha llamado"', '"[pe] MISSING %s!%s: the mod called it"'),
+    ('"[pe] el mod busca el modulo %s, que no esta"', '"[pe] MISSING module %s: the mod looked for it"'),
+    ('"[pe] %s no tiene %s"', '"[pe] MISSING in %s: %s"'),
+])
+
+DOCTOR = r"""    fprintf(out, "\n== What mods asked for and did not get ==\n");
+    FILE* scan = log ? fopen(log, "r") : NULL;
+    if (scan) {
+        char line[512];
+        int found = 0;
+        while (found < 200 && fgets(line, sizeof line, scan))
+            if (strstr(line, "MISSING")) fputs(line, out), found++;
+        if (!found) fprintf(out, "Nothing recorded so far.\n");
+        fclose(scan);
+    }
+    fprintf(out, "\n== Log ==\n");
+"""
+edit("payload/usbsync.h", [('    fprintf(out, "\\n== Log ==\\n");\n', DOCTOR)])
+
+# Save the report again every minute while the game runs, so calls made during play are in it
+AGAIN = r"""static void save_reports(void) {
+#ifdef SAY_PATH
+    const char* const log_at = SAY_PATH;
+#else
+    const char* const log_at = NULL;
+#endif
+    write_report("/data/7osloader-report.txt", MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);
+    for (int i = 0; i < 8; i++) {
+        char at[64];
+        struct stat there;
+        snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);
+        if (stat(at, &there)) continue;
+        snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);
+        write_report(at, MODS_HOME, "/data/" MODS_FOLDER "-apagados", log_at);
+    }
+}
+"""
+edit("payload/loader.c", [
+    ("static void starts_good(void) {\n", AGAIN + "static void starts_good(void) {\n"),
+    ("if (now_ms() - g_born >= STARTS_GOOD_MS) starts_good();",
+     "if (now_ms() - g_born >= STARTS_GOOD_MS) {\n"
+     "                starts_good();\n"
+     "                static uint64_t reported;\n"
+     "                if (now_ms() - reported >= 60000) reported = now_ms(), save_reports();\n"
+     "            }"),
+])
+print("Compatibility doctor ready")
