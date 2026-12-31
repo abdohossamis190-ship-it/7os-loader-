@@ -450,7 +450,7 @@ def swap(a, b):
         raise SystemExit("customize_usb.py: not found: " + a)
     s = s.replace(a, b)
 
-swap("void publish() {\n", DIAGNOSTICS + "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
+swap("void publish() {\n", (s.includes("std::string diagnostic_tail()") ? "" : DIAGNOSTICS) + "std::string tidy_name(std::string name);\n\nvoid publish() {\n")
 swap("    const uint64_t free = room();\n",
      "    for (std::vector<Row>* list : {&mods, &usb})\n"
      "        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n"
