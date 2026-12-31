@@ -1100,60 +1100,12 @@ open("port/pe/loader.cpp", "w", encoding="utf-8").write(s[:cut] + 'extern "C" co
 edit("port/pe/loader.cpp", [("    const Status s = put(c, &image);\n", "    vp_loading_mod = name;\n    const Status s = put(c, &image);\n")])
 
 # Show it under the mod in the menu
-NEEDS = r"""std::string plain(const std::string& file) {
-    std::string out = file.substr(0, file.rfind('.'));
-    for (char& c : out) {
-        if (c == '_' || c == '-') c = ' ';
-        if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    }
-    return out;
-}
-std::string needs_of(const Unit& mod) {
-    FILE* f = fopen("/data/7osloader/7OSML.log", "r");
-    if (!f) return "";
-    std::vector<std::string> wanted;
-    for (const std::string& module : mod.modules) wanted.push_back(plain(module));
-    for (const std::string& piece : mod.pieces)
-        if (rules_is_code(piece.c_str())) wanted.push_back(plain(piece));
-    if (wanted.empty()) wanted.push_back(plain(mod.name + ".x"));
-    std::vector<std::string> found;
-    char line[512];
-    while (fgets(line, sizeof line, f)) {
-        char* at = strstr(line, "NEEDS ");
-        char* bar = at ? strchr(at, '|') : nullptr;
-        if (!bar) continue;
-        *bar = 0, bar[1 + strcspn(bar + 1, "\r\n")] = 0;
-        bool match = false;
-        for (const std::string& key : wanted) match = match || plain(at + 6) == key;
-        if (!match) continue;
-        bool had = false;
-        for (const std::string& one : found) had = had || one == bar + 1;
-        if (!had) found.push_back(bar + 1);
-    }
-    fclose(f);
-    std::string out;
-    for (size_t i = 0; i < found.size() && i < 3; i++) out += (i ? ", " : "Needs: ") + found[i];
-    if (found.size() > 3) out += " and " + std::to_string(found.size() - 3) + " more (see report)";
-    return out;
-}
-}
-
-"""
-edit("payload/manage/manage.cpp", [
-    ("void publish() {\n", NEEDS + "void publish() {\n"),
-    ("        for (Row& r : *list) if (r.unit.kind == Kind::Code) r.unit.name = tidy_name(r.unit.name);\n",
-     "        for (Row& r : *list) if (r.unit.kind == Kind::Code) {\n"
-     "            r.unit.name = tidy_name(r.unit.name);\n"
-     "            const std::string need = needs_of(r.unit);\n"
-     "            if (!need.empty()) r.unit.version += (r.unit.version.empty() ? \"\" : \" \\xc2\\xb7 \") + need;\n"
-     "        }\n"),
-])
 page = open("payload/screen/page.html", encoding="utf-8").read()
 for a, b in [("(m.version ? ' · v' + m.version : '')", "(m.version ? ' · ' + (m.version.indexOf('Needs') ? 'v' : '') + m.version : '')"),
              ("(m.version ? ' \\u00b7 v' + m.version : '')", "(m.version ? ' \\u00b7 ' + (m.version.indexOf('Needs') ? 'v' : '') + m.version : '')")]:
     page = page.replace(a, b)
 open("payload/screen/page.html", "w", encoding="utf-8").write(page)
-print("Faster copy and per-mod needs ready")
+print("Faster copy and runtime diagnostics ready")
 
 
 # Compile the generated helper implementation into the payload.
