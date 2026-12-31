@@ -61,8 +61,10 @@ std::string autoload_model_name(const Source& source) {
         const size_t plugins = path.rfind("/plugins/");
         const size_t scripts = path.rfind("/scripts/");
         const size_t mods = path.rfind("/mods/");
-        at = std::max(plugins, std::max(scripts, mods));
-        length = at == plugins ? 9 : at == scripts ? 9 : 6;
+        at = std::string::npos;
+        if (plugins != std::string::npos) at = plugins, length = 9;
+        if (scripts != std::string::npos && (at == std::string::npos || scripts > at)) at = scripts, length = 9;
+        if (mods != std::string::npos && (at == std::string::npos || mods > at)) at = mods, length = 6;
     }
     if (at == std::string::npos) return autoload_lower(source.name);
     std::string name = path.substr(at + length);
