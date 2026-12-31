@@ -717,7 +717,8 @@ function showWork(now) {
   digits('workDone', bytes(op.done));
   say('workTotal', T.ofSize(bytes(op.total)));
   say('workTime', op.stage === 'wait' ? '' : timeLeft({ done: op.done, total: op.total, left: left }, now));
-  note('workNote', op.stage === 'wait' ? T.waiting + ' ' + clean(mods.busy) : known ? T.copying : T.checking, op.stage === 'wait' ? 'warn' : '');
+  note('workNote', op.stage === 'wait' ? T.waiting + ' ' + clean(mods.busy) : op.stage === 'finalizing' ? 'Finishing installation…' : known ? T.copying : T.checking, op.stage === 'wait' ? 'warn' : '');
+  $('workStop').setAttribute('aria-disabled', op.stage === 'finalizing' ? 'true' : 'false');
   say('workName', clean(op.name) || T.looseName);
   fill(p);
 }
