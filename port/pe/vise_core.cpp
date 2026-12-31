@@ -566,7 +566,8 @@ VISE_CALL int32_t phone_api_home_focus(uint32_t* id) {
 const SevenOSVisePhoneApiV1 kPs5PhoneApi = {
     sizeof(SevenOSVisePhoneApiV1), SEVENOS_VISE_PHONE_API_VERSION, 1, 0,
     phone_api_icon_add, phone_api_app_add, phone_api_app_remove, phone_api_app_poll,
-    phone_api_app_shown, phone_api_layer_begin, phone_api_layer_end, phone_api_layer_free,\n    phone_api_draw_rect, phone_api_draw_text, phone_api_screen_show, phone_api_screen_open, phone_api_home_focus
+    phone_api_app_shown, phone_api_layer_begin, phone_api_layer_end, phone_api_layer_free,
+    phone_api_draw_rect, phone_api_draw_text, phone_api_screen_show, phone_api_screen_open, phone_api_home_focus
 };
 int core_ps5_phone_api(void* out_api, uint32_t api_size) {
     if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;
