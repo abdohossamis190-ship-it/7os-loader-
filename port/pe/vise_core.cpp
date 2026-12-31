@@ -1,4 +1,5 @@
 #include "vise_core.h"
+#include "../../sdk/7osvisephone.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -458,6 +459,89 @@ int core_gameui(void* out_api, uint32_t api_size) {
     static_cast<vise_gameui_api_v1*>(out_api)->size = written;
     return 1;
 }
+
+/*
+ * 7OS-owned VISE phone subset. This is deliberately separate from the
+ * upstream Game UI API: only operations backed by the PS5 phone bridge
+ * are exposed here.
+ */
+VISE_CALL int32_t phone_api_icon_add(const uint8_t* rgba, uint64_t* out) {
+    if (out) *out = 0;
+    if (!rgba || !out) return VISE_ERR_INVALID_ARG;
+    const auto add_icon = vicehook_fn<uint64_t, const uint8_t*>("phoneAppIconAdd");
+    if (!add_icon) return VISE_ERR_UNAVAILABLE;
+    *out = add_icon(rgba);
+    return *out ? VISE_OK : VISE_ERR_OUT_OF_MEMORY;
+}
+VISE_CALL int32_t phone_api_app_add(uint32_t id, uint64_t icon) {
+    if (!id || !icon) return VISE_ERR_INVALID_ARG;
+    const auto add_app = vicehook_fn<int, uint32_t, uint64_t>("phoneAppAdd");
+    if (!add_app) return VISE_ERR_UNAVAILABLE;
+    return add_app(id, icon) ? VISE_OK : VISE_ERR_OUT_OF_MEMORY;
+}
+VISE_CALL int32_t phone_api_app_remove(uint32_t id) {
+    if (!id) return VISE_ERR_INVALID_ARG;
+    const auto remove_app = vicehook_fn<int, uint32_t>("phoneAppRemove");
+    if (!remove_app) return VISE_ERR_UNAVAILABLE;
+    return remove_app(id) ? VISE_OK : VISE_ERR_NOT_FOUND;
+}
+VISE_CALL int32_t phone_api_app_poll(uint32_t id, int32_t* launched) {
+    if (launched) *launched = 0;
+    if (!id || !launched) return VISE_ERR_INVALID_ARG;
+    const auto poll = vicehook_fn<int, uint32_t>("phoneAppPoll");
+    if (!poll) return VISE_ERR_UNAVAILABLE;
+    const int result = poll(id);
+    if (result < 0) return VISE_ERR_NOT_FOUND;
+    *launched = result != 0;
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_app_shown(uint32_t id, int32_t* shown) {
+    if (shown) *shown = 0;
+    if (!id || !shown) return VISE_ERR_INVALID_ARG;
+    const auto query = vicehook_fn<int, uint32_t>("phoneAppShown");
+    if (!query) return VISE_ERR_UNAVAILABLE;
+    const int result = query(id);
+    if (result < 0) return VISE_ERR_NOT_FOUND;
+    *shown = result;
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_screen_show(int32_t layer) {
+    if (layer < 0) return VISE_ERR_INVALID_ARG;
+    const auto show = vicehook_fn<int, int>("phoneScreenShow");
+    if (!show) return VISE_ERR_UNAVAILABLE;
+    return show(layer) ? VISE_OK : VISE_ERR_UNAVAILABLE;
+}
+VISE_CALL int32_t phone_api_screen_open(int32_t* open) {
+    if (open) *open = 0;
+    if (!open) return VISE_ERR_INVALID_ARG;
+    const auto query = vicehook_fn<int>("phoneScreenOpen");
+    if (!query) return VISE_ERR_UNAVAILABLE;
+    *open = query() != 0;
+    return VISE_OK;
+}
+VISE_CALL int32_t phone_api_home_focus(uint32_t* id) {
+    if (id) *id = 0;
+    if (!id) return VISE_ERR_INVALID_ARG;
+    const auto query = vicehook_fn<uint32_t>("phoneHomeFocus");
+    if (!query) return VISE_ERR_UNAVAILABLE;
+    *id = query();
+    return VISE_OK;
+}
+
+const SevenOSVisePhoneApiV1 kPs5PhoneApi = {
+    sizeof(SevenOSVisePhoneApiV1), SEVENOS_VISE_PHONE_API_VERSION, 1, 0,
+    phone_api_icon_add, phone_api_app_add, phone_api_app_remove, phone_api_app_poll,
+    phone_api_app_shown, phone_api_screen_show, phone_api_screen_open, phone_api_home_focus
+};
+int core_ps5_phone_api(void* out_api, uint32_t api_size) {
+    if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;
+    const uint32_t written = api_size < sizeof(kPs5PhoneApi)
+        ? api_size : static_cast<uint32_t>(sizeof(kPs5PhoneApi));
+    memcpy(out_api, &kPs5PhoneApi, written);
+    static_cast<SevenOSVisePhoneApiV1*>(out_api)->size = written;
+    return 1;
+}
+
 const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_bootstrap", core_already), VP_ROW_AS("vise_core_bootstrap_utf8", core_already), VP_ROW_AS("vise_core_shutdown", core_nothing),
     VP_ROW_AS("vise_core_get_status", core_status), VP_ROW_AS("vise_core_set_menu_open", core_menu), VP_ROW_AS("vise_core_reload_plugin", core_no_reload),
@@ -465,6 +549,7 @@ const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_set_input_capture", core_nothing), VP_ROW_AS("vise_core_set_game_image", core_nothing), VP_ROW_AS("vise_core_notify_phase2_v1", core_no_startup),
     VP_ROW_AS("vise_core_get_native_tracer_bridge", core_no_table),
     VP_ROW_AS("vise_core_get_reloadable_plugin_count", core_no_reloadable), VP_ROW_AS("vise_core_get_gameui_api", core_gameui),
+    VP_ROW_AS("vise_core_get_ps5_phone_api_v1", core_ps5_phone_api),
     VP_ROW_AS("vise_core_get_ui_bridge", core_no_table), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_vehicle_durability_api_v1", core_no_table), VP_ROW_AS("vise_core_get_timecycle_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_story_script_api_v1", core_no_table), VP_ROW_AS("vise_core_get_modshop_api_v1", core_no_table),

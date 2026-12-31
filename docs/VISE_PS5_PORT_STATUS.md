@@ -15,6 +15,8 @@ Available phone operations:
 
 The current implementation has a maximum of 14 registered phone apps and a 16-slot icon atlas. A phone tile currently receives a zero label hash, so custom app labels are not yet rendered.
 
+The VISE core now exposes an additive 7OS-specific `vise_core_get_ps5_phone_api_v1` table. It provides bounded icon creation, app registration/removal, launch polling, visibility queries, screen show/hide, phone-open state, and home-grid focus. This extension does not claim upstream Game UI compatibility; the standard `vise_gameui_api_v1` remains unavailable.
+
 ## Not yet compatible
 
 This is **not** the upstream `vise_gameui_api_v1` implementation. In particular, the PS5 build does not currently provide:
@@ -29,7 +31,7 @@ A PC VISE plugin is not automatically PS5-compatible just because it imports a p
 ## Next porting milestones
 
 1. Add a PS5-owned label registration and lookup path for custom phone tiles.
-2. Define and implement a versioned VISE phone subset with explicit capability/status reporting.
+2. Extend the versioned VISE phone subset with custom labels and verified input delivery.
 3. Implement a PS5 renderer and input path for phone app content.
 4. Add lifecycle, multi-app, and failure-path tests before expanding the supported API surface.
 

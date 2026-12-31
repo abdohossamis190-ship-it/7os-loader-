@@ -66,6 +66,11 @@ jobs:
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
             -Isdk -c tests/phone_api_smoke_test.c -o /tmp/phone_api_smoke_test.obj
 
+      - name: Compile PS5 VISE phone API SDK smoke test
+        run: |
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -Isdk -c tests/vise_phone_api_smoke_test.c -o /tmp/vise_phone_api_smoke_test.obj
+
       - name: Build 7OS phone app demo plugin
         run: |
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
