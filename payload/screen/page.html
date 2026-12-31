@@ -490,7 +490,7 @@ function showMod(row, m) {
   showRow(row, m, m.why && !done, done ? T.haveZip : m.why ? because(m.why, m.what) : (zip ? '' : (on ? T.on : T.off) + ' · ') + about(m), zip || !on);
   if (zip || m.why === 'zip_inside') {
     main.style.display = done || (m.why !== 'zip' && m.why !== 'zip_inside') ? 'none' : '';
-    showButton(main, T.install, 'switch main', can, nameOf(m));
+    showButton(main, T.install, 'main install-action', can, nameOf(m));
   } else {
     main.style.display = '';
     showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
