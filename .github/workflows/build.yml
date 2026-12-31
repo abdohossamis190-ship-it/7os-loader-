@@ -68,8 +68,11 @@ jobs:
 
       - name: Build 7OS phone app demo plugin
         run: |
+          clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
+            -c tests/vicehook_import_stub.c -o /tmp/vicehook_import_stub.obj
           lld-link-18 /dll /noentry /nodefaultlib /machine:x64 \
-            /def:tests/vicehook.def /out:/tmp/ViceHook.dll /implib:/tmp/ViceHook.lib
+            /def:tests/vicehook.def /out:/tmp/ViceHook.dll /implib:/tmp/ViceHook.lib \
+            /tmp/vicehook_import_stub.obj
           clang-18 --target=x86_64-pc-windows-msvc -ffreestanding -fno-stack-protector \
             -Isdk -c tests/mods/PhoneAppDemo.c -o /tmp/PhoneAppDemo.obj
           lld-link-18 /dll /entry:DllMain /nodefaultlib /machine:x64 \
