@@ -172,7 +172,6 @@ static void sync_prune_mod(const char* from, const char* to) {
 static int sync_folder(const char* from, const char* to, const char* off, struct SyncJob* job) {
     DIR* d = opendir(from);
     if (!d) return -1;
-    if (job->copy) mkdir(to, 0777);
     int bad = 0;
     struct dirent* e;
     while ((e = readdir(d))) {
@@ -187,10 +186,32 @@ static int sync_folder(const char* from, const char* to, const char* off, struct
         }
         if (stat(a, &st)) { bad = -1; continue; }
         if (S_ISDIR(st.st_mode)) { if (sync_folder(a, b, NULL, job)) bad = -1; else if (off && job->copy) sync_prune_mod(a, b); }
-        else if (S_ISREG(st.st_mode) && sync_file(a, b, &st, job)) bad = -1;
+        else if (S_ISREG(st.st_mode)) {
+            if (job->copy && sync_mkdirs(to)) bad = -1;
+            else if (sync_file(a, b, &st, job)) bad = -1;
+        }
     }
     closedir(d);
     return bad;
+}
+
+/* Create only the parent directories needed by a real file copy.
+   This avoids leaving empty USB directory trees in internal storage. */
+static int sync_mkdirs(const char* path) {
+    char tmp[1024];
+    size_t n = strlen(path);
+    if (!n || n >= sizeof tmp) return -1;
+    memcpy(tmp, path, n + 1);
+    for (char* p = tmp + 1; *p; p++) {
+        if (*p == '/') {
+            *p = 0;
+            if (mkdir(tmp, 0777) && errno != EEXIST) return -1;
+            *p = '/';
+        }
+    }
+    if (mkdir(tmp, 0777) && errno != EEXIST) return -1;
+    struct stat st;
+    return stat(tmp, &st) || !S_ISDIR(st.st_mode) ? -1 : 0;
 }
 
 static int sync_fits(const char* where, uint64_t need) {
