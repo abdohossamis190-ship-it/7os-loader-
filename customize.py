@@ -1081,3 +1081,29 @@ for a, b in [("(m.version ? ' · v' + m.version : '')", "(m.version ? ' · ' + (
     page = page.replace(a, b)
 open("payload/screen/page.html", "w", encoding="utf-8").write(page)
 print("Faster copy and per-mod needs ready")
+
+
+# Compile the generated helper implementation into the payload.
+# These prototypes are required because loader.c calls the helpers before
+# the generated implementation is included at the end of the translation unit.
+PATH = "payload/loader.c"
+s = open(PATH, encoding="utf-8").read()
+anchor = 'extern const uint8_t vp_host_begin[], vp_host_end[];\\n'
+prototypes = (
+    'extern const uint8_t vp_host_begin[], vp_host_end[];\\n'
+    'static int approve_gate(const char*, const char*, const char*);\\n'
+    'static int undo_new(const char*, const char*, const char*);\\n'
+    'static int turn_off_newest(const char*, const char*, char*, size_t);\\n'
+    'static void save_good(const char*, const char*);\\n'
+    'static void write_report(const char*, const char*, const char*, const char*);\\n'
+    'static int sync_is_mod(const char*);\\n'
+    'static int sync_mkdirs(const char*);\\n'
+)
+if 'static int approve_gate(const char*, const char*, const char*);' not in s:
+    if s.count(anchor) != 1:
+        raise SystemExit("customize.py: cannot place generated helper declarations")
+    s = s.replace(anchor, prototypes)
+if '#include "usbsync.h"' not in s:
+    s = s.rstrip() + '\\n\\n#ifdef MODS_FOLDER\\n#include "usbsync.h"\\n#endif\\n'
+open(PATH, "w", encoding="utf-8").write(s)
+print("Generated helper implementation linked into loader")
