@@ -1,5 +1,6 @@
 #include "unzip.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <string.h>
 #include <strings.h>
@@ -29,7 +30,9 @@ struct Fd {
     Fd& operator=(const Fd&) = delete;
     bool read(uint64_t at, void* out, size_t n) const {
         for (uint8_t* to = static_cast<uint8_t*>(out); n;) {
+            if (at > static_cast<uint64_t>(INT64_MAX)) return false;
             const ssize_t got = pread(fd, to, n, static_cast<off_t>(at));
+            if (got < 0 && errno == EINTR) continue;
             if (got <= 0) return false;
             to += got, at += static_cast<uint64_t>(got), n -= static_cast<size_t>(got);
         }
@@ -144,7 +147,7 @@ Why zip_look(const std::string& path, Zip* out) {
     const Fd f(path);
     struct stat st;
     Directory d;
-    if (f.fd < 0 || fstat(f.fd, &st)) return "lost";
+    if (f.fd < 0 || fstat(f.fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0) return "lost";
     if (Why why = find_directory(f, static_cast<uint64_t>(st.st_size), &d)) return why;
     std::vector<uint8_t> dir(static_cast<size_t>(d.size));
     if (!f.read(d.from, dir.data(), dir.size())) return "lost";
@@ -202,7 +205,9 @@ Why zip_take(const Zip& zip, const Zipped& z, const std::string& to, Meter* mete
     } else if (unpack(take, give, z.size) == Unpacked::Bad && !why) why = "broken";
     if (!why && crc != z.crc) why = "broken";
     const Why ended = out.close();
-    return why ? why : ended;
+    if (!why) why = ended;
+    if (why) unlink(to.c_str());
+    return why;
 }
 
 }
