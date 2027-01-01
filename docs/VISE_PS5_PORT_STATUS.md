@@ -14,6 +14,8 @@ The additive VISE extension is obtained through vise_core_get_ps5_phone_api_v1 a
 - Drawing calls reject non-finite or out-of-range coordinates; rectangles reject negative dimensions, and text rejects invalid sizes before reaching game draw natives.
 - Phone text reads are capped at 511 bytes and reject pointer-range overflow before byte-wise reads.
 - Phone text rendering validates UTF-8 (including overlong, truncated, surrogate, and out-of-range sequences) and rejects unsupported control bytes before calling the game renderer.
+- The custom phone icon atlas checks the live texture again immediately before writing; if the game replaces or temporarily loses the texture, the write is skipped and retried after it becomes available.
+- Reset restores the saved game atlas only when the live texture still matches the buffer previously modified by the loader, and rejects null icon image inputs.
 
 Plugin memory reads and writes in this bridge are routed through the guarded PE memory helpers. The current implementation has a maximum of 14 registered phone apps and a 16-slot icon atlas. Custom tile labels are not yet rendered.
 
