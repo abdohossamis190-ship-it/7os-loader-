@@ -388,7 +388,7 @@ static void mods_index(struct ModSet* s) {
         if (!from->path) {
             /* Never leave a NULL path in the index: disk_read treats NULL as a
                packed-file source. Roll back the whole index on allocation failure. */
-            printf("mods: sin memoria para la ruta de %s\\n", f->name);
+            printf("mods: sin memoria para la ruta de %s\n", f->name);
             disk_clear();
             s->skipped += (int)count;
             return;
