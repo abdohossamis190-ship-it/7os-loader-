@@ -20,7 +20,6 @@ static uint64_t g_icon_key;
 static uint32_t g_layer;
 static int g_registered;
 static int g_app_active;
-static int g_seen_phone_open;
 
 static const char kName[] = "7OS VISE Phone Test";
 static const char kVersion[] = "1.0.0";
@@ -57,33 +56,24 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
             g_phone.layer_end();
             if (g_phone.screen_show((int32_t)g_layer) == VISE_OK) {
                 g_app_active = 1;
-                g_seen_phone_open = 0;
             }
         }
     }
 
     if (g_app_active) {
-        int32_t open = 0;
         uint32_t home_focus = 0;
-        const int open_ok = g_phone.screen_open(&open) == VISE_OK;
         const int focus_ok = g_phone.home_focus(&home_focus) == VISE_OK;
 
-        // Selecting an app can close the handset before the next plugin tick.
-        // Do not mistake that launch transition for the player leaving the app.
-        if (open_ok && open) g_seen_phone_open = 1;
-
-        // End the app only after the phone has been opened for its app view and
-        // the player returns to the home grid or closes the handset again.
-        const int returned_home = open_ok && open && focus_ok && home_focus != 0;
-        const int closed_after_view = open_ok && !open && g_seen_phone_open;
-        if (returned_home || closed_after_view) {
+        // The handset closes when the selected app takes over the screen.
+        // Keep the app layer alive until focus returns to a native home tile.
+        const int returned_home = focus_ok && home_focus != 0;
+        if (returned_home) {
             g_phone.screen_show(0);
             if (g_layer) {
                 g_phone.layer_free((int32_t)g_layer);
                 g_layer = 0;
             }
             g_app_active = 0;
-            g_seen_phone_open = 0;
         }
     }
 }
@@ -97,7 +87,7 @@ VISE_PLUGIN_ENTRY(const vise_host_api_v1* host, vise_plugin_info_v1* info) {
         !g_phone.available || !g_phone.icon_add || !g_phone.app_add ||
         !g_phone.app_poll || !g_phone.layer_begin || !g_phone.layer_end ||
         !g_phone.draw_rect || !g_phone.draw_text || !g_phone.screen_show ||
-        !g_phone.screen_open || !g_phone.home_focus || !g_phone.layer_free)
+        !g_phone.home_focus || !g_phone.layer_free)
         return VISE_ERR_UNAVAILABLE;
 
     info->size = sizeof(*info);
