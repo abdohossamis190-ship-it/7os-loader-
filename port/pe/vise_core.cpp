@@ -386,6 +386,16 @@ bool init(Plugin& p) {
     info.size = sizeof info;
     const vise_status_t s = entry(&p.host, &info);
     if (s != VISE_OK) return logf("[vise] plugin init failed: %s: status=%s", p.name, vise_status_name(s)), false;
+    if (info.size < sizeof info || info.abi_major != VISE_ABI_MAJOR ||
+        !info.name.data || !info.name.len || info.name.len > 128 ||
+        !info.version.data || !info.version.len || info.version.len > 64 ||
+        (info.author.len && !info.author.data) ||
+        (info.name.data && memchr(info.name.data, 0, info.name.len)) ||
+        (info.version.data && memchr(info.version.data, 0, info.version.len)) ||
+        (info.author.data && memchr(info.author.data, 0, info.author.len))) {
+        logf("[vise] plugin init failed: %s: invalid plugin metadata or ABI", p.name);
+        return false;
+    }
     uint32_t slots[8] = {};
     for (const Slot& slot : g_slots)
         if (slot.owner == &p && slot.use != Use::None) {
