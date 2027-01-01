@@ -290,7 +290,7 @@ static int holds(const uint8_t* at, size_t len, const char* text, size_t want) {
 static int file_wants_images(const char* path) {
     static uint8_t part[1 << 16];
     static const char* const needles[] = {"createTexture", "vise.ui.draw_image"};
-    static const size_t lengths[] = {12, 18};
+    static const size_t lengths[] = {13, 18};
     const int fd = open(path, O_RDONLY);
     size_t have = 0;
     int found = 0;
