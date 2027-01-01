@@ -100,8 +100,9 @@ HostRegion host_region(uint64_t at) {
 }
 
 bool (*g_menu_is_open)();
+static bool g_own_page, g_mods_paused;
 void host_set_menu(bool (*is_open)()) { g_menu_is_open = is_open, keys_set_muted(&host_menu_open); }
-bool host_menu_open() { return g_menu_is_open && g_menu_is_open(); }
+bool host_menu_open() { return g_own_page || (g_menu_is_open && g_menu_is_open()); }
 int host_key(uint32_t vk) { return keys_state(vk); }
 bool host_key_held(uint32_t vk) { return keys_held(vk); }
 int host_key_text(uint32_t vk, char* out, int cap) { return typing_text(vk, out, cap); }
@@ -168,7 +169,12 @@ static bool paused_turn() {
     keys_frame();
     return true;
 }
-void host_allow_pause() { tick_allow_pause(&paused_turn); }
+void host_allow_pause() { g_mods_paused = true, tick_allow_pause(&paused_turn); }
+void host_own_page(bool open) {
+    g_own_page = open;
+    keys_set_muted(&host_menu_open);
+    if (!g_mods_paused) tick_allow_pause(open ? &paused_turn : nullptr);
+}
 void host_runs_paused() { script_runs_paused(); }
 bool host_in_pause() { return tick_in_pause(); }
 bool host_borrow_turn(uint32_t (*real_ms)(), uint32_t ms, void (*work)(void*), void* user) { return tick_borrow(real_ms, ms, work, user); }
