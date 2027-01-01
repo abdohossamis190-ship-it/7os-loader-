@@ -1,4 +1,5 @@
 #include "signals.h"
+#include "guard.h"
 
 #include <string.h>
 
@@ -89,6 +90,11 @@ uint64_t from_start(uint64_t v) { return v - g_layer < kLayerMost ? v - g_layer 
 void note(int sig, const SigInfo* info, const FaultRegs& r) {
     const char* const who = whose(r.rip);
     logf("[cierre] senal %d en %s %#llx, direccion %#llx", sig, who ? who : "otro sitio", static_cast<unsigned long long>(from_start(r.rip)), static_cast<unsigned long long>(info->address));
+    uint32_t culprit = guard_at(r.rip);
+    if (!culprit) culprit = who() & 0xff;
+    char reason[sizeof(VpGuard::note)];
+    snprintf(reason, sizeof reason, "signal %d at %#llx", sig, static_cast<unsigned long long>(r.rip));
+    guard_note(culprit, reason);
     for (int i = 0; i < kRegs; i += 4)
         logf("[cierre] r%d-%d: %#llx %#llx %#llx %#llx", i, i + 3, static_cast<unsigned long long>(r.reg[i]), static_cast<unsigned long long>(r.reg[i + 1]), static_cast<unsigned long long>(r.reg[i + 2]),
              static_cast<unsigned long long>(r.reg[i + 3]));
