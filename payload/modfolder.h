@@ -423,6 +423,11 @@ static int picture_wanted(const struct ModSet* s, const char* picture) {
 
 static int (*g_loose_refused)(const char* path);
 
+static const char* modfolder_loose_base(const char* path) {
+    const char* const slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 static void mods_loose(struct ModSet* s) {
     struct ModFile* const found = malloc(sizeof *found * (size_t)(s->count + 1));
     int kept = 0, n = 0;
@@ -436,7 +441,7 @@ static void mods_loose(struct ModSet* s) {
         else free(seen.name), free(seen.path), s->skipped += !game.ours;
         if (g_loose_refused && g_loose_refused(game.path)) { printf("mods: %s: no se puede usar en la PS5\n", game.path), s->skipped++, free(game.name), free(game.path); continue; }
         int same = 0;
-        while (same < n && strcasecmp(loose_base(found[same].path), loose_base(game.path))) same++;
+        while (same < n && strcasecmp(modfolder_loose_base(found[same].path), modfolder_loose_base(game.path))) same++;
         const int bad = strncmp(game.path, LOOSE_ROOT, strlen(LOOSE_ROOT)) || strlen(game.path) >= VP_LOOSE_PATH || same == VP_LOOSE_MOST;
         if (bad) printf("mods: %s: el juego no lo puede leer de ahi\n", game.path), s->skipped++;
         struct ModFile* const out = bad ? &game : &found[same];
