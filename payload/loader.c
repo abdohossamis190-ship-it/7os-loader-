@@ -734,7 +734,7 @@ static void hide_data(void) {
 static void tell_needs(const char* const* roots, int count) {
     struct ModSet s = {0};
     struct NeedList list = {0};
-    for (int i = 0; i < count; i++) mods_add(&s, roots[i]);
+    for (int i = 0; i < count; i++) mods_add(&s, roots[i], 0);
     mods_needs(&s, &list, needs_gather);
     mods_free(&s);
     for (int i = 0; i < list.count; i++) {
