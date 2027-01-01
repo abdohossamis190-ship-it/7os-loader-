@@ -18,7 +18,7 @@ const Table* vicehook_table();
 void* vicehook_row(const char* name) { return find_row(*vicehook_table(), name); }
 
 namespace {
-constexpr int kPlugins = 32, kSlots = 160;
+constexpr int kPlugins = 32, kSlots = 256;
 constexpr uint32_t kNativeReturns = 2;
 constexpr size_t kTabNameMost = 128;
 constexpr double kWaitMost = 60000;
