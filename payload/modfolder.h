@@ -26,7 +26,7 @@
 #define DLL_PAGE 0x1000u
 
 enum { MOD_KEEP, MOD_DISK, MOD_BIG_DLL, MOD_OUT };
-struct ModFile { char *name, *path; uint64_t size, time; int order, where, asks, game; struct DiskView view; int loose, ours; };
+struct ModFile { char *name, *path; uint64_t size, time; int order, where, asks, game; struct DiskView view; int loose, ours; struct stat source_was; };
 struct ModSet {
     struct ModFile* list;
     int count, room_count;
@@ -102,7 +102,10 @@ static void mods_note(struct ModSet* s, const char* path, const char* name, cons
         s->list = more, s->room_count = room;
     }
     struct ModFile* const f = &s->list[s->count];
-    *f = (struct ModFile){strdup(name), strdup(path), (uint64_t)st->st_size, windows_time(st), s->count, MOD_KEEP, 0, 0, {0}, 0, 0};
+    *f = (struct ModFile){
+        .name = strdup(name), .path = strdup(path), .size = (uint64_t)st->st_size,
+        .time = windows_time(st), .order = s->count, .where = MOD_KEEP, .source_was = *st
+    };
     if (strlen(name) >= MOD_NAME || !f->name || !f->path) { printf("mods: %s se queda fuera\n", name); s->skipped++, free(f->name), free(f->path); return; }
     s->count++;
 }
@@ -260,7 +263,7 @@ static const char* mod_file_base(const char* path) {
 
 static int mod_source_stat(int fd, const struct ModFile* f, struct stat* st) {
     return fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_size < 0 ||
-        (uint64_t)st->st_size != f->size;
+        (uint64_t)st->st_size != f->size || !mod_source_same(&f->source_was, st);
 }
 static int mod_source_same(const struct stat* a, const struct stat* b) {
     /* Seconds-only timestamps can miss rapid USB edits. Compare sub-second mtime
