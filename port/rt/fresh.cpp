@@ -17,7 +17,7 @@ bool ask(const char* name, uint64_t at, VpFresh* card, char* out, size_t room) {
     if (ticket < 0) return false;
     const void* p = nullptr;
     const int said = disk_wait(ticket, &p);
-    if (said == 0) { disk_drop(ticket); return false; }
+    if (said == 0) return false; // The loader may still own this outstanding request.
     if (said > 0) {
         memcpy(card, p, sizeof *card);
         const size_t n = card->got < room ? card->got : room;
