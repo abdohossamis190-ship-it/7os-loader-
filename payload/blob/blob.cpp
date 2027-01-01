@@ -30,7 +30,6 @@
 #include "host_natives.h"
 #include "host_pad.h"
 #include "host_phone.h"
-#include "ui_pass.h"
 #include "host_textures.h"
 #include "all_natives.h"
 #include "host_script.h"
@@ -44,7 +43,6 @@
 #include "native_bridge.h"
 #include "look.h"
 #include "money.h"
-#include "phone.h"
 #include "spawn.h"
 #include "spawn_ahead.h"
 #include "tick.h"
@@ -83,7 +81,6 @@
 #include "page_sheet.h"
 #include "soft_sheet.h"
 #include "surface.h"
-#include "phone_screen.h"
 #include "paint.h"
 #include "screen.h"
 #include "shelf.h"
@@ -272,7 +269,7 @@ uint64_t watch_address(uint64_t id) {
     return can ? vp::any_native_va(id) : 0;
 }
 
-void install_phone() {
+void install_game_apis() {
     static const uint64_t stubs[] = {
         (uint64_t)&vp_watch_stub_0, (uint64_t)&vp_watch_stub_1, (uint64_t)&vp_watch_stub_2,
         (uint64_t)&vp_watch_stub_3, (uint64_t)&vp_watch_stub_4, (uint64_t)&vp_watch_stub_5,
@@ -285,7 +282,6 @@ void install_phone() {
     vp::watch_install(stubs, &watch_address);
     g_watches = (uint64_t)vp::watch_table();
     g_head.watches = g_watches;
-    vp::phone_install({VP_VM_NEW_OBJECT, VP_VM_YOUNG, VP_VM_OLD, VP_VM_CARDS, VP_VM_ARRAY_TYPE, VP_VM_NEW_ARRAY, VP_LABEL_TEXT_FN}, &logLine);
     vp::money_install({VP_MONEY_PLAYER, VP_MONEY_OWNER_OF, VP_MONEY_COUNT, VP_MONEY_ACCOUNTS, VP_MONEY_FIND_REMOVALS, VP_MONEY_FIND_SLOTS,
                        VP_MONEY_OPEN, VP_MONEY_COMMIT, VP_MONEY_ABORT, VP_MONEY_DESTROY, VP_MONEY_REMOVE, VP_MONEY_REMOVAL_TYPE,
                        VP_MONEY_MAKE_CHANGE, VP_MONEY_ADD_CHANGE, VP_MONEY_FREE_CHANGE, VP_MONEY_NEW_ID, VP_MONEY_RELEASE}, &logLine);
@@ -321,16 +317,11 @@ void install_phone() {
                       VP_LOOK_WHOLE_KEY, VP_LOOK_WHOLE_FILE, VP_LOOK_PUT_ON, VP_LOOK_PED_INFO, VP_LOOK_PIECES, VP_LOOK_TAKE_OFF, VP_LOOK_TAKE_OFF_ITEM,
                       VP_LOOK_PIECE_KEY, VP_LOOK_PIECE_READY, VP_LOOK_PIECE_LOAD, VP_LOOK_OUTFIT_NEW, VP_LOOK_OUTFIT_TIE, VP_LOOK_OUTFIT_FREE, VP_LOOK_OUTFIT_FILL,
                       VP_LOOK_OUTFIT_BUILD, VP_LOOK_BUILT, VP_LOOK_BUILT_COPY, VP_LOOK_FAILED, VP_LOOK_FAILED_COPY, VP_LOOK_NOTHING, VP_LOOK_PED_POOL});
-    vp::ui::phone_screen_install({VP_SCREENS_LOCK, VP_LOCK_TAKE_FN, VP_LOCK_RELEASE_FN, VP_SCREENS_FIXED_COUNT, VP_SCREENS_FIXED,
-                                  VP_SCREENS_BY_MODEL, VP_SCREENS_BY_ENTITY, VP_SCREENS_SINGLE, VP_SCREENS_EXTRA_COUNT,
-                                  VP_SCREENS_EXTRA}, &logLine);
-    vp::ui::ui_pass_install({VP_PASS_SCRIPTS, VP_PASS_UI}, &vp::ui::phone_screen_view);
 }
 
-void phone_cb(void*) {
-    vp::phone_frame();
+void events_cb(void*) {
     vp::events_frame();
-    vp::queue_push(phone_cb, nullptr);
+    vp::queue_push(events_cb, nullptr);
 }
 void ahead_cb(void*) {
     vp::ahead_tick();
@@ -417,7 +408,7 @@ void start_ui() {
     vp::pad_set_state({(const volatile uint32_t*)VP_PAD_BUTTONS, (const volatile uint8_t*)VP_PAD_CONNECTED});
     vp::keys_set_touch((const volatile uint8_t*)VP_PAD_TOUCH);
     vp::queue_push(keys_cb, nullptr);
-    vp::queue_push(phone_cb, nullptr);
+    vp::queue_push(events_cb, nullptr)
     vp::queue_push(ahead_cb, nullptr);
     if (g_head.frame_hook) {
         vp::ui::extra_install({VP_DRAW_ONE_FN, VP_DRAW_BLOCKS, VP_DRAW_ACTIVE, VP_DRAW_STRIDE, VP_DRAW_COUNT_OFF});
@@ -469,7 +460,7 @@ static void start_all() {
     g_head.fetches = (uint64_t)vp::fetch_table();
     g_head.guard = (uint64_t)&vp_guard;
     if (!start_clock()) return;
-    install_phone();
+    install_game_apis();
     vp::ui::mark_install({VP_LOGO_FN, VP_LOGO_MAKE, VP_LOGO_ADD, VP_LOGO_COUNT, VP_LOGO_BUCKETS, VP_LOGO_ENTRIES, VP_LOGO_STRIDE, VP_LOGO_POOL, VP_LOGO_DICT, VP_LOGO_NAME,
                           *(void* (**)(size_t))VP_SLOT_malloc,  &can_write, &logLine, VP_LOGO_SIZE_FN, VP_LOGO_SIZE_FROM});
     if (g_head.by_data) g_head.menu_told = (uint64_t)&vp::menuhooks_begin;
