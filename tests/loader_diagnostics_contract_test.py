@@ -81,4 +81,12 @@ grouping = catalog[group_start:group_end]
 assert grouping.count("lstat(path.c_str(), &st)") == 1, "catalog grouping should stat each entry once"
 assert "is_real_folder(path)" not in grouping, "catalog grouping must not repeat the directory-entry stat"
 
+# Version metadata must reuse PE reads already performed during the matching-code pass.
+version_source = (root / "payload/manage/version.cpp").read_text(encoding="utf-8")
+version_start = version_source.index("std::string version_of(")
+version_end = version_source.index("ModDescription description_of(", version_start)
+version_body = version_source[version_start:version_end]
+assert "cards.emplace(path, v)" in version_body, "matching PE version reads should be cached"
+assert "cards.find(path)" in version_body, "fallback PE version pass should reuse cached reads"
+
 print("Loader diagnostics and metadata contracts passed")

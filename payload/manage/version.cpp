@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <map>
 
 #include "rules.h"
 
@@ -365,14 +366,19 @@ std::string version_of(const Unit& u, const std::vector<Leaf>& leaves) {
     if (u.kind == Kind::Archive || u.name.empty()) return {};
     std::vector<std::string> code;
     for (const Leaf& l : leaves) if (!l.folder && rules_is_code(l.name.c_str())) code.push_back(l.name);
+    std::map<std::string, std::string> cards;
     for (const std::string& path : code)
-        if (code.size() == 1 || plain_name(stem_of(base_name(path))) == plain_name(u.name))
-            if (const std::string v = from_card(join(u.folder, path)); !v.empty()) return v;
+        if (code.size() == 1 || plain_name(stem_of(base_name(path))) == plain_name(u.name)) {
+            const std::string v = from_card(join(u.folder, path));
+            cards.emplace(path, v);
+            if (!v.empty()) return v;
+        }
     for (const bool manifests : {true, false})
         if (const std::string v = from_notes(u, leaves, manifests); !v.empty()) return v;
     std::string all;
     for (const std::string& path : code) {
-        const std::string v = from_card(join(u.folder, path));
+        const auto found = cards.find(path);
+        const std::string v = found == cards.end() ? from_card(join(u.folder, path)) : found->second;
         if (v.empty() || (!all.empty() && v != all)) return {};
         all = v;
     }
