@@ -203,6 +203,23 @@ const VfsFile* vfs_bring(const char* path) {
     return f;
 }
 
+bool vfs_fresh(const char* path, char* data, size_t size, uint64_t time) {
+    char name[kVfsName];
+    VfsFile* const f = size <= UINT32_MAX && normalize(path, name) ? find_or_add(name) : nullptr;
+    if (!f) return false;
+    char* const old = f->capacity ? f->data : nullptr;
+    begin(f);
+    f->data = data;
+    f->size = f->capacity = static_cast<uint32_t>(size);
+    f->time = time;
+    f->removed = 0;
+    f->held = kHoldNone;
+    __atomic_store_n(&f->version, 0u, __ATOMIC_RELEASE);
+    ready(f);
+    free(old);
+    return true;
+}
+
 bool vfs_write_at(const char* path, size_t at, const void* data, size_t size) {
     VfsFile* const f = with_room(path, at + size);
     if (!f) return false;
