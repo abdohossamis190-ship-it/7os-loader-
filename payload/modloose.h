@@ -15,6 +15,11 @@
 
 struct LooseHead { uint32_t magic, flags, system, graphics; };
 
+static const char* loose_base(const char* path) {
+    const char* const slash = strrchr(path, '/');
+    return slash ? slash + 1 : path;
+}
+
 static int loose_head(const char* path, uint64_t size, struct LooseHead* h) {
     const int fd = size > sizeof *h ? open(path, O_RDONLY) : -1;
     const int whole = fd >= 0 && read(fd, h, sizeof *h) == (ssize_t)sizeof *h;

@@ -693,7 +693,7 @@ bool phone_valid_utf8(const char* text) {
     while (*p) {
         const uint8_t a = *p++;
         if (a < 0x80) {
-            if (a < 0x20 && a != '\\n' && a != '\\r' && a != '\\t') return false;
+            if (a < 0x20 && a != '\n' && a != '\r' && a != '\t') return false;
             continue;
         }
         if (a >= 0xc2 && a <= 0xdf) {
