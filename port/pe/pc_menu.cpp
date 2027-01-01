@@ -19,16 +19,19 @@ constexpr uint32_t kBinary = 0x30464252;
 constexpr uint32_t kChosen = 0xB841988C;
 constexpr uint32_t kLongMs = 100, kShortMs = 2;
 constexpr uint8_t kJump = 0xE9;
-constexpr int kKept = 4;
+constexpr uint32_t kOwnRow = 1u;
 
 uint64_t g_image;
 bool g_asked, g_on;
 const void* g_given;
-bool g_passed;
 RowWords g_row{};
 void (*g_chosen)();
 uint32_t g_row_event;
-struct Kept { uint8_t* bytes; uint32_t size, from_size; uint64_t from; } g_kept[kKept];
+bool g_row_busy;
+uint32_t g_listed;
+struct Kept { uint8_t* bytes; uint32_t size, from_size; uint64_t from; uint32_t rows; };
+constexpr int kKept = 4;
+Kept g_kept[kKept];
 int g_next_kept;
 
 uint64_t mark_of(const uint8_t* p, uint32_t n) {
@@ -39,28 +42,36 @@ uint64_t mark_of(const uint8_t* p, uint32_t n) {
     return h;
 }
 
-const void* with_rows(const void* data, uint32_t* size) {
-    if (!g_chosen || !data || !row_wanted(data, *size)) return data;
-    const uint64_t from = mark_of(static_cast<const uint8_t*>(data), *size);
-    for (const Kept& k : g_kept)
-        if (k.bytes && k.from == from && k.from_size == *size) return *size = k.size, k.bytes;
+uint32_t rows_wanted() { return g_chosen ? kOwnRow : 0; }
 
-    const size_t room = row_room(*size);
-    uint8_t* const out = static_cast<uint8_t*>(malloc(room));
-    if (!out) return data;
-    uint32_t made = 0;
-    const RowAdd result = row_add(data, *size, g_row, out, room, &made);
-    if (result != RowAdd::Done) {
-        free(out);
-        static int told;
-        if (told++ < 8) logf("[menu] VISE settings row not inserted: %s", row_add_name(result));
-        return data;
+const void* with_rows(const void* data, uint32_t* size) {
+    const uint32_t rows = rows_wanted();
+    if (!rows || !data || !row_wanted(data, *size)) return data;
+    while (__atomic_exchange_n(&g_row_busy, true, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
+    const uint64_t from = mark_of(static_cast<const uint8_t*>(data), *size);
+    const Kept* found = nullptr;
+    for (const Kept& k : g_kept)
+        if (k.bytes && k.from == from && k.from_size == *size && k.rows == rows) found = &k;
+    if (!found) {
+        const size_t room = row_room(*size);
+        uint8_t* const out = static_cast<uint8_t*>(malloc(room));
+        uint32_t made = 0;
+        const RowAdd result = out ? row_add(data, *size, g_row, out, room, &made) : RowAdd::NoRoom;
+        if (result == RowAdd::Done) {
+            Kept& k = g_kept[g_next_kept++ % kKept];
+            free(k.bytes);
+            k = {out, made, *size, from, rows};
+            found = &k;
+        } else {
+            free(out);
+            static int told;
+            if (told++ < 8) logf("[menu] VISE settings row not inserted: %s", row_add_name(result));
+        }
     }
-    Kept& k = g_kept[g_next_kept++ % kKept];
-    free(k.bytes);
-    k = {out, made, *size, from};
-    *size = made;
-    return out;
+    if (found) data = found->bytes, *size = found->size;
+    __atomic_store_n(&g_listed, found ? rows : 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_row_busy, false, __ATOMIC_RELEASE);
+    return data;
 }
 
 using PcLayout = MsFn<uint64_t, void*, uint64_t, const void*, uint32_t, const char*, uint64_t>;
@@ -70,15 +81,13 @@ uint64_t real_layout(void* reader, uint64_t, const void* data, uint32_t size, co
     const LayoutFn real = menuhooks_layout();
     static int told;
     if (data != g_given && told < 4) told++, logf("[menu] another mod changed a menu layout (%u bytes)", size);
-    // Match VIModLoader: modify the layout at the final forwarding point.
-    // The binary-layout path in on_layout() calls the game's original function
-    // directly, so inserting rows there would be skipped entirely.
-    const void* const inserted = with_rows(data, &size);
-    return real ? real(reader, inserted, size, name, extra) : 0;
+    // Keep VIModLoader's insertion point: rows are added immediately before
+    // the final layout hook forwards the modified binary layout to the game.
+    data = with_rows(data, &size);
+    return real ? real(reader, data, size, name, extra) : 0;
 }
 uint64_t real_event(void* manager, uint32_t channel, const UiEvent* event) {
     const EventFn real = menuhooks_event();
-    g_passed = true;
     return real ? real(manager, channel, event) : 0;
 }
 uint64_t buttons(void*, const void*) { return 0; }
@@ -101,7 +110,7 @@ uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* na
     if (data && size > sizeof kBinary && changed(kPcLayout) && first_word(data) == kBinary) {
         Layout a = {reader, data, size, name, extra, 0};
         if (thread_visit(kLongMs, &mod_layout, &a)) return a.result;
-        logf("[menu] VISE settings menu layout skipped: game thread was busy");
+        logf("[menu] VISE settings layout passed without a game-thread visit (%u bytes)", size);
     }
     return real_layout(reader, 0, data, size, name, extra);
 }
@@ -109,7 +118,6 @@ uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* na
 struct Event { void* manager; uint32_t channel; const UiEvent* event; uint64_t result; };
 void mod_event(void* p) {
     Event& a = *static_cast<Event*>(p);
-    g_passed = false;
     a.result = reinterpret_cast<PcEvent>(g_image + kPcEvent)(a.manager, a.channel, a.event);
 }
 uint64_t on_event(void* manager, uint32_t channel, const UiEvent* event) {
@@ -119,6 +127,9 @@ uint64_t on_event(void* manager, uint32_t channel, const UiEvent* event) {
         Event a = {manager, channel, event, 0};
         if (thread_visit(event->what == kChosen ? kLongMs : kShortMs, &mod_event, &a)) return a.result;
         menuhooks_unseen();
+        static int lost;
+        if (event->what == kChosen && lost++ < 10)
+            logf("[menu] selected row passed without a game-thread visit: channel=%08x row=%08x", channel, event->who);
     }
     return real_event(manager, channel, event);
 }
@@ -128,6 +139,8 @@ uint64_t on_event(void* manager, uint32_t channel, const UiEvent* event) {
 void pc_menu_install(uint64_t image) {
     g_image = image;
     g_asked = g_on = false;
+    g_given = nullptr;
+    g_listed = 0;
     for (Kept& k : g_kept) free(k.bytes), k = {};
     g_next_kept = 0;
 }
@@ -152,12 +165,12 @@ void pc_menu_row(const RowWords& words, void (*chosen)()) {
     g_chosen = chosen;
 }
 void pc_menu_frame() {
-    if (g_on || !g_chosen || !(changed(kPcLayout) || changed(kPcEvent))) return;
-    if (!g_asked) {
+    if (!g_asked && (changed(kPcLayout) || changed(kPcEvent))) {
         g_asked = true;
         host_allow_pause();
         logf("[menu] VISE settings requested a row in the pause menu");
     }
+    if (g_on || !(g_asked || rows_wanted())) return;
     g_on = menuhooks_ask(&on_layout, &on_event);
     if (g_on) logf("[menu] VISE settings pause-menu hook installed");
 }
