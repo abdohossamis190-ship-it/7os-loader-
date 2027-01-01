@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VIModLoader</title>
+<title>7OSML</title>
 <link rel="icon" href="data:,">
 <style nonce="00000000000000000000000000000000">
 /*letra*/@font-face { font-family: "Rotulo"; src: url("/font"); font-weight: 100 900; }/*fin*/
 :root {
-  --cream: #fff3df; --quiet: rgba(255, 243, 223, .74); --rose: #ff4f86; --amber: #ffc46b; --aqua: #7df5dc; --ink: #1b0f45;
+  --cream: #f4f4f4; --quiet: rgba(244, 244, 244, .68); --rose: #e00024; --amber: #ff334d; --aqua: #e00024; --ink: #080808;
   --margin: 5rem; --second: 57rem; --width: 90rem; --bar: 31.5rem;
   font-size: 1vw; font-size: min(1vw, 1.7778vh);
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { height: 100%; overflow: hidden; background: var(--ink); cursor: none; }
-body { background: linear-gradient(165deg, #1b0f45 0%, #2a1254 48%, #4d1a62 80%, #74226a 100%); color: var(--cream);
+body { background: #080808; color: var(--cream);
   font-family: "SST", "Helvetica Neue", Arial, sans-serif; line-height: 1.25; letter-spacing: .015em; }
 h1, b, strong, .brand { font-weight: 700; }
 h1, b, .percent, button { font-family: "Rotulo", "SST", "Helvetica Neue", Arial, sans-serif; }
@@ -65,8 +65,7 @@ h1 { top: 9.2rem; font-size: 4.6rem; line-height: 1.15; letter-spacing: .005em; 
 [data-view="failed"] .fill, [data-view="lost"] .fill { opacity: .45; }
 body { cursor: default; }
 [data-view="reading"], [data-view="converting"] { cursor: none; }
-[data-view="choices"] .choices { opacity: 1; visibility: visible; }
-[data-view="choices"] .track, [data-view="mods"] .track, [data-view="usb"] .track, [data-view="ask"] .track { visibility: hidden; }
+[data-view="mods"] .track, [data-view="usb"] .track, [data-view="ask"] .track { visibility: hidden; }
 [data-view="mods"] .mods, [data-view="usb"] .usb, [data-view="ask"] .ask, [data-view="work"] .work { opacity: 1; visibility: visible; }
 button { height: 4.4rem; padding: 0 1.8rem; border: .15rem solid rgba(255, 243, 223, .4); border-radius: .8rem; background: transparent; color: var(--cream);
   font-size: 1.8rem; line-height: 1.25; letter-spacing: inherit; white-space: nowrap; cursor: pointer; }
@@ -108,27 +107,241 @@ button[aria-disabled="true"] { opacity: .45; }
   *, [data-view] * { animation: none !important; transition: none !important; }
   [data-view="reading"] .sweep { transform: translateX(31rem); }
 }
-.row > button { order: 2; }
-.row > button.itsKeys { order: 1; }
-[data-view="keys"] .keys { opacity: 1; visibility: visible; }
-[data-view="keys"] .track { visibility: hidden; }
-.view > #toKeys { right: calc(var(--margin) + 23rem); left: auto; }
-.view > #toChoices { right: calc(var(--margin) + 38rem); left: auto; }
-.keys h1 { font-size: 3.7rem; }
-.keys .soft { font-size: 1.68rem; width: 89rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.keys > #keyRows { top: 18.6rem; width: 90rem; display: flex; flex-direction: column; }
-.keys .pair { display: flex; align-items: center; height: 4.13rem; }
-.keys .pair button { font-size: 1.58rem; height: 3.55rem; border-radius: .5rem; }
-.keys .pair .value { width: 75rem; display: flex; justify-content: space-between; align-items: center; }
-.keys .pair .clear { width: 13rem; margin-left: 1rem; }
-.keys .pair .value span { color: var(--aqua); }
-.keys > .actions { top: 49rem; }
-.keys .actions button { font-size: 1.65rem; min-width: 12rem; }
+
+/* 7OSML black + red visual theme. Presentation only; existing app logic retained. */
+:root {
+  --cream: #f4f4f4;
+  --quiet: rgba(244, 244, 244, .66);
+  --rose: #e00024;
+  --amber: #ff334d;
+  --aqua: #e00024;
+  --ink: #080808;
+}
+html, body, body, .stage { background: #080808 !important; }
+.row { margin: .45rem 0; padding: .45rem .8rem; border: .1rem solid rgba(255,255,255,.09); border-radius: .9rem; background: linear-gradient(110deg,#151515,#0d0d0d); }
+.row:first-child { border-top-color: rgba(255,255,255,.09); }
+.row button { transition: background .18s ease,border-color .18s ease,transform .18s ease; }
+.row button:active { transform: scale(.97); }
+.row .switch { position: relative; width: 8.2rem; height: 3.5rem; padding: 0; border: .15rem solid #555; border-radius: 2rem; background: #242424; color: transparent; font-size: 0; }
+.row .switch::before { content: ''; position: absolute; top: 1.15rem; left: .4rem; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #aaa; transition: transform .2s ease,background .2s ease; }
+.row .switch::after { content: 'MOD'; position: absolute; top: .15rem; left: 0; right: 0; color: #ddd; font-size: .85rem; line-height: 1rem; text-align: center; }
+.row .auto-switch::after { content: 'AUTO'; }
+.row .switch[aria-pressed='true'] { background: #6e0012; border-color: #e00024; }
+.row .switch[aria-pressed='true']::before { transform: translateX(5.3rem); background: #fff; box-shadow: 0 0 .9rem rgba(255,40,70,.45); }
+.row .switch:focus-visible { outline: .2rem solid #fff; outline-offset: .2rem; }
+.view > .auto-master {
+  left: auto; right: var(--margin); top: 14.1rem;
+  width: 24rem; min-width: 24rem; height: 4.2rem;
+  padding: 0 5.2rem 0 1.3rem; border-radius: 2.2rem;
+  border: .15rem solid #555; background: #202020;
+  text-align: left; transition: background .2s ease,border-color .2s ease;
+}
+.view > .auto-master::before {
+  content: ''; position: absolute; right: .4rem; top: .35rem;
+  width: 3.2rem; height: 3.2rem; border-radius: 50%;
+  background: #aaa; transition: transform .2s ease,background .2s ease;
+}
+.view > .auto-master::after {
+  content: 'AUTO'; position: absolute; right: 4.1rem; top: 1.35rem;
+  color: #ddd; font-size: .85rem; line-height: 1rem;
+}
+.view > .auto-master[aria-pressed='true'] { border-color: #e00024; background: #6e0012; }
+.view > .auto-master[aria-pressed='true']::before {
+  transform: translateX(-4.5rem); background: #fff;
+  box-shadow: 0 0 .9rem rgba(255,40,70,.45);
+}
+body { color: #f4f4f4; }
+.brand { color: #e00024; letter-spacing: .08em; }
+.track { background: #292929; }
+.fill, .whole { background: #e00024; }
+.sweep { background: linear-gradient(90deg, transparent, #e00024, transparent); }
+button {
+  border-color: #a9001b;
+  background: #111;
+  color: #f4f4f4;
+}
+button:hover { background: #241014; border-color: #ff334d; }
+button:focus { outline-color: #e00024; }
+button.main, button.lit {
+  border-color: #e00024;
+  background: #e00024;
+  color: #fff;
+}
+button.main:hover, button.lit:hover { background: #b9001d; }
+.soft.warn, .soft.good, .skipped { color: #ff334d; }
+.row { border-top-color: rgba(255,255,255,.10); }
+.row.warn span { color: #ff5267; }
+.row.idle b, .label, .now .from, .past li:nth-child(n+3) { color: var(--quiet); }
+.row button.switch { border-color: #e00024; }
+.row button[aria-pressed="true"], .row button[aria-checked="true"] {
+  background: #e00024;
+  color: #fff;
+}
+.list { scrollbar-color: #e00024 #111; }
+::selection { background: #e00024; color: #fff; }
+
+
+/* Futuristic 7OS dashboard refresh */
+:root {
+  --ink:#070912; --cream:#f3f7ff; --quiet:rgba(224,233,250,.62);
+  --rose:#ff315c; --amber:#ff5277; --aqua:#62dcff;
+}
+html,body,.stage { background:#070912 !important; }
+body {
+  background:radial-gradient(ellipse at 78% 8%,rgba(40,62,116,.22),transparent 42%),#070912 !important;
+}
+.brand {
+  color:#ff4268; letter-spacing:.14em; text-shadow:0 0 1.2rem rgba(255,49,92,.28);
+}
+.track { background:#20283a; box-shadow:0 0 1.4rem rgba(98,220,255,.08); }
+.fill,.whole { background:linear-gradient(90deg,#ff315c,#9a63ff,#62dcff); }
+.sweep { background:linear-gradient(90deg,transparent,#62dcff,#ff315c,transparent); }
+button {
+  border:1px solid rgba(119,203,255,.38); border-radius:.85rem;
+  background:linear-gradient(145deg,rgba(25,35,58,.94),rgba(12,17,31,.96));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 .4rem 1.2rem rgba(0,0,0,.22);
+  transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease;
+}
+button:hover {
+  border-color:#62dcff; background:linear-gradient(145deg,#202e4b,#111a30);
+  box-shadow:0 0 1.2rem rgba(98,220,255,.16);
+}
+button:active { transform:scale(.975); }
+button:focus { outline:.2rem solid #62dcff; outline-offset:.25rem; }
+button.main,button.lit {
+  border-color:#ff4268;
+  background:linear-gradient(110deg,#e91e50,#a82d83);
+  box-shadow:0 0 1.4rem rgba(255,49,92,.2);
+}
+button.main:hover,button.lit:hover { background:linear-gradient(110deg,#ff315c,#bd3d9b); }
+.soft.warn,.soft.good,.skipped { color:#62dcff; }
+.mods h1 { top:8.1rem; font-size:4.15rem; letter-spacing:-.035em; }
+.mods #modsNote { top:13.35rem; font-size:1.75rem; }
+.mods .corner { top:8.25rem; height:4.8rem; min-width:15rem; }
+.mods .auto-master {
+  top:14.05rem; right:5rem; width:22rem; min-width:22rem; height:4.2rem;
+  border:1px solid rgba(98,220,255,.38);
+  background:linear-gradient(110deg,rgba(25,35,58,.98),rgba(12,17,31,.98));
+  color:#eaf6ff; font-size:1.65rem; font-weight:700;
+}
+.mods .auto-master::before {
+  width:2.8rem; height:2.8rem; top:.55rem; right:.55rem;
+  background:#718097; box-shadow:inset 0 0 0 .2rem rgba(255,255,255,.12);
+}
+.mods .auto-master::after {
+  right:4rem; top:1.45rem; color:#9db3cc; font-size:.85rem;
+}
+.mods .auto-master[aria-pressed='true'] {
+  border-color:#62dcff;
+  background:linear-gradient(110deg,rgba(13,82,111,.95),rgba(35,37,91,.98));
+  box-shadow:0 0 1.5rem rgba(98,220,255,.16);
+}
+.mods .auto-master[aria-pressed='true']::before {
+  transform:translateX(-4.2rem); background:#e9fbff;
+  box-shadow:0 0 1rem rgba(98,220,255,.8);
+}
+.mods .list {
+  top:20rem; height:32rem; width:90rem; padding:.5rem .7rem 1rem;
+  overflow-x:hidden; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:#526c91 #101728;
+}
+.mods .row {
+  position:relative; display:flex; align-items:center; gap:1rem;
+  width:88.2rem; min-height:7.4rem; height:7.4rem;
+  margin:.55rem 0; padding:.8rem 1.15rem;
+  border:1px solid rgba(128,167,214,.19); border-radius:1.05rem;
+  background:linear-gradient(110deg,rgba(22,31,51,.96),rgba(11,16,29,.98));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 .5rem 1.2rem rgba(0,0,0,.18);
+}
+.mods .row:first-child { border-top-color:rgba(128,167,214,.19); }
+.mods .row > div { flex:1 1 auto; min-width:0; padding-right:.7rem; }
+.mods .row b { font-size:2.35rem; line-height:2.9rem; color:#f3f7ff; }
+.mods .row span { font-size:1.45rem; line-height:2rem; color:#91a4c1; }
+.mods .row.warn { border-color:rgba(255,82,119,.55); }
+.mods .row.warn span { color:#ff91a8; }
+.mods .row button { margin-left:0; height:4.05rem; }
+.mods .row .switch {
+  flex:0 0 7.4rem; width:7.4rem; height:3.45rem; border-radius:2rem;
+  border:1px solid rgba(143,164,194,.42);
+  background:#1b263b; box-shadow:inset 0 0 1rem rgba(0,0,0,.3);
+}
+.mods .row .switch::before {
+  top:.72rem; left:.35rem; width:1.85rem; height:1.85rem;
+  background:#8392a8; box-shadow:none;
+}
+.mods .row .switch::after {
+  top:.08rem; font-size:.78rem; color:#b9c9df; letter-spacing:.08em;
+}
+.mods .row .switch[aria-pressed='true'] {
+  border-color:#62dcff;
+  background:linear-gradient(90deg,#12617d,#344d91);
+  box-shadow:0 0 1rem rgba(98,220,255,.13);
+}
+.mods .row .switch[aria-pressed='true']::before {
+  transform:translateX(4.75rem); background:#f2fdff;
+  box-shadow:0 0 .85rem rgba(98,220,255,.7);
+}
+.mods .row > button:last-child {
+  flex:0 0 8.8rem; min-width:8.8rem;
+  border-color:rgba(255,82,119,.4); color:#ff9aaf;
+}
+.mods .row > button:last-child:hover {
+  border-color:#ff5277; background:rgba(255,49,92,.12);
+}
+.mods .empty { top:22rem; color:#dbe8fb; }
+.mods .empty b { color:#62dcff; }
+.usb .list { scrollbar-color:#526c91 #101728; }
+.row.idle b,.label,.now .from,.past li:nth-child(n+3) { color:var(--quiet); }
+::selection { background:#62dcff; color:#07101c; }
+@media (max-width:900px) {
+  .mods .row { gap:.6rem; padding:.6rem .8rem; }
+}
+
+
+/* Refined control surfaces: compact status pills with clear state and alignment. */
+.mods .row .switch {
+  position:relative; flex:0 0 8.2rem; width:8.2rem; height:3.35rem;
+  padding:0; overflow:hidden; border:1px solid rgba(151,177,214,.38);
+  border-radius:2rem; background:linear-gradient(180deg,#111a2b,#0b1220);
+  box-shadow:inset 0 .18rem .55rem rgba(0,0,0,.48),0 .25rem .7rem rgba(0,0,0,.18);
+  color:transparent; font-size:0;
+}
+.mods .row .switch::before {
+  content:''; position:absolute; z-index:2; top:.43rem; left:.42rem;
+  width:2.35rem; height:2.35rem; border-radius:50%;
+  background:linear-gradient(145deg,#dce8f7,#8195b2);
+  box-shadow:0 .12rem .45rem rgba(0,0,0,.45),inset 0 1px 1px rgba(255,255,255,.8);
+  transform:translateX(0); transition:transform .22s cubic-bezier(.2,.8,.2,1),background .22s,box-shadow .22s;
+}
+.mods .row .switch::after {
+  content:'OFF'; position:absolute; top:1.08rem; right:.78rem;
+  color:#8fa2bf; font:700 .88rem/1 "SST","Helvetica Neue",Arial,sans-serif;
+  letter-spacing:.12em; text-align:right; transition:color .2s;
+}
+.mods .row .switch[aria-pressed='true'] {
+  border-color:rgba(98,220,255,.8);
+  background:linear-gradient(105deg,#123d59,#17345b 58%,#27275b);
+  box-shadow:inset 0 .15rem .5rem rgba(0,0,0,.3),0 0 .9rem rgba(98,220,255,.15);
+}
+.mods .row .switch[aria-pressed='true']::before {
+  transform:translateX(4.75rem);
+  background:linear-gradient(145deg,#f4fdff,#8beaff);
+  box-shadow:0 0 .9rem rgba(98,220,255,.52),inset 0 1px 1px #fff;
+}
+.mods .row .switch[aria-pressed='true']::after {
+  content:'ON'; left:.9rem; right:auto; color:#b8f2ff; text-align:left;
+}
+.mods .row > button:last-child { border-radius:.75rem; }
+.mods .row .install-action { border-radius:.75rem; }
+@media (prefers-reduced-motion:reduce) {
+  .mods .row .switch::before,.mods .row .switch::after { transition:none; }
+}
+
 </style>
 </head>
 <body data-view="reading">
 <main class="stage">
-  <p class="brand">VIModLoader</p>
+  <p class="brand">7OSML</p>
   <div class="track" id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div class="fill" id="fill"></div><div class="whole"></div><div class="sweep"></div></div>
 
   <section class="view reading converting"><h1 data-text="title"></h1><p class="soft" data-text="calm"></p>
@@ -141,12 +354,8 @@ button[aria-disabled="true"] { opacity: .45; }
     <p class="foot"><span data-text="once"></span><small id="summary"></small></p><button class="home main" data-text="home"></button></section>
   <section class="view failed"><div class="trouble"><h1 data-text="failed"></h1><p id="message"></p></div><p class="foot" data-text="retry"></p><button class="home main" data-text="home"></button></section>
   <section class="view lost"><div class="trouble"><h1 data-text="lost"></h1><p data-text="lostWhy"></p></div><p class="foot" data-text="lostReady"></p></section>
-  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner" id="toChoices" data-text="choices"></button><button class="corner" id="toKeys" data-text="allKeys"></button><button class="corner main" id="toUsb" data-text="toUsb"></button>
+  <section class="view mods"><h1 data-text="yourMods"></h1><p class="soft" id="modsNote"></p><button class="corner main" id="toUsb" data-text="toUsb"></button>
     <div class="list" id="modsList"></div><p class="empty" id="modsEmpty"></p></section>
-  <section class="view keys"><h1 id="keyTitle"></h1><p class="soft" id="keyNote"></p><div id="keyRows"></div>
-    <div class="actions"><button id="keySave" class="main" data-text="save"></button><button id="keyReset" data-text="usual"></button><button id="keyPrev" data-text="previous"></button><button id="keyNext" data-text="next"></button><button id="keyBack" data-text="cancel"></button></div></section>
-  <section class="view choices"><h1 data-text="choices"></h1><p class="soft" id="choicesNote"></p><button class="corner" id="choicesBack" data-text="back"></button>
-    <div class="list" id="choicesList"></div></section>
   <section class="view usb"><h1 data-text="fromUsb"></h1><p class="soft" id="usbNote"></p><button class="corner" id="usbBack" data-text="back"></button>
     <div class="list" id="usbList"></div><p class="empty" id="usbEmpty"></p></section>
   <section class="view ask"><div class="trouble"><h1 id="askTitle"></h1><p id="askText"></p></div><div class="actions" id="askButtons"></div></section>
@@ -171,25 +380,17 @@ var T = {
   ready: 'Ready', open: 'You can open the game now.', once: 'This only happens the first time.',
   summary: function (n, one) { return one ? 'One model prepared' : n + ' models prepared'; },
   failed: 'It could not finish', failedWhy: 'Something went wrong while preparing the mods.',
-  retry: 'To try again, close the browser and open VIModLoader again.',
-  lost: 'No response', lostWhy: 'Wait a moment in case it comes back. If nothing changes, close the browser and open VIModLoader again.',
+  retry: 'To try again, close the browser and open 7os Loader again.',
+  lost: 'No response', lostWhy: 'Wait a moment in case it comes back. If nothing changes, close the browser and open 7os Loader again.',
   lostReady: 'If the console already told you it has finished, you can open the game.',
   yourMods: 'Your mods', toUsb: 'Install mods', fromUsb: 'Install from USB', installing: 'Installing', back: 'Back', cancel: 'Cancel', home: 'My mods',
-  allKeys: 'All keys', itsKeys: 'Keys', save: 'Save', usual: 'As usual', previous: 'Previous', next: 'Next', keysSaved: 'Keys saved.',
-  keysOfAll: 'Keys of every mod', keysNote: 'What you press with the touchpad held. Touch+Options is always H. X goes to the next one.',
-  keysOfOne: 'Only for this mod. The keys it uses are marked with *. X goes to the next one.', keysReset: 'Everything as usual. Save to keep it.',
-  keysSwap: function (key) { return 'Swapped with ' + key + '. Save to keep it.'; }, keysNone: 'None', keysSame: 'As usual', clear: 'None',
-  keysBroken: 'The saved keys can’t be read, so they can’t be changed from here.',
-  choices: 'Settings', choicesNote: 'They are used the next time you open the game.', choiceOn: 'On', choiceOff: 'Off',
-  logo: ['VIModLoader logo in the pause menu', 'Turn it off to keep the one from the game'],
-  notices: ['Notices when everything goes well', 'Starting, mods loaded and new icon. If something goes wrong, you will always be told'],
   looking: 'Looking at your mods', on: 'On', off: 'Off: the game won’t load it', turnOn: 'Turn on', turnOff: 'Turn off', erase: 'Delete', reset: 'Reset', install: 'Install', again: 'Replace',
   lacking: function (n) { return n === 1 ? 'One mod is missing something it needs' : n + ' mods are missing something they need'; },
   status: function (n, free) { return n + ' on · ' + free + ' free'; },
-  kinds: { code: 'Mod', models: 'Models', zip: 'Compressed', other: 'Other', language: 'Language' }, looseName: 'Loose models',
+  kinds: { code: 'Mod', models: 'Models', zip: 'Compressed', other: 'Other' }, looseName: 'Loose models',
   noMods: ['No mods yet', 'Connect a USB drive with mods and choose “Install mods”. You can also copy them from a computer to the GTAVI-MODS folder on the console.'],
   noUsb: ['No USB drive connected', 'Connect one with your mods on it, in folders or .zip files. You don’t have to leave this screen.'],
-  noneUsb: ['No mods on this USB drive', 'Folders and .zip files with mods VIModLoader can use show up here.'],
+  noneUsb: ['No mods on this USB drive', 'Folders and .zip files with mods 7os Loader can use show up here.'],
   usbNote: 'They are copied to the console. Nothing on the USB drive is changed.',
   live: 'Used from the USB drive while it is connected', haveOn: 'You already have it', haveOff: 'You already have it, turned off', haveZip: 'Already installed: this .zip is no longer needed',
   eraseAsk: function (name) { return 'Delete ' + name + '?'; }, eraseWhy: 'It will be deleted from the console and this can’t be undone.',
@@ -197,7 +398,7 @@ var T = {
   eraseReset: 'If it stopped working, “Reset” clears its settings and progress and keeps the mod.',
   resetDone: function (name) { return name + ' will start from scratch.'; },
   againAsk: function (name) { return 'You already have ' + name; }, againWhy: 'If you replace it, the one you have now will be deleted and this can’t be undone.',
-  installed: function (name) { return name + ' is installed.'; }, erased: function (name) { return name + ' was deleted.'; },
+  installed: function (name) { return 'Installed successfully: ' + name + '.'; }, erased: function (name) { return name + ' was deleted.'; },
   thenModels: 'Its models will be prepared next: it starts by itself in a few seconds.',
   checking: 'Checking that it is fine', copying: 'Don’t unplug the USB drive or turn off the console.', waiting: 'It has been copied. It will be put in place as soon as possible.',
   ofSize: function (size) { return 'of ' + size; }, sorry: 'That didn’t work', noAnswer: 'The order didn’t get through. Try again.',
@@ -206,14 +407,13 @@ var T = {
     zip_inside: function (what) { return what + ' still has to be extracted'; }, parts: 'It is incomplete: the file with the models is missing',
     bits: function (what) { return what + ' is not compatible: it is not a 64-bit Windows mod'; },
     needs: function (what) { return 'It won’t work: ' + what + ' is missing. Copy it next to your other mods'; },
-    inside: 'It doesn’t load: it is in the wrong folder', nothing: 'There is nothing here VIModLoader can use',
-    none: 'There is no mod inside that VIModLoader can use.', many: 'It has several versions. Extract it on a computer and copy only the one you want.',
+    inside: 'It doesn’t load: it is in the wrong folder', nothing: 'There is nothing here 7os Loader can use',
+    none: 'There is no mod inside that 7os Loader can use.', many: 'It has several versions. Extract it on a computer and copy only the one you want.',
     broken: 'The .zip is incomplete or damaged. If it is still being copied, wait a little.', locked: 'The .zip has a password. Extract it on a computer.',
     method: 'The .zip uses a compression that can’t be opened here. Extract it on a computer.', unsafe: 'The .zip tries to write outside its folder. It can’t be trusted and won’t be installed.',
     many_files: 'It has too many files.', lost: 'A file can’t be read. If it was on a USB drive, check that it is still connected.',
     room: function (what) { return 'There is not enough space on the console: ' + (what ? bytes(+what) + ' more needed. ' : '') + 'Delete something you don’t use and try again.'; },
     write: 'The console did not allow writing to the mods folder.', exists: 'There is another one with that name. Delete it or turn it off first.', gone: 'That mod is no longer there.',
-    changed: 'The keys were changed somewhere else. Open them again.', savechoice: 'The setting could not be saved. Check that there is free space.', savekeys: 'The keys could not be saved. Check that there is free space.',
     busy: 'Mods can’t be changed right now. Try again in a moment.', working: 'Wait for the current task to finish.'
   }
 };
@@ -363,7 +563,21 @@ function order(verb, m, then) {
   mine = { verb: verb, id: m.id, name: nameOf(m), models: m.kind === 'models', n: 0 };
   render();
   request('POST', '/do', verb + ' ' + m.id, function (a) {
-    if (!a || a.why) { mine = null; trouble(a ? because(a.why, '') : T.noAnswer); return; }
+    if (!a || a.why) {
+      mine = null;
+      // The backend is authoritative for duplicate detection. A USB entry can
+      // match an installed mod even when the catalogue's "have" hint is stale
+      // or incomplete, so offer the same explicit Replace flow on conflict.
+      if (a && a.why === 'exists' && verb === 'install') {
+        question(T.againAsk(shortName(clean(m.target) || nameOf(m))), T.againWhy, [
+          [T.cancel, goHome],
+          [T.again, function () { order('replace', m, then); }]
+        ]);
+        return;
+      }
+      trouble(a ? because(a.why, a.what || '') : T.noAnswer);
+      return;
+    }
     mine.n = a.op;
     if (then) then();
   });
@@ -415,10 +629,12 @@ function showRow(row, m, warn, text, idle) {
   put(row.firstChild.childNodes[0], nameOf(m));
   put(row.firstChild.childNodes[1], text);
 }
-function showButton(b, text, name, usable, label) {
+function showButton(b, text, name, usable, label, pressed) {
   put(b, text);
   b.className = name;
   b.setAttribute('aria-disabled', usable ? 'false' : 'true');
+  if (name.indexOf('switch') >= 0) b.setAttribute('aria-pressed', pressed === undefined ? (text === T.turnOn ? 'false' : 'true') : (pressed ? 'true' : 'false'));
+  else b.removeAttribute('aria-pressed');
   b.setAttribute('aria-label', text + ', ' + label);
 }
 function sorted(items) {
@@ -459,22 +675,19 @@ function showMod(row, m) {
   showRow(row, m, m.why && !done, done ? T.haveZip : m.why ? because(m.why, m.what) : (zip ? '' : (on ? T.on : T.off) + ' · ') + about(m), zip || !on);
   if (zip || m.why === 'zip_inside') {
     main.style.display = done || (m.why !== 'zip' && m.why !== 'zip_inside') ? 'none' : '';
-    showButton(main, T.install, 'switch main', can, nameOf(m));
+    showButton(main, T.install, 'main install-action', can, nameOf(m));
   } else {
     main.style.display = '';
-    showButton(main, on ? T.turnOff : T.turnOn, on ? 'switch' : 'switch lit', can, nameOf(m));
+    showButton(main, on ? T.turnOff : T.turnOn, 'switch', can, nameOf(m));
   }
   showButton(row.childNodes[2], T.erase, '', can, nameOf(m));
-  showKeysButton(row.childNodes[3], m, can);
 }
-function showKeysButton(b, m, can) { b.style.display = m.keysId && mods.keys ? '' : 'none'; showButton(b, T.itsKeys, 'itsKeys', can, nameOf(m)); }
 function pressMod(m) { if (m.kind === 'zip' || m.why === 'zip_inside') install(m); else order(m.on ? 'off' : 'on', m); }
 function showDrive(row, m) {
   var text = m.why ? because(m.why, m.what) : m.live ? T.live : m.have === 'on' ? T.haveOn : m.have === 'off' ? T.haveOff : about(m);
   showRow(row, m, m.why, text, m.why);
   row.childNodes[1].style.display = m.why ? 'none' : '';
-  showButton(row.childNodes[1], T.install, m.have ? 'switch' : 'switch main', !mods.busy, nameOf(m));
-  showKeysButton(row.childNodes[2], m, !mods.busy);
+  showButton(row.childNodes[1], T.install, m.have ? '' : 'main', !mods.busy, nameOf(m));
 }
 function showWork(now) {
   var op = mods.op, known = op.total > 0, p = known ? op.done / op.total : 0, left = -1;
@@ -485,7 +698,8 @@ function showWork(now) {
   digits('workDone', bytes(op.done));
   say('workTotal', T.ofSize(bytes(op.total)));
   say('workTime', op.stage === 'wait' ? '' : timeLeft({ done: op.done, total: op.total, left: left }, now));
-  note('workNote', op.stage === 'wait' ? T.waiting + ' ' + clean(mods.busy) : known ? T.copying : T.checking, op.stage === 'wait' ? 'warn' : '');
+  note('workNote', op.stage === 'wait' ? T.waiting + ' ' + clean(mods.busy) : op.stage === 'finalizing' ? 'Finishing installation…' : known ? T.copying : T.checking, op.stage === 'wait' ? 'warn' : '');
+  $('workStop').setAttribute('aria-disabled', op.stage === 'finalizing' ? 'true' : 'false');
   say('workName', clean(op.name) || T.looseName);
   fill(p);
 }
@@ -501,20 +715,11 @@ function render() {
   else if (lack) note('modsNote', T.lacking(lack), 'warn');
   else note('modsNote', !mods.ready ? T.looking : mods.mods.length ? T.status(on, bytes(mods.free)) : '');
   note('usbNote', mods.busy ? clean(mods.busy) : mods.usb.length ? T.usbNote : '', mods.busy ? 'warn' : '');
-  showList('modsList', mods.mods, [pressMod, erase, openKeys], showMod);
-  showList('usbList', mods.usb, [install, openKeys], showDrive);
-  note('choicesNote', mods.busy ? clean(mods.busy) : T.choicesNote, mods.busy ? 'warn' : '');
-  showList('choicesList', CHOICES.map(function (name, i) { return { id: i, choice: name, name: T[name][0] }; }), [turnChoice], showChoice);
+  showList('modsList', mods.mods, [pressMod, erase], showMod);
+  showList('usbList', mods.usb, [install], showDrive);
   empty('modsEmpty', mods.ready && !mods.mods.length ? T.noMods : null);
   empty('usbEmpty', mods.usb.length || !mods.ready ? null : mods.drives ? T.noneUsb : T.noUsb);
 }
-var CHOICES = ['logo', 'notices'];
-function showChoice(row, c) {
-  var on = mods[c.choice];
-  showRow(row, c, false, (on ? T.choiceOn : T.choiceOff) + ' · ' + T[c.choice][1], !on);
-  showButton(row.childNodes[1], on ? T.turnOff : T.turnOn, on ? 'switch' : 'switch lit', !mods.busy && !mine, c.name);
-}
-function turnChoice(c) { order(c.choice, { id: mods[c.choice] ? 0 : 1, name: c.name }); }
 function settle() {
   var op = mods.op, job = mine;
   if (!job && op.verb === 'install' && (op.stage === 'run' || op.stage === 'wait')) {
@@ -525,7 +730,6 @@ function settle() {
   if (!job || !job.n || op.n !== job.n || (op.stage !== 'done' && op.stage !== 'failed')) return;
   mine = null;
   if (op.stage === 'failed' && op.why !== 'stopped') { trouble(because(op.why, op.what)); return; }
-  if (op.stage === 'done' && (job.verb === 'keys' || job.verb === 'allkeys')) flash = { text: T.keysSaved, until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && job.verb === 'delete') flash = { text: T.erased(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && job.verb === 'reset') flash = { text: T.resetDone(shortName(job.name)), until: Date.now() + FLASH_MS };
   if (op.stage === 'done' && (job.verb === 'install' || job.verb === 'replace')) flash = { text: T.installed(shortName(job.name)) + (job.models ? ' ' + T.thenModels : ''), until: Date.now() + FLASH_MS };
@@ -577,107 +781,10 @@ document.addEventListener('keydown', function (e) {
   if (!managed) return;
   var arrow = ARROWS[e.key], view = document.body.getAttribute('data-view');
   if (arrow) { e.preventDefault(); move(arrow[0], arrow[1]); }
-  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'choices' || view === 'ask' || view === 'keys')) { e.preventDefault(); goHome(); }
+  else if ((e.key === 'Escape' || e.key === 'Backspace') && (view === 'usb' || view === 'ask')) { e.preventDefault(); goHome(); }
 });
 function press(id, act) { $(id).type = 'button'; $(id).addEventListener('click', function () { if (!off($(id))) act(); }); }
-var BASE = [112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 45, 36], PAD = 256, WIDTH = 270, SAME = 15, EACH = 7;
-var BUTTONS = ['Up', 'Right', 'Down', 'Left', 'Triangle', 'Circle', 'X', 'Square', 'L1', 'R1', 'L2', 'R2', 'L3', 'R3'];
-var KEYS = { 8: 'Backspace', 9: 'Tab', 13: 'Enter', 19: 'Pause', 20: 'Caps Lock', 27: 'Esc', 32: 'Space', 33: 'Page Up', 34: 'Page Down', 35: 'End', 36: 'Home', 37: 'Left', 38: 'Up', 39: 'Right',
-  40: 'Down', 44: 'Print Screen', 45: 'Insert', 46: 'Delete', 106: 'Num *', 107: 'Num +', 109: 'Num -', 110: 'Num .', 111: 'Num /', 144: 'Num Lock', 145: 'Scroll Lock' };
-var editing = null;
-function codesOf(text) { return text.split('').map(function (c) { return c.charCodeAt(0) - 65; }); }
-function textOf(codes) { return codes.map(function (v) { return String.fromCharCode(v + 65); }).join(''); }
-function validKey(k) {
-  if (k >= PAD) return k < WIDTH;
-  return k >= 8 && k < 255 && !(k >= 16 && k <= 18) && !(k >= 91 && k <= 93) && !(k >= 160 && k <= 165) && !(k >= 195 && k <= 218) && k !== 231;
-}
-function keyName(k) {
-  if (k >= PAD) return 'Pad ' + BUTTONS[k - PAD];
-  if (k >= 65 && k <= 90 || k >= 48 && k <= 57) return String.fromCharCode(k);
-  return KEYS[k] || (k >= 96 && k <= 105 ? 'Num ' + (k - 96) : k >= 112 && k <= 135 ? 'F' + (k - 111) : 'Key ' + k);
-}
-function slotOf(k) {
-  var e = editing, first = k >= PAD ? PAD : 0, last = k >= PAD ? WIDTH : PAD;
-  if (!e.mod || e.codes[k] !== SAME) return e.codes[k];
-  var v = k >= PAD ? k - PAD + 1 : BASE.indexOf(k) < 0 ? 0 : e.common[BASE.indexOf(k)];
-  for (var i = first; v && i < last; i++) if (e.codes[i] === v) return 0;
-  return v;
-}
-function giveKey(k, v) {
-  var e = editing, old = slotOf(k), first = k >= PAD ? PAD : 0, last = e.mod ? (k >= PAD ? WIDTH : PAD) : e.codes.length, text = '';
-  for (var i = first; v && v !== old && i < last; i++) {
-    if (i === k || (e.mod && !validKey(i)) || slotOf(i) !== v) continue;
-    e.codes[i] = old;
-    text = T.keysSwap(keyName(e.mod ? i : BASE[i]));
-    break;
-  }
-  e.codes[k] = v;
-  say('keyNote', text || (e.mod ? T.keysOfOne : T.keysNote));
-  paintKeys();
-}
-function keysHere() { return editing.keys.slice(editing.page * EACH, editing.page * EACH + EACH); }
-function paintKeys() {
-  keysHere().forEach(function (k, i) {
-    var v = slotOf(k), pad = editing.mod && k >= PAD;
-    put($('keyRows').childNodes[i].firstChild.lastChild, v ? (pad ? '' : 'Touch + ') + BUTTONS[v - 1] : editing.mod && editing.codes[k] === SAME ? T.keysSame : T.keysNone);
-  });
-}
-function showKeys() {
-  var e = editing, list = $('keyRows'), pages = Math.ceil(e.keys.length / EACH);
-  say('keyTitle', (e.mod ? shortName(nameOf(e.mod)) : T.keysOfAll) + '   ' + (e.page + 1) + ' / ' + pages);
-  while (list.firstChild) list.removeChild(list.firstChild);
-  keysHere().forEach(function (k) {
-    var row = document.createElement('div'), name = keyName(e.mod ? k : BASE[k]) + (e.mod && e.asked.charAt(k) === 'A' ? ' *' : '');
-    var value = button(name, function () { giveKey(k, (slotOf(k) + 1) % (BUTTONS.length + 1)); }, 'value');
-    row.className = 'pair';
-    value.appendChild(document.createElement('span'));
-    row.appendChild(value);
-    row.appendChild(button(T.clear, function () { giveKey(k, 0); }, 'clear'));
-    list.appendChild(row);
-  });
-  paintKeys();
-}
-function openKeys(m) {
-  if (mine || !mods || !mods.ready) return;
-  if (mods.busy) { trouble(because('busy', '')); return; }
-  if (!mods.keys) { trouble(T.keysBroken); return; }
-  var same = new Array(WIDTH + 1).join('P'), before = m ? m.keys || same : mods.keys, asked = m ? m.asked || same : '', keys = [], k;
-  var add = function (key) { if (validKey(key) && keys.indexOf(key) < 0) keys.push(key); };
-  if (!m) BASE.forEach(function (key, i) { keys.push(i); });
-  else {
-    for (k = 0; k < WIDTH; k++) if (asked.charAt(k) === 'A' || before.charAt(k) !== 'P') add(k);
-    BASE.forEach(add);
-    for (k = PAD; k < WIDTH; k++) add(k);
-    for (k = 65; k <= 90; k++) add(k);
-    for (k = 0; k < PAD; k++) add(k);
-  }
-  editing = { mod: m || null, before: before, codes: codesOf(before), common: codesOf(mods.keys), asked: asked, keys: keys, page: 0 };
-  say('keyNote', m ? T.keysOfOne : T.keysNote);
-  showKeys();
-  open('keys');
-}
-function turnKeys(by) {
-  var pages = Math.ceil(editing.keys.length / EACH);
-  editing.page = (editing.page + pages + by) % pages;
-  showKeys();
-}
-press('toKeys', function () { openKeys(null); });
-press('keyPrev', function () { turnKeys(-1); });
-press('keyNext', function () { turnKeys(1); });
-press('keyBack', goHome);
-press('keyReset', function () {
-  editing.codes = editing.codes.map(function (v, i) { return editing.mod ? SAME : i + 1; });
-  paintKeys();
-  say('keyNote', T.keysReset);
-});
-press('keySave', function () {
-  var e = editing, after = textOf(e.codes);
-  if (after === e.before) { goHome(); return; }
-  order(e.mod ? 'keys' : 'allkeys', { id: (e.mod ? e.mod.keysId : '') + e.before + after, name: e.mod ? e.mod.name : T.keysOfAll }, goHome);
-});
 press('toUsb', function () { open('usb'); request('POST', '/do', 'look 0', function () {}); });
-press('toChoices', function () { open('choices'); });
-press('choicesBack', goHome);
 press('usbBack', goHome);
 press('workStop', function () { request('POST', '/do', 'stop 0', function () {}); });
 [].forEach.call(document.querySelectorAll('.home'), function (b) { b.type = 'button'; b.addEventListener('click', function () { dismissed = lastRun; setView(wanted); }); });
