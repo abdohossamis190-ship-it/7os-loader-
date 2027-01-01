@@ -20,6 +20,7 @@ static uint64_t g_icon_key;
 static uint32_t g_layer;
 static int g_registered;
 static int g_app_active;
+static int g_left_home;
 
 static const char kName[] = "7OS VISE Phone Test";
 static const char kVersion[] = "1.0.0";
@@ -67,6 +68,7 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
             g_phone.layer_end();
             if (drawn && g_phone.screen_show(layer_id) == VISE_OK) {
                 g_app_active = 1;
+                g_left_home = 0;
             } else if (g_layer) {
                 // A failed draw/show must not leave an unreachable layer
                 // occupying one of the loader's finite layer slots.
@@ -82,11 +84,16 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
 
         // The handset closes when the selected app takes over the screen.
         // Keep the app layer alive until focus returns to a native home tile.
-        const int returned_home = focus_ok && home_focus != 0;
+        // home_focus can still report the previously selected home tile on
+        // the launch frame. Require observing the app-owned focus state first
+        // so the new layer is not immediately closed by a stale home value.
+        if (focus_ok && home_focus == 0) g_left_home = 1;
+        const int returned_home = focus_ok && g_left_home && home_focus != 0;
         if (returned_home && g_phone.screen_show(0) == VISE_OK) {
             if (!g_layer || g_phone.layer_free((int32_t)g_layer) == VISE_OK) {
                 g_layer = 0;
                 g_app_active = 0;
+                g_left_home = 0;
             }
         }
     }
