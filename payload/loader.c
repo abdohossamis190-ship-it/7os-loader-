@@ -771,6 +771,7 @@ static int read_mods(int pid) {
     char game[1024];
     const char* roots[MOD_ROOTS];
     const int count = mod_roots(roots), held = page_hold();
+    prepare_refresh();
     if (prepare_look(roots, count, 0) == PREPARE_MISSING) notice("7os Loader: there are new models to prepare. Close the game and wait for the notice.");
     if (box_game(pid, game, sizeof game)) game_files(&s, game);
     else printf("del juego: no encuentro su carpeta\n"), box_tell(pid);
