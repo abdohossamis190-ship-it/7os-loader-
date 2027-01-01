@@ -130,26 +130,33 @@ static int by_name(const void* a, const void* b) { return strcmp(*(char* const*)
 static char** folder_names(const char* path, int* count) {
     DIR* const d = opendir(path);
     char** list = 0;
-    int n = 0, room = 0;
-    for (struct dirent* e; d && (e = readdir(d));) {
+    int n = 0, room = 0, failed = !d;
+    for (struct dirent* e; d && !failed && (e = readdir(d));) {
         if (e->d_name[0] == '.') continue;
         if (n == room) {
-            char** const more = realloc(list, sizeof *list * (size_t)(room = room * 2 + 32));
-            if (!more) break;
-            list = more;
+            const int next = room * 2 + 32;
+            char** const more = realloc(list, sizeof *more * (size_t)next);
+            if (!more) { failed = 1; break; }
+            list = more, room = next;
         }
-        if (!(list[n] = strdup(e->d_name))) break;
+        if (!(list[n] = strdup(e->d_name))) { failed = 1; break; }
         n++;
     }
     if (d) closedir(d);
+    if (failed) {
+        for (int i = 0; i < n; i++) free(list[i]);
+        free(list);
+        *count = -1;
+        return 0;
+    }
     if (n) qsort(list, (size_t)n, sizeof *list, by_name);
     *count = n;
     return list;
 }
-
 static void mods_walk(struct ModSet* s, const char* path, const char* as, int depth) {
     int n = 0;
     char** const names = folder_names(path, &n);
+    if (n < 0) { s->skipped++; return; }
     for (int i = 0; i < n; i++) {
         char full[512], name[MOD_NAME * 2], below[MOD_NAME * 2 + 1];
         struct stat st;
@@ -201,6 +208,7 @@ static int is_mod_folder(const char* path) {
 static void mods_add(struct ModSet* s, const char* folder) {
     int n = 0;
     char** const names = folder_names(folder, &n);
+    if (n < 0) { s->skipped++; return; }
     for (int i = 0; i < n; i++) {
         char path[512], name[MOD_NAME * 2];
         struct stat st;
