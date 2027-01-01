@@ -23,9 +23,6 @@ static int file_says(const char* path, const char* text) {
         if (!n) break;
         have += (size_t)n;
         found = holds(data, have, text, length);
-        if (found || have < sizeof data) {
-            if (!n) break;
-        }
         const size_t keep = length > 1 ? length - 1 : 0;
         if (have > keep) {
             memmove(data, data + have - keep, keep);
