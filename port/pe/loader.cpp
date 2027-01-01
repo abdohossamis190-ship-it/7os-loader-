@@ -233,7 +233,13 @@ void load_vise() {
         const char* name = strrchr(g_paths[index], '\\');
         vise_add(&g_images[index], name ? name + 1 : g_paths[index]);
     }
-    if (!found) return;
+    // The VISE settings host must run even when no VISE plugins are installed.
+    // Its frame registers the pause-menu Settings row and displays the empty state.
+    start();
+    if (!found) {
+        logf("[pe][error] stage=vise_host_registry reason=capacity");
+        return;
+    }
     folder_add("scripts");
     vise_start();
 }
