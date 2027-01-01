@@ -23,7 +23,7 @@
 #define VIEW_PAGE 4096u
 struct DiskView { uint8_t *front, *order; uint32_t front_size, pages; };
 static void view_free(struct DiskView* v) { free(v->front), free(v->order), *v = (struct DiskView){0}; }
-struct DiskSource { char* path; uint64_t offset; struct DiskView view; };
+struct DiskSource { char* path; uint64_t offset; struct DiskView view; struct stat source_was; };
 static struct {
     uint8_t* index;
     uint32_t size, count;
@@ -52,6 +52,14 @@ static void disk_clear(void) {
 static int disk_stat_same(const struct stat* a, const struct stat* b) {
     return a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
         a->st_size == b->st_size &&
+        a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+        a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+        a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+        a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+
+static int disk_source_same(const struct stat* a, const struct stat* b) {
+    return a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
         a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
         a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
         a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
@@ -160,7 +168,10 @@ static int disk_read(uint32_t file, uint64_t at, uint32_t n, void* out) {
         disk_let_go();
         g_disk.opened = open(s->path, O_RDONLY | O_NOFOLLOW);
         g_disk.opened_file = file;
-        if (g_disk.opened >= 0 && fstat(g_disk.opened, &g_disk.opened_was)) disk_let_go();
+        if (g_disk.opened >= 0 &&
+            (fstat(g_disk.opened, &g_disk.opened_was) ||
+             !disk_source_same(&g_disk.opened_was, &s->source_was) ||
+             s->source_was.st_size != (off_t)disk_rows()[file].size)) disk_let_go();
     }
     if (g_disk.opened < 0 || fstat(g_disk.opened, &st) || !S_ISREG(st.st_mode) ||
         st.st_size < 0 || s->view.front_size > disk_rows()[file].size ||
