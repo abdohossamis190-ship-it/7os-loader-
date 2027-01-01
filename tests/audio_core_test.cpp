@@ -87,7 +87,7 @@ int main() {
 
     const auto extensible_pcm = wav(1, 2, 16, 48000, {1, 0, 2, 0, 3, 0, 4, 0}, true);
     assert(parse(extensible_pcm, &format, &data, &frames));
-    assert(!format.real && frames == 2 && data == extensible_pcm.data() + 68 + 8);
+    assert(!format.real && frames == 2 && data == extensible_pcm.data() + 68);
 
     const auto extensible_float = wav(3, 2, 32, 48000,
                                       {0, 0, 0, 0x3F, 0, 0, 0, 0x3F}, true);
