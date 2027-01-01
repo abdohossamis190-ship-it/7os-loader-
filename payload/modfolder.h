@@ -131,7 +131,10 @@ static char** folder_names(const char* path, int* count) {
     DIR* const d = opendir(path);
     char** list = 0;
     int n = 0, room = 0, failed = !d;
-    for (struct dirent* e; d && !failed && (e = readdir(d));) {
+    while (d && !failed) {
+        errno = 0;
+        struct dirent* const e = readdir(d);
+        if (!e) { failed = errno != 0; break; }
         if (e->d_name[0] == '.') continue;
         if (n == room) {
             const int next = room * 2 + 32;
@@ -160,8 +163,10 @@ static void mods_walk(struct ModSet* s, const char* path, const char* as, int de
     for (int i = 0; i < n; i++) {
         char full[512], name[MOD_NAME * 2], below[MOD_NAME * 2 + 1];
         struct stat st;
-        const int long_path = snprintf(full, sizeof full, "%s/%s", path, names[i]) >= (int)sizeof full;
-        const int long_name = snprintf(name, sizeof name, "%s%s", as, *as ? names[i] : root_as(names[i])) >= (int)sizeof name;
+        const int path_len = snprintf(full, sizeof full, "%s/%s", path, names[i]);
+        const int name_len = snprintf(name, sizeof name, "%s%s", as, *as ? names[i] : root_as(names[i]));
+        const int long_path = path_len < 0 || path_len >= (int)sizeof full;
+        const int long_name = name_len < 0 || name_len >= (int)sizeof name;
         if (long_path || long_name || lstat(full, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode)) {
             if (depth < MOD_DEPTH) {
@@ -219,8 +224,9 @@ static void mods_add(struct ModSet* s, const char* folder) {
         if (S_ISDIR(st.st_mode) && !is_root_name(names[i]) && is_mod_folder(path)) { mods_walk(s, path, "", 1); continue; }
         if (S_ISDIR(st.st_mode)) {
             const char* const as = root_as(names[i]);
-            snprintf(name, sizeof name, "%s%s/", is_root_name(as) ? "" : "mods/", as);
-            mods_walk(s, path, name, 1);
+            const int name_len = snprintf(name, sizeof name, "%s%s/", is_root_name(as) ? "" : "mods/", as);
+            if (name_len < 0 || name_len >= (int)sizeof name) s->skipped++;
+            else mods_walk(s, path, name, 1);
         } else if (is_picture(names[i]) || is_useless(names[i])) {
             if (name_ends(names[i], ".zip") || name_ends(names[i], ".rar") || name_ends(names[i], ".7z")) printf("mods: %s hay que descomprimirlo\n", names[i]);
             if (is_pc_tool(names[i])) printf("mods: %s es del PC, aqui sobra: no se carga\n", names[i]);
