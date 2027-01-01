@@ -17,7 +17,10 @@ static int pe_layout(const uint8_t* head, uint32_t len, uint64_t file_size, stru
     if (pe > len || len - pe < 24 + 112 || memcmp(head + pe, "PE\0\0", 4) || pe_u16(head + pe + 4) != 0x8664 || pe_u16(head + pe + 24) != 0x20b) return -1;
     const uint32_t sections = pe_u16(head + pe + 6), table = pe + 24 + pe_u16(head + pe + 20), headers = pe_u32(head + pe + 24 + 60);
     out->image_size = pe_u32(head + pe + 24 + 56);
-    if (sections >= PE_PARTS || table > len || (len - table) / 40 < sections || headers > file_size || headers > out->image_size) return -1;
+    const uint64_t table_end = (uint64_t)table + (uint64_t)sections * 40;
+    if (!sections || sections >= PE_PARTS || table_end > len ||
+        !out->image_size || !headers || headers > file_size ||
+        headers > out->image_size || table_end > headers) return -1;
     out->parts[0].at = 0, out->parts[0].size = out->parts[0].room = headers, out->parts[0].from = 0, out->parts[0].runs = 0;
     out->count = 1;
     for (uint32_t i = 0; i < sections; i++) {
@@ -25,7 +28,13 @@ static int pe_layout(const uint8_t* head, uint32_t len, uint64_t file_size, stru
         const uint32_t virtual_size = pe_u32(s + 8), at = pe_u32(s + 12), raw = pe_u32(s + 16), from = pe_u32(s + 20);
         const uint32_t size = virtual_size && virtual_size < raw ? virtual_size : raw, room = virtual_size > size ? virtual_size : size;
         if (!room) continue;
-        if (at > out->image_size || room > out->image_size - at || (size && ((uint64_t)from + size > file_size))) return -1;
+        if (at < headers || at > out->image_size || room > out->image_size - at ||
+            (size && ((uint64_t)from + size > file_size || from < headers))) return -1;
+        for (int k = 1; k < out->count; k++) {
+            const struct PePart* const prior = &out->parts[k];
+            if (at < (uint64_t)prior->at + prior->room &&
+                prior->at < (uint64_t)at + room) return -1;
+        }
         struct PePart* const p = &out->parts[out->count++];
         p->at = at, p->size = size, p->room = room, p->from = from, p->runs = (pe_u32(s + 36) & kRuns) != 0;
     }
