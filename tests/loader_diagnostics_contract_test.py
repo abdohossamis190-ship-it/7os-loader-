@@ -56,7 +56,7 @@ manager = (root / "payload/manage/manage.cpp").read_text(encoding="utf-8")
 assert "constexpr milliseconds kTurn{50}, kLookEvery{2000}, kPatience{3000};" in manager
 assert 'constexpr ManagePaths kConsole = {"/data/GTAVI-MODS", "/data/GTAVI-MODS-apagados", "/mnt/usb%d"' in manager
 run_start = manager.index("void run()")
-run_end = manager.index("\\n\\n", manager.index("if (mods || usb) publish();", run_start))
+run_end = manager.index("\n\n", manager.index("if (mods || usb) publish();", run_start))
 polling = manager[run_start:run_end]
 assert "look_at_all();" in polling, "initial automatic inventory scan must remain enabled"
 assert "next = Clock::now() + kLookEvery;" in polling, "automatic scan interval must remain intact"
