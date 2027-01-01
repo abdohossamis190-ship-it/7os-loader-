@@ -11,6 +11,8 @@
 #include "guard.h"
 #include "host_api.h"
 #include "host_tables.h"
+#include "host_cars.h"
+#include "../../host/core/cars.h"
 #include "labels.h"
 #include "langpack.h"
 #include "pc_code.h"
@@ -278,7 +280,10 @@ int load_mods(uint8_t* room, size_t size) {
         return slot_held(-1), given;
     });
     const bool placed = pc_code_install();
-    if (placed) pc_sites_keep(pc_request()->base);
+    if (placed) {
+        pc_sites_keep(pc_request()->base);
+        cars_install({VP_CARS_COLUMNS, VP_CARS_PLACES, VP_CARS_STORES});
+    }
     logf("[pe] funciones del juego de PC: %s", placed ? "puestas" : "sin sitio, los mods que las llamen apagaran esa parte");
     pc_show_header();
     labels_install(VP_TABLE_LABEL_LOOKUP, VP_TEXTS_STORE, VP_TEXTS_TAKE, VP_TEXTS_LEAVE, &host_log), phone_labels = {&label_key, &label_clear};
