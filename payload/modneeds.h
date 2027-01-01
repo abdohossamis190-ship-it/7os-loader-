@@ -6,6 +6,36 @@ static const char kLuaInside[] = "attempt to compare";
 static const struct ModMachine { const char *says, *name; } kMachines[] = {{".luau", "VISE (vise-luau.asi)"}, {"main.lua", "ViceLua.asi"}};
 enum { NEED_LUAU, NEED_LUA, NEED_MACHINES };
 
+/* Scan large mod DLLs in bounded chunks instead of allocating the whole file. */
+static int file_says(const char* path, const char* text) {
+    if (!path || !text || !*text) return 0;
+    const size_t length = strlen(text);
+    if (length > 256) return 0;
+    uint8_t data[1 << 16];
+    size_t have = 0;
+    int found = 0;
+    const int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    if (fd < 0) return 0;
+    while (!found) {
+        ssize_t n;
+        do n = read(fd, data + have, sizeof data - have); while (n < 0 && errno == EINTR);
+        if (n < 0) break;
+        if (!n) break;
+        have += (size_t)n;
+        found = holds(data, have, text, length);
+        if (found || have < sizeof data) {
+            if (!n) break;
+        }
+        const size_t keep = length > 1 ? length - 1 : 0;
+        if (have > keep) {
+            memmove(data, data + have - keep, keep);
+            have = keep;
+        }
+    }
+    close(fd);
+    return found;
+}
+
 static int need_machine(const char* name) {
     if (!strncasecmp(name, "mods/", 5)) name += 5;
     const char* const in = !strncasecmp(name, "scripts/", 8) ? name + 8 : 0;
