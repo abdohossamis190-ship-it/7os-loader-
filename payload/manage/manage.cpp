@@ -135,6 +135,7 @@ std::vector<Unit> rivals(const std::string& name, const std::vector<std::string>
 }
 std::string diagnostic_tail() {
     const char* const paths[] = {"/data/7osloader-report.txt", "/data/7osloader/7OSML.log"};
+    std::vector<std::string> found;
     for (const char* path : paths) {
         FILE* f = fopen(path, "r");
         if (!f) continue;
@@ -144,23 +145,27 @@ std::string diagnostic_tail() {
         if (fseek(f, from, SEEK_SET)) { fclose(f); continue; }
         char line[512];
         if (from) (void)fgets(line, sizeof line, f);
-        std::vector<std::string> found;
         while (fgets(line, sizeof line, f)) {
+            // Model conversion and in-game resource registration report their
+            // results through these channels. Keep them visible alongside PE
+            // and general diagnostics so "enabled" is not mistaken for
+            // "accepted by the game's streaming manager".
             if (!strstr(line, "[pe][error]") && !strstr(line, "[diagnostic]") &&
+                !strstr(line, "[sueltos]") && !strstr(line, "preparar:") &&
                 !strstr(line, "NEEDS ") && !strstr(line, "MISSING") &&
-                !strstr(line, "no tiene") && !strstr(line, "FALTA")) continue;
+                !strstr(line, "no tiene") && !strstr(line, "FALTA") &&
+                !strstr(line, "no se puede usar en la PS5") &&
+                !strstr(line, "el juego no lo puede leer de ahi")) continue;
             line[strcspn(line, "\r\n")] = 0;
             found.emplace_back(line);
-            if (found.size() > 24) found.erase(found.begin());
+            if (found.size() > 32) found.erase(found.begin());
         }
         fclose(f);
-        if (!found.empty()) {
-            std::string out;
-            for (const std::string& item : found) out += (out.empty() ? "" : "\n") + item;
-            return out;
-        }
     }
-    return "No runtime error events recorded in the latest report.";
+    if (found.empty()) return "No runtime error events recorded in the latest report.";
+    std::string out;
+    for (const std::string& item : found) out += (out.empty() ? "" : "\n") + item;
+    return out;
 }
 
 void publish() {
