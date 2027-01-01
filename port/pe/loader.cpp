@@ -128,6 +128,23 @@ static void load_plugin(const Candidate& c) {
     const int at = g_count;
     if (load(c)) vise_add(&g_images[at], strrchr(g_paths[at], '\\') + 1);
 }
+static bool safe_package_plugin(const char* path, size_t size) {
+    if (!path || !size || path[0] == '/' || path[0] == '\\\\') return false;
+    size_t start = 0;
+    for (size_t i = 0; i <= size; i++) {
+        if (i < size && path[i] != '/') {
+            const unsigned char ch = static_cast<unsigned char>(path[i]);
+            if (ch < 0x20 || ch == '\\\\' || ch == ':' || ch == '"' || ch == '\\0') return false;
+            continue;
+        }
+        const size_t part = i - start;
+        if (!part || (part == 1 && path[start] == '.') ||
+            (part == 2 && path[start] == '.' && path[start + 1] == '.')) return false;
+        start = i + 1;
+    }
+    return ends_with(path, ".dll") || ends_with(path, ".asi");
+}
+
 static void load_package(const char* folder) {
     char name[kVfsName];
     if (snprintf(name, sizeof name, "%svise.mod.json", folder) >= static_cast<int>(sizeof name)) return;
@@ -142,7 +159,17 @@ static void load_package(const char* folder) {
     const char *from = find(p, end, '['), *const close = find(from, end, ']');
     while (close && (from = find(from, close, '"'))) {
         const char* const to = find(++from, close, '"');
-        if (!to || snprintf(name, sizeof name, "%s%.*s", folder, static_cast<int>(to - from), from) >= static_cast<int>(sizeof name)) break;
+        if (!to) break;
+        const size_t relative_size = static_cast<size_t>(to - from);
+        const size_t folder_size = strlen(folder);
+        if (!safe_package_plugin(from, relative_size) || relative_size >= sizeof name - folder_size) {
+            logf("[pe][error] stage=package_manifest reason=invalid_plugin_path package=%s", folder);
+            from = to + 1;
+            continue;
+        }
+        memcpy(name, folder, folder_size);
+        memcpy(name + folder_size, from, relative_size);
+        name[folder_size + relative_size] = '\\0';
         const char* const leaf = strrchr(name, '/') + 1;
         char where[kVfsName] = "";
         memcpy(where, name, static_cast<size_t>(leaf - name)), where[leaf - name] = '\0';
