@@ -19,7 +19,7 @@ struct VpDiskFile {
 };
 
 enum { VP_READ_FREE, VP_READ_WANTED, VP_READ_DONE, VP_READ_FAILED };
-#define VP_READS 4
+#define VP_READS 8
 #define VP_READ_MAX 0x20000u
 struct VpRead {
     uint32_t state, file;
