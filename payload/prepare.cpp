@@ -189,6 +189,11 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
 
 }
 
+void prepare_refresh() {
+    g.looked = false;
+    g.finished = false;
+}
+
 void prepare_begin(const PrepareHooks* hooks, const char* store) {
     g = {};
     g.hooks = *hooks, g.store = store;
