@@ -47,7 +47,7 @@ for root, _, files in os.walk("."):
         except UnicodeDecodeError:
             continue
         o = s
-        s = s.replace("GTAVI-MODS", "7osloader").replace("VIModLoader.log", "7osLoader.log")
+        s = s.replace("VIModLoader.log", "7osLoader.log")
         out = []
         for line in s.split("\n"):
             if "flashierpeak" not in line and "Copyright" not in line:
