@@ -126,7 +126,8 @@ int load_mods(uint8_t* room, size_t size) {
     const bool placed = pc_code_install();
     logf("[pe] funciones del juego de PC: %s", placed ? "puestas" : "sin sitio, los mods que las llamen apagaran esa parte");
     pc_show_header();
-    static_assert(kTlsGame == kTlsSlots - 1, "el hueco del juego, detras de los de los modulos");
+    static_assert(kTlsGame == kTlsSlots - 2, "the game TLS slot is reserved between Windows module slots");
+    static_assert(tls_slot(kTlsModules - 1) == kTlsSlots - 1, "the final VISE module uses the final TLS slot");
     if (placed && thread_game()) thread_game()->tls[kTlsGame] = pc_script_install(pc_base());
     module_add({"game.exe", "game.exe", reinterpret_cast<uint8_t*>(pc_base()), pc_size(), nullptr, nullptr, false});
     module_add({"ViceHook.dll", "ViceHook.dll", &g_bases[0], 1, nullptr, vicehook_table(), false});
