@@ -3,6 +3,7 @@
 #include "gamestore.h"
 #include "host_api.h"
 #include "win_files.h"
+#include "win_seek.h"
 
 namespace vp {
 namespace pe {
@@ -304,7 +305,7 @@ int SetEndOfFile(void* h) {
 
 const Row kRows[] = {
     VP_ROW(CreateFileW), VP_ROW(NtReadFile), VP_ROW(NtWriteFile), VP_ROW(ReadFile), VP_ROW(WriteFile), VP_ROW(RtlNtStatusToDosError),
-    VP_ROW(SetFilePointerEx), VP_ROW(GetFileSizeEx), VP_ROW(FlushFileBuffers), VP_ROW(LockFileEx), VP_ROW(UnlockFileEx), VP_ROW(SetFileTime),
+    VP_ROW(SetFilePointerEx), VP_ROW(SetFilePointer), VP_ROW(GetFileSizeEx), VP_ROW(FlushFileBuffers), VP_ROW(LockFileEx), VP_ROW(UnlockFileEx), VP_ROW(SetFileTime),
     VP_ROW(GetFileType), VP_ROW(GetFileInformationByHandle), VP_ROW(GetFileInformationByHandleEx), VP_ROW(SetFileInformationByHandle),
     VP_ROW(SetEndOfFile), VP_ROW(GetFinalPathNameByHandleW),
 };
