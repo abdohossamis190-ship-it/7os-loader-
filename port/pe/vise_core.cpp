@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "host_api.h"
+#include "mod_input.h"
 #include "pc_code.h"
 #include "pcimage.h"
 #include "vise_natives.h"
@@ -401,10 +402,12 @@ void on_key(uint32_t vk, uint16_t, uint8_t, int, int alt, int was_down, int is_u
         Slot& s = g_slots[i];
         if (s.use == Use::Key && s.generation == generation[i] && s.owner->state == State::Running) {
             Plugin* const owner = s.owner;
+            const uint32_t translated = modkeys::told(modkeys::of_module(owner->name), vk, is_up);
+            if (!translated) continue;
             const vise_key_fn fn = reinterpret_cast<vise_key_fn>(s.fn);
             void* const user = s.user;
             const uint32_t began = clock_ms();
-            fn(user, vk, !is_up, mods);
+            fn(user, translated, !is_up, mods);
             note_callback_time(owner, "key", began);
         }
     }
