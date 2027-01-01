@@ -240,9 +240,15 @@ static const char* mod_file_base(const char* path) {
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
     static uint8_t head[PE_HEAD_MAX];
     const int fd = open(f->path, O_RDONLY);
-    const ssize_t n = fd >= 0 ? read(fd, head, sizeof head) : -1;
+    size_t got = 0;
+    while (fd >= 0 && got < sizeof head) {
+        const ssize_t n = read(fd, head + got, sizeof head - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        got += (size_t)n;
+    }
     if (fd >= 0) close(fd);
-    const uint32_t room = n > 0 ? dll_size(head, (size_t)n) : 0;
+    const uint32_t room = got ? dll_size(head, got) : 0;
     if (!room) { printf("mods: %s no es un mod de Windows de 64 bits\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
     f->where = room > VP_DLL_APART ? MOD_BIG_DLL : MOD_KEEP;
     if (f->where == MOD_KEEP) s->dll_room += room;
