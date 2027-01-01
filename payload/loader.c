@@ -707,10 +707,16 @@ static int prepare_open(void) { atomic_store(&g_page_busy, kPageModels); return 
 static const struct PrepareHooks kPrepareHooks = {prepare_say, prepare_notice, prepare_open, screen_set, screen_close};
 static const struct ManageHooks kManageHooks = {prepare_say, prepare_notice, page_busy, 0};
 
+#define LIST_PATH "/data/viceport/lista.txt"
+#define LIST_NAME "vimodloader/mods.txt"
+#define WISHES_PATH SAVES_DIR "/vimodloader+wanted.txt"
+
 static void prepare_turn(void) {
     const char* roots[1];
     if (!manage_pause()) return;
+    manage_grant(WISHES_PATH);
     prepare_idle(roots, mod_roots(roots));
+    manage_note(LIST_PATH);
     manage_resume();
     atomic_store(&g_page_busy, 0);
 }
@@ -772,6 +778,9 @@ static int read_mods(int pid) {
     char game[1024];
     const char* roots[1];
     const int count = mod_roots(roots), held = page_hold();
+    struct stat list;
+    if (held) manage_grant(WISHES_PATH), manage_note(LIST_PATH);
+    if (!stat(LIST_PATH, &list) && list.st_size) mods_note(&s, LIST_PATH, LIST_NAME, &list);
     prepare_refresh();
     if (prepare_look(roots, count, 0) == PREPARE_MISSING) notice("7os Loader: there are new models to prepare. Close the game and wait for the notice.");
     if (box_game(pid, game, sizeof game)) game_files(&s, game);
