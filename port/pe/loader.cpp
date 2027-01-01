@@ -96,6 +96,20 @@ Candidate next_dll(const char* folder, const char* last) {
 
 }
 
+static bool also_plugin(const char* name) {
+    const char* const leaf = strrchr(name, '/') + 1;
+    const auto same = [leaf](const char* other) {
+        const char* const slash = strrchr(other, '/');
+        return slash && !strcasecmp(slash + 1, leaf) &&
+               (!strncasecmp(other, "plugins/", 8) || !strncasecmp(other, "packages/", 9));
+    };
+    for (int i = 0; i < kVfsFiles; i++)
+        if (const VfsFile& f = vfs_table()[i]; !f.removed && same(f.name)) return true;
+    for (int i = 0; i < disk_count(); i++)
+        if (disk_at(i)->flags & VP_DISK_DLL && same(disk_name(i))) return true;
+    return false;
+}
+
 int load_mods(uint8_t* room, size_t size) {
     if (room) g_room = room, g_room_size = size;
     disk_set_pause([] { return thread_yield(0); });
@@ -117,7 +131,7 @@ int load_mods(uint8_t* room, size_t size) {
         const int at = g_count;
         if (load(c)) {
             started++;
-            if (image_export(g_images[at], "vise_plugin_init") && g_root_vise_count < 16)
+            if (image_export(g_images[at], "vise_plugin_init") && !also_plugin(c.name) && g_root_vise_count < 16)
                 g_root_vise[g_root_vise_count++] = at;
         }
     }
