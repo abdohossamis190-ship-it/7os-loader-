@@ -86,15 +86,12 @@ static int is_mod_file(const char* name) {
     else leaf = package_dll(name);
     return leaf && is_dll_name(leaf);
 }
-static uint32_t dll_size(const uint8_t* d, size_t len) {
-    uint32_t at = 0, size = 0;
-    if (len < 0x40 || memcmp(d, "MZ", 2)) return 0;
-    memcpy(&at, d + 0x3c, 4);
-    if (at > len || len - at < 84 || memcmp(d + at, "PE\0\0", 4)) return 0;
-    memcpy(&size, d + at + 24 + 56, 4);
-    return size > UINT32_MAX - DLL_PAGE ? 0 : (size + DLL_PAGE - 1) & ~(DLL_PAGE - 1);
+static uint32_t dll_size(const uint8_t* d, size_t len, uint64_t file_size) {
+    struct PeLayout layout;
+    if (len > UINT32_MAX || pe_layout(d, (uint32_t)len, file_size, &layout) ||
+        layout.image_size > UINT32_MAX - DLL_PAGE) return 0;
+    return (layout.image_size + DLL_PAGE - 1) & ~(DLL_PAGE - 1);
 }
-
 static void mods_note(struct ModSet* s, const char* path, const char* name, const struct stat* st) {
     if (s->count == s->room_count) {
         const int room = s->room_count * 2 + 256;
@@ -261,7 +258,7 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     }
     if (stable) stable = !mod_source_stat(fd, f, &after) && mod_source_same(&before, &after);
     if (fd >= 0) close(fd);
-    const uint32_t room = stable && got == want ? dll_size(head, got) : 0;
+    const uint32_t room = stable && got == want ? dll_size(head, got, f->size) : 0;
     if (!room) { printf("mods: %s changed or is not a readable 64-bit PE mod\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
     f->where = room > VP_DLL_APART ? MOD_BIG_DLL : MOD_KEEP;
     if (f->where == MOD_KEEP) s->dll_room += room;
