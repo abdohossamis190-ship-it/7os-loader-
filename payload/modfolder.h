@@ -332,7 +332,7 @@ static int mods_pack(struct ModSet* s, const struct ModFile* f) {
     }
     uint8_t* const at = s->pack + s->size;
     struct stat first, last;
-    const int fd = open(f->path, O_RDONLY);
+    const int fd = open(f->path, O_RDONLY | O_NOFOLLOW);
     int bad = fd < 0 || mod_source_stat(fd, f, &first);
     if (!bad) bad = read_at(fd, at + before, (size_t)f->size, 0);
     if (!bad) bad = mod_source_stat(fd, f, &last) || !mod_source_same(&first, &last);
