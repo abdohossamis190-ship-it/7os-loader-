@@ -216,7 +216,13 @@ Why install(const Unit& u, bool replace, std::string* what) {
     if (Why why = plan_unit(u, &plan)) return why;
     const std::string inside = u.kind != Kind::Archive && !u.zip.empty() ? u.zip.substr(0, u.zip.rfind('/')) : "";
     const std::vector<Unit> olds = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
-    if (!olds.empty() && !replace) return "exists";
+    const auto explain_conflict = [&](const std::vector<Unit>& matches) {
+        if (matches.empty()) return;
+        *what = matches.front().name.empty() ? matches.front().key : matches.front().name;
+        *what += " at " + matches.front().folder;
+        if (matches.size() > 1) *what += " (+" + std::to_string(matches.size() - 1) + " more matches)";
+    };
+    if (!olds.empty() && !replace) { explain_conflict(olds); return "exists"; }
     const uint64_t free = room();
     if (free < plan.size + kSpare) {
         *what = std::to_string(plan.size + kSpare - free);
@@ -235,7 +241,8 @@ Why install(const Unit& u, bool replace, std::string* what) {
         stage_is("finalizing");
         look_at_mods();
         const std::vector<Unit> now = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
-        return !now.empty() && !replace ? "exists" : place(plan, inside, now, g->folders, n);
+        if (!now.empty() && !replace) { explain_conflict(now); return "exists"; }
+        return place(plan, inside, now, g->folders, n);
     });
 }
 

@@ -28,15 +28,37 @@ bool look_at(const std::string& path, struct stat* st) { return !lstat(path.c_st
 
 Why walk_in(const std::string& folder, const std::string& as, int depth, std::vector<Leaf>* out) {
     if (depth > kDeepest) return "many_files";
-    for (const std::string& name : names_in(folder)) {
+    // Read each directory once. names_in() first stats the directory and then
+    // opens it, which is avoidable on slow USB filesystems. Keep .partN model
+    // folders and deterministic ordering, but use dirent type hints to avoid
+    // an extra lstat for known directories.
+    struct Entry { std::string name; unsigned char type; };
+    std::vector<Entry> entries;
+    DIR* const d = opendir(folder.c_str());
+    if (!d) return "lost";
+    while (const dirent* const e = readdir(d)) {
+        if (e->d_name[0] != '.' || is_part_folder(e->d_name))
+            entries.push_back({e->d_name, e->d_type});
+    }
+    closedir(d);
+    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.name < b.name; });
+    for (const Entry& e : entries) {
+        const std::string path = join(folder, e.name), inner = as + e.name;
+#ifdef DT_DIR
+        if (e.type == DT_DIR) {
+            if (out->size() >= kMostFiles) return "many_files";
+            out->push_back({inner, 0, true});
+            if (Why why = walk_in(path, inner + "/", depth + 1, out)) return why;
+            continue;
+        }
+#endif
         struct stat st;
-        const std::string path = join(folder, name), inner = as + name;
         if (!look_at(path, &st)) return "lost";
         if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) continue;
         if (out->size() >= kMostFiles) return "many_files";
-        out->push_back({inner, S_ISREG(st.st_mode) ? static_cast<uint64_t>(st.st_size) : 0, S_ISDIR(st.st_mode)});
-        if (!S_ISDIR(st.st_mode)) continue;
-        if (Why why = walk_in(path, inner + "/", depth + 1, out)) return why;
+        const bool is_folder = S_ISDIR(st.st_mode);
+        out->push_back({inner, S_ISREG(st.st_mode) ? static_cast<uint64_t>(st.st_size) : 0, is_folder});
+        if (is_folder) if (Why why = walk_in(path, inner + "/", depth + 1, out)) return why;
     }
     return nullptr;
 }
