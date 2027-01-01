@@ -1,5 +1,6 @@
 #include "vise_core.h"
 #include "vise_menu.h"
+#include "vise_log.h"
 
 #include <stddef.h>
 #include <stdlib.h>
@@ -109,6 +110,8 @@ void remember(vise_log_level_t level, const char* text, size_t size) {
 void say(vise_log_level_t level, const char* text, size_t size) {
     static const char* const kNames[] = {"trace", "debug", "info", "aviso", "error"};
     remember(level, text, size);
+    static const char* const kFileNames[] = {"TRACE", "DEBUG", "INFO", "WARN", "ERROR"};
+    vise_log_line(kFileNames[level], text, size);
     logf("[vise] %s: %.*s", kNames[level], static_cast<int>(size > 900 ? 900 : size), text);
 }
 VISE_CALL void host_log_line(void*, vise_log_level_t level, vise_str_view_t m) {
@@ -511,6 +514,7 @@ void stop_plugin(Plugin& p) {
 }
 
 void run() {
+    vise_log_start();
     if (!thread_enter(thread_game())) {
         for (int i = 0; i < g_plugin_count; i++) {
             Plugin& p = g_plugins[i];
@@ -541,6 +545,7 @@ void run() {
         logf("[vise] guiones de scripts/: %s", vise_status_name(s));
     }
     for (;; thread_yield(0), g_frames++) {
+        vise_log_frame();
         deliver_queued();
         { const Turn_ turn; vise_menu_frame(); }
         ticks();
