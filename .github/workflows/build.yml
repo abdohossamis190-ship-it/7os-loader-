@@ -33,6 +33,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang-18 lld-18 llvm-18 cmake make python3 git curl unzip
 
+      - name: Check loader diagnostics contract
+        run: python3 tests/loader_diagnostics_contract_test.py
+
       - name: Build the PS5 Payload SDK
         run: |
           mkdir -p "$TMPDIR"
