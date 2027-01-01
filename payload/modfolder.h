@@ -263,8 +263,14 @@ static int mod_source_stat(int fd, const struct ModFile* f, struct stat* st) {
         (uint64_t)st->st_size != f->size;
 }
 static int mod_source_same(const struct stat* a, const struct stat* b) {
+    /* Seconds-only timestamps can miss rapid USB edits. Compare sub-second mtime
+       and ctime too, alongside identity and size, before accepting a read. */
     return a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
-        a->st_size == b->st_size && a->st_mtime == b->st_mtime;
+        a->st_size == b->st_size &&
+        a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+        a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+        a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+        a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
@@ -337,9 +343,7 @@ static int file_wants_images(const char* path) {
         const size_t tail = have < 17 ? have : 17;
         memmove(part, part + have - tail, tail), have = tail;
     }
-    if (stable) stable = !fstat(fd, &after) && before.st_dev == after.st_dev &&
-        before.st_ino == after.st_ino && before.st_size == after.st_size &&
-        before.st_mtime == after.st_mtime;
+    if (stable) stable = !fstat(fd, &after) && mod_source_same(&before, &after);
     if (fd >= 0) close(fd);
     return stable && found;
 }
@@ -481,8 +485,7 @@ static uint8_t* read_whole(const char* path, size_t* len) {
         got += (size_t)r;
     }
     const int stable = p && got == (size_t)before.st_size && !fstat(fd, &after) &&
-        before.st_dev == after.st_dev && before.st_ino == after.st_ino &&
-        before.st_size == after.st_size && before.st_mtime == after.st_mtime;
+        mod_source_same(&before, &after);
     if (fd >= 0) close(fd);
     if (stable) { *len = got; return p; }
     free(p);
