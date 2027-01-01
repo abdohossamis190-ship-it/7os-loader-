@@ -80,7 +80,7 @@ static void needs_of_dll(const struct ModSet* s, const char* path, void* who, Ne
     size_t len = 0;
     uint32_t pe = 0, rva = 0;
     uint8_t* const d = read_whole(path, &len);
-    if (d && dll_size(d, len) && (memcpy(&pe, d + 0x3c, 4), (size_t)pe + IMPORTS + 4 <= len)) {
+    if (d && dll_size(d, len, len) && (memcpy(&pe, d + 0x3c, 4), (size_t)pe + IMPORTS + 4 <= len)) {
         memcpy(&rva, d + pe + IMPORTS, 4);
         size_t at = rva ? need_place(d, len, rva) : len;
         for (int i = 0; i < NEED_IMPORTS && at + ROW <= len; i++, at += ROW) {
