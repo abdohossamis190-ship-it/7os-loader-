@@ -7,7 +7,9 @@ The PS5 build exposes a 7OS-specific phone compatibility bridge to PE plugins th
 The additive VISE extension is obtained through vise_core_get_ps5_phone_api_v1 and currently supports:
 - Creating a phone icon from a 128x128 RGBA8 image.
 - Registering, removing, and querying custom phone tiles.
-- Polling and consuming a tile launch event.
+- Polling and consuming a tile launch event. Phone selection notifications use a bounded 16-entry queue so rapid selections are not silently overwritten; queue overflow is counted and logged.
+- Removing a registered app clears its pending focus/current-app state. The phone screen records which app last showed its layer and releases that layer when that app is removed.
+- Phone rendering tracks target discovery, missing targets, render-target failures, and fallback frames, with periodic aggregate diagnostics when failures occur.
 - Allocating, drawing to, and releasing 7OS screen layers.
 - Showing or hiding a custom screen on the GTA phone.
 - Querying phone-open state and home-grid focus.
@@ -50,8 +52,8 @@ A PC VISE plugin is not automatically PS5-compatible just because it imports a p
 
 ## Remaining porting milestones
 
-1. Add a PS5-owned label registration and lookup path for custom phone tiles.
-2. Add and verify phone-app input/event delivery.
+1. Add a PS5-owned label registration and lookup path for custom phone tiles. Custom labels remain unsupported; the current game tile label field still uses the game's own localization lookup.
+2. Verify phone selection queue delivery and app-specific launch polling on the target console; add a documented two-app isolation test plugin.
 3. Test app removal, screen-layer cleanup, repeated launches, multiple apps, and failure paths on the target console.
 4. Expand the supported VISE API only when each added capability has a real PS5 implementation and tests.
 
