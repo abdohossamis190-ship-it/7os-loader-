@@ -705,7 +705,7 @@ function showWork(now) {
 }
 function render() {
   if (!mods) return;
-  var now = Date.now(), working = mods.op.verb === 'install' && (mods.op.stage === 'run' || mods.op.stage === 'wait');
+  var now = Date.now(), working = mods.op.verb === 'install' && (mods.op.stage === 'run' || mods.op.stage === 'wait' || mods.op.stage === 'finalizing');
   document.body.classList.toggle('checking', wanted === 'work' && !mods.op.total);
   if (wanted === 'work' && working) showWork(now);
   if (flash && now > flash.until) flash = null;
