@@ -185,16 +185,19 @@ bool judge_on_drive(Unit* u, const std::vector<convert::File>& models) {
     const std::string model_what = u->what;
     const Plan p = plan_of(leaves, u->key == kLooseKey ? "Modelos" : u->name);
     if (p.why && !strcmp(p.why, "none")) return false;
-    if (p.models && u->kind != Kind::Models && u->kind != Kind::Code) return false;
 
+    // Match VIModLoader's USB catalogue behaviour: the install planner is
+    // authoritative for whether a folder contains a model pack. Converter
+    // discovery is useful for diagnostics, but must not hide a pack when its
+    // index/tail layout is a valid planner candidate that the scanner does not
+    // recognise (for example, a pack copied with an extra directory layer).
     u->why = p.why ? p.why : model_why;
     if (model_why) u->what = model_what;
     u->size = p.size, u->modules = p.modules;
-    if (!p.why) {
-        u->name = p.name;
-        if (p.models) u->kind = Kind::Models;
-        else if (u->kind != Kind::Models) u->kind = Kind::Code;
-    }
+    if (!p.why) u->name = p.name;
+    if (p.models) u->kind = Kind::Models;
+    else if (!p.why && u->kind != Kind::Models) u->kind = Kind::Code;
+
     // Match the installed catalogue's stable identity for model-only packs.
     // The loose root pack uses its reserved key; named packs use their folder
     // name. Do not use the planner's display label ("Modelos") as an ID.
