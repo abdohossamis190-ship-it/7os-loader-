@@ -46,7 +46,7 @@ void GetCurrentThreadStackLimits(uint64_t* low, uint64_t* high) {
     // The PS5 host has no exported fiber/script stack query equivalent to
     // the Windows implementation. The PE thread adapter can identify its
     // dedicated visitor stack; otherwise use a conservative frame-based range.
-    if (thread_stack(low, high)) return;
+    if (fiber_stack(low, high) || thread_stack(low, high)) return;
     constexpr uint64_t kPage = 0x1000, kBelow = 0x8000, kAbove = 0x1000;
     const uint64_t here = reinterpret_cast<uint64_t>(__builtin_frame_address(0)) & ~(kPage - 1);
     *low = here - kBelow, *high = here + kAbove;
