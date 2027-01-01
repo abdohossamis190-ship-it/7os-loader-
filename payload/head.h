@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #define VP_HEAD_MAGIC 0x54534856u
-#define VP_HEAD_ABI 23u
+#define VP_HEAD_ABI 24u
 #define VP_LOG_SIZE 32768u
 #define VP_INIT_DONE 5u
 #define VP_INIT_DATA 3u
@@ -61,6 +61,25 @@ struct VpHead {
     uint64_t turn_stub, turn_real;
     uint64_t map;
     uint64_t menu_told;
+    uint64_t guard;
+};
+
+#define VP_MODS 32
+enum { VP_MOD_STARTS, VP_MOD_LOADED, VP_MOD_FAILED };
+enum { VP_DOES_START, VP_DOES_SCRIPT, VP_DOES_THREAD, VP_DOES_KEY, VP_DOES_EVENT, VP_DOES_HOOK, VP_DOES_SOUND };
+enum { VP_CRASH_NONE, VP_CRASH_NOTED, VP_CRASH_ASKED, VP_CRASH_TAKEN };
+struct VpMod {
+    char file[96];
+    uint32_t state;
+    char why[92];
+};
+struct VpGuard {
+    uint32_t now, last;
+    uint32_t crash, culprit;
+    uint32_t count, changes;
+    uint64_t thread;
+    char note[160];
+    struct VpMod mod[VP_MODS];
 };
 
 enum { VP_DATA_NONE, VP_DATA_READY, VP_DATA_TAKEN };
