@@ -153,8 +153,9 @@ bool ensure_sheet() {
 }
 
 bool commit_icon(int index) {
-    if (index < 0 || index >= g_count || g_committed[index] ||
-        !g_game.store || !g_game.txd || !ensure_sheet()) return g_committed[index];
+    if (index < 0 || index >= g_count) return false;
+    if (g_committed[index]) return true;
+    if (!g_game.store || !g_game.txd || !ensure_sheet()) return false;
     const PictureCrop at = picture_cell(index);
     for (uint32_t y = 0; y < kIconBlocks; ++y)
         memcpy(g_sheet + block16_offset(at.x / 4u, at.y / 4u + y, kSheetSide),
@@ -217,7 +218,7 @@ uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
 }
 
 bool app_icons_any() { return g_count != 0; }
-bool app_icons_ready() { return g_count && watch_function(g_game.store, reinterpret_cast<uint64_t>(&on_store)) == kWatchOn; }
+bool app_icons_ready() { return g_count && g_game.store && watch_function(g_game.store, reinterpret_cast<uint64_t>(&on_store)) == kWatchOn; }
 
 void app_icons_frame(bool phone_out) {
     if (!g_count) return;
