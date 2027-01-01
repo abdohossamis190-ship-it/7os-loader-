@@ -5,7 +5,7 @@ loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
 board = (root / "payload/manage/board.cpp").read_text(encoding="utf-8")
 
 start = loader.index("static void inventory_folder(")
-end = loader.index("\\nvoid load_vise()", start)
+end = loader.index("\nvoid load_vise()", start)
 inventory = loader[start:end]
 
 assert 'inventory_folder("plugins", &count, &bytes);' in inventory

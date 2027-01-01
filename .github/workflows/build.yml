@@ -11,6 +11,7 @@ on:
       - "port/**"
       - "game/**"
       - "tools/**"
+      - "tests/**"
       - "dependencies.sh"
       - "Makefile"
       - ".github/workflows/build.yml"
