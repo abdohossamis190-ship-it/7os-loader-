@@ -8,6 +8,7 @@
 #include "page_sheet.h"
 #include "phone.h"
 #include "phone_ids.h"
+#include "game_clock.h"
 #include "ui.h"
 #include "ui_natives.h"
 #include "ui_pass.h"
@@ -69,6 +70,23 @@ struct PhoneRenderStats {
 };
 PhoneRenderStats g_render_stats;
 uint32_t g_stats_report_age;
+uint64_t g_slow_paints;
+uint32_t g_slowest_paint_ms;
+struct PaintTimer {
+    uint32_t began = clock_ms();
+    ~PaintTimer() {
+        const uint32_t elapsed = clock_ms() - began;
+        if (elapsed < 8) return;
+        ++g_slow_paints;
+        if (elapsed > g_slowest_paint_ms) g_slowest_paint_ms = elapsed;
+        if (g_log && (g_slow_paints == 1 || g_slow_paints % 60 == 0)) {
+            char line[128];
+            snprintf(line, sizeof line, "diag: slow phone render %u ms (count=%llu max=%u ms)",
+                     elapsed, static_cast<unsigned long long>(g_slow_paints), g_slowest_paint_ms);
+            g_log(line);
+        }
+    }
+};
 
 template <typename T> T at(uint64_t p) {
     T v;
@@ -239,6 +257,7 @@ uint64_t phone_screen_view(int32_t id) {
 PhoneTarget phone_screen_last() { return g_last; }
 
 void phone_screen_paint() {
+    const PaintTimer timer;
     ++g_render_stats.paints;
     const bool open = vp::phone_open();
     const bool page = open && page_sheet_sync();
@@ -329,6 +348,8 @@ void phone_screen_reset() {
     g_diag_layer = -1;
     g_render_stats = PhoneRenderStats{};
     g_stats_report_age = 0;
+    g_slow_paints = 0;
+    g_slowest_paint_ms = 0;
 }
 
 }
