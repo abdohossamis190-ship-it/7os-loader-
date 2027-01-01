@@ -84,11 +84,12 @@ static int disk_room(uint32_t count, uint32_t names) {
 static int disk_open_pak(const char* path, uint64_t stamp) {
     struct VpPakHead h;
     struct stat st;
-    const int fd = open(path, O_RDONLY);
+    const int fd = open(path, O_RDONLY | O_NOFOLLOW);
     const char* wrong = 0;
     disk_clear();
     if (fd < 0) wrong = "no esta";
-    else if (fstat(fd, &st) || read_at(fd, &h, sizeof h, 0) || h.magic != VP_PAK_MAGIC || h.version != VP_DISK_VERSION) wrong = "no es un paquete de esta version";
+    else if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+             read_at(fd, &h, sizeof h, 0) || h.magic != VP_PAK_MAGIC || h.version != VP_DISK_VERSION) wrong = "no es un paquete de esta version";
     else if (h.total != (uint64_t)st.st_size) wrong = "esta a medio copiar";
     else if (h.stamp != stamp) wrong = "es de otro host.bin";
     else if (h.must > 1u || h.total < ((sizeof h + (uint64_t)h.count * (sizeof(struct VpDiskFile) + sizeof(uint64_t)) + h.names + 15u) & ~(uint64_t)15u)) wrong = "tiene la cabecera mal";
@@ -111,6 +112,10 @@ static int disk_open_pak(const char* path, uint64_t stamp) {
         else previous_end = offsets[i] + file->size;
     }
     free(offsets);
+    if (!wrong) {
+        struct stat after;
+        if (fstat(fd, &after) || !disk_stat_same(&st, &after)) wrong = "cambio mientras se leia";
+    }
     if (wrong) {
         printf("files.pak: %s (%s)\n", wrong, path);
         disk_clear();
