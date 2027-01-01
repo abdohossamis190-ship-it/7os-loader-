@@ -172,47 +172,185 @@ std::string from_notes(const Unit& u, const std::vector<Leaf>& leaves, bool mani
 }
 
 
-bool read_json_string(const std::string& text, size_t* at, std::string* out) {
-    if (*at >= text.size() || text[*at] != '"') return false;
-    ++*at;
-    out->clear();
-    while (*at < text.size()) {
-        const unsigned char c = static_cast<unsigned char>(text[(*at)++]);
-        if (c == '"') return true;
-        if (c < 0x20) return false;
-        if (c == '\\') {
-            if (*at >= text.size()) return false;
-            const char escaped = text[(*at)++];
-            if (escaped == '"' || escaped == '\\' || escaped == '/') out->push_back(escaped);
-            else if (escaped == 'n' || escaped == 'r' || escaped == 't') out->push_back(' ');
-            else return false;
-        } else out->push_back(static_cast<char>(c));
-        if (out->size() > 512) return false;
+class JsonReader {
+public:
+    explicit JsonReader(const std::string& input) : input_(input) {}
+
+    std::string description() {
+        whitespace();
+        if (!take('{')) return {};
+        whitespace();
+        bool have = false, invalid = false;
+        std::string found;
+        if (!take('}')) {
+            for (;;) {
+                std::string key;
+                if (!string(&key)) return {};
+                whitespace();
+                if (!take(':')) return {};
+                whitespace();
+                if (key == "description") {
+                    std::string value;
+                    if (!string(&value)) invalid = true;
+                    else if (!have) found = value, have = true;
+                    else if (found != value) invalid = true;
+                } else if (!value(0)) return {};
+                whitespace();
+                if (take('}')) break;
+                if (!take(',')) return {};
+                whitespace();
+            }
+        }
+        whitespace();
+        if (at_ != input_.size() || invalid || !have) return {};
+        const size_t first = found.find_first_not_of(" \t\r\n");
+        if (first == std::string::npos) return {};
+        return found.substr(first, found.find_last_not_of(" \t\r\n") - first + 1);
     }
-    return false;
-}
+
+private:
+    void whitespace() {
+        while (at_ < input_.size() && (input_[at_] == ' ' || input_[at_] == '\t' || input_[at_] == '\r' || input_[at_] == '\n')) ++at_;
+    }
+    bool take(char c) {
+        if (at_ >= input_.size() || input_[at_] != c) return false;
+        ++at_;
+        return true;
+    }
+    bool hex4(uint32_t* out) {
+        if (input_.size() - at_ < 4) return false;
+        uint32_t value = 0;
+        for (int i = 0; i < 4; ++i) {
+            const char c = input_[at_++];
+            const int digit = c >= '0' && c <= '9' ? c - '0' :
+                              c >= 'a' && c <= 'f' ? c - 'a' + 10 :
+                              c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+            if (digit < 0) return false;
+            value = value * 16 + static_cast<uint32_t>(digit);
+        }
+        *out = value;
+        return true;
+    }
+    bool append_utf8(std::string* out, uint32_t cp) {
+        if (cp <= 0x7f) out->push_back(static_cast<char>(cp));
+        else if (cp <= 0x7ff) {
+            out->push_back(static_cast<char>(0xc0 | (cp >> 6)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else if (cp <= 0xffff) {
+            out->push_back(static_cast<char>(0xe0 | (cp >> 12)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else if (cp <= 0x10ffff) {
+            out->push_back(static_cast<char>(0xf0 | (cp >> 18)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 12) & 0x3f)));
+            out->push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
+            out->push_back(static_cast<char>(0x80 | (cp & 0x3f)));
+        } else return false;
+        return out->size() <= 512;
+    }
+    bool string(std::string* out) {
+        if (!take('"')) return false;
+        out->clear();
+        while (at_ < input_.size()) {
+            const unsigned char c = static_cast<unsigned char>(input_[at_++]);
+            if (c == '"') return true;
+            if (c < 0x20) return false;
+            if (c != '\\') {
+                out->push_back(static_cast<char>(c));
+                if (out->size() > 512) return false;
+                continue;
+            }
+            if (at_ >= input_.size()) return false;
+            const char escaped = input_[at_++];
+            if (escaped == '"' || escaped == '\\' || escaped == '/') out->push_back(escaped);
+            else if (escaped == 'b') out->push_back('\b');
+            else if (escaped == 'f') out->push_back('\f');
+            else if (escaped == 'n') out->push_back('\n');
+            else if (escaped == 'r') out->push_back('\r');
+            else if (escaped == 't') out->push_back('\t');
+            else if (escaped == 'u') {
+                uint32_t cp = 0;
+                if (!hex4(&cp)) return false;
+                if (cp >= 0xd800 && cp <= 0xdbff) {
+                    if (input_.size() - at_ < 6 || input_[at_] != '\\' || input_[at_ + 1] != 'u') return false;
+                    at_ += 2;
+                    uint32_t low = 0;
+                    if (!hex4(&low) || low < 0xdc00 || low > 0xdfff) return false;
+                    cp = 0x10000 + ((cp - 0xd800) << 10) + (low - 0xdc00);
+                } else if (cp >= 0xdc00 && cp <= 0xdfff) return false;
+                if (!append_utf8(out, cp)) return false;
+            } else return false;
+            if (out->size() > 512) return false;
+        }
+        return false;
+    }
+    bool number() {
+        const size_t begin = at_;
+        take('-');
+        if (!take('0')) {
+            if (at_ >= input_.size() || input_[at_] < '1' || input_[at_] > '9') return false;
+            while (at_ < input_.size() && input_[at_] >= '0' && input_[at_] <= '9') ++at_;
+        } else if (at_ < input_.size() && input_[at_] >= '0' && input_[at_] <= '9') return false;
+        if (take('.')) {
+            const size_t digits = at_;
+            while (at_ < input_.size() && input_[at_] >= '0' && input_[at_] <= '9') ++at_;
+            if (digits == at_) return false;
+        }
+        if (take('e') || take('E')) {
+            if (!take('+')) take('-');
+            const size_t digits = at_;
+            while (at_ < input_.size() && input_[at_] >= '0' && input_[at_] <= '9') ++at_;
+            if (digits == at_) return false;
+        }
+        return at_ > begin;
+    }
+    bool literal(const char* word) {
+        for (const char* c = word; *c; ++c) if (at_ >= input_.size() || input_[at_++] != *c) return false;
+        return true;
+    }
+    bool value(unsigned depth) {
+        if (depth > 16 || at_ >= input_.size()) return false;
+        if (input_[at_] == '"') { std::string ignored; return string(&ignored); }
+        if (take('{')) {
+            whitespace();
+            if (take('}')) return true;
+            for (;;) {
+                std::string key;
+                if (!string(&key)) return false;
+                whitespace();
+                if (!take(':')) return false;
+                whitespace();
+                if (!value(depth + 1)) return false;
+                whitespace();
+                if (take('}')) return true;
+                if (!take(',')) return false;
+                whitespace();
+            }
+        }
+        if (take('[')) {
+            whitespace();
+            if (take(']')) return true;
+            for (;;) {
+                if (!value(depth + 1)) return false;
+                whitespace();
+                if (take(']')) return true;
+                if (!take(',')) return false;
+                whitespace();
+            }
+        }
+        if (input_[at_] == 't') return literal("true");
+        if (input_[at_] == 'f') return literal("false");
+        if (input_[at_] == 'n') return literal("null");
+        return number();
+    }
+
+    const std::string& input_;
+    size_t at_ = 0;
+};
 
 std::string description_in(const std::string& text) {
-    for (size_t at = 0; at < text.size();) {
-        if (text[at] != '"') { ++at; continue; }
-        std::string key;
-        size_t after = at;
-        if (!read_json_string(text, &after, &key)) { ++at; continue; }
-        size_t value = after;
-        while (value < text.size() && isspace(static_cast<unsigned char>(text[value]))) ++value;
-        if (key == "description" && value < text.size() && text[value] == ':') {
-            ++value;
-            while (value < text.size() && isspace(static_cast<unsigned char>(text[value]))) ++value;
-            std::string result;
-            if (!read_json_string(text, &value, &result)) return {};
-            size_t first = result.find_first_not_of(" \t\r\n");
-            if (first == std::string::npos) return {};
-            size_t last = result.find_last_not_of(" \t\r\n");
-            return result.substr(first, last - first + 1);
-        }
-        at = after;
-    }
-    return {};
+    if (text.empty() || text.size() > kMostFile) return {};
+    return JsonReader(text).description();
 }
 
 }
