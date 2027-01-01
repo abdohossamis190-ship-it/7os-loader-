@@ -181,8 +181,10 @@ bool mod_row_picked(uint32_t event) {
     };
     for (int i = 0; i < kModRows; i++) {
         if (event != events[i]) continue;
-        if (__atomic_load_n(&g_mod_rows, __ATOMIC_ACQUIRE) >> i & 1)
+        if (__atomic_load_n(&g_mod_rows, __ATOMIC_ACQUIRE) >> i & 1) {
+            host_own_page(true);
             __atomic_fetch_or(&g_picked, 1u << i, __ATOMIC_ACQ_REL);
+        }
         return true;
     }
     return false;
