@@ -7,6 +7,18 @@ This branch uses VIModLoader as its loader and VISE compatibility foundation. 7O
 > [!WARNING]
 > This project is experimental. Back up saves before testing, use mods offline, and do not use this project with GTA Online. Features must be verified on the target game and firmware versions before being described as supported.
 
+## 7OS features ported so far
+
+This branch keeps VIModLoader's loader and VISE compatibility implementation as its foundation. The following 7OS additions are being integrated selectively:
+
+- The 7OS-branded management interface, using VIModLoader's existing management endpoints.
+- Safer installation cancellation, with a clear boundary before finalization.
+- USB scan timing in the loader log.
+- The experimental [7OS Mod API](docs/MOD_API.md), exposed as `7osmodapi.dll`.
+
+These are source-level integrations. Build and console compatibility still need verification; the list is not a claim that every feature has passed runtime testing.
+
+
 **The goal of this project is to run every PC mod for GTA VI on PS5**, using the original `.asi` and `.dll` files, without rewriting or recompiling them. We are not there yet: this is a beta, and not all mods work. The ones we support today are [listed below](#supported-mods).
 
 > [!WARNING]
