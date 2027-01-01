@@ -703,7 +703,7 @@ swap("    mods_gather(&s, roots, count);\n",
 open(PATH, "w", encoding="utf-8").write(s)
 print("Timings, import log and last working setup ready")
 
-# Searchable mod library and diagnostics screens (was customize_library.py)
+# Diagnostics screen only. The searchable Mod Library duplicated the main catalogue.
 PAGE = "payload/screen/page.html"
 html = open(PAGE, encoding="utf-8").read()
 
@@ -714,81 +714,26 @@ def replace_once(source, old, new, label):
     return source.replace(old, new, 1)
 
 html = replace_once(html, '<section class="view ask">', """
-  <section class="view library">
-    <h1>Mod Library</h1>
-    <button class="corner" id="libraryBack">Back</button>
-    <input id="librarySearch" type="search" placeholder="Search mods">
-    <div class="list" id="libraryList"></div>
-    <p class="empty" id="libraryEmpty"></p>
-  </section>
   <section class="view diagnostics">
     <h1>Diagnostics</h1>
     <button class="corner" id="diagBack">Back</button>
     <div class="list" id="diagnosticsList"></div>
   </section>
-  <section class="view ask">""", "new screens")
-
+  <section class="view ask">""", "diagnostics screen")
 html = replace_once(html, "</style>", """
-[data-view="library"] .library,
 [data-view="diagnostics"] .diagnostics {
   opacity: 1;
   visibility: visible;
 }
-[data-view="library"] .track,
 [data-view="diagnostics"] .track {
   visibility: hidden;
 }
-.library input {
-  position: absolute;
-  left: var(--margin);
-  top: 14.8rem;
-  width: 55rem;
-  height: 3.8rem;
-  padding: 0 1rem;
-  border: .15rem solid #a9001b;
-  border-radius: .6rem;
-  background: #111;
-  color: #fff;
-  font-size: 1.8rem;
-}
-.library .list,
 .diagnostics .list {
   top: 19.1rem;
 }
-</style>""", "style closing tag")
+</style>""", "diagnostics styles")
 
 html = replace_once(html, "function render() {", r"""
-function renderLibrary() {
-  var list = $('libraryList');
-  var emptyBox = $('libraryEmpty');
-  if (!list || !mods) return;
-  list.textContent = '';
-  var query = $('librarySearch').value.toLowerCase().trim();
-  var items = mods.mods.filter(isMod).filter(function (m) {
-    return !query || nameOf(m).toLowerCase().indexOf(query) !== -1;
-  });
-  if (!items.length) {
-    empty('libraryEmpty', ['No matching mods', 'Try another search.']);
-    return;
-  }
-  empty('libraryEmpty', null);
-  sorted(items).forEach(function (m) {
-    var row = document.createElement('div');
-    row.className = 'row' + (m.why && m.why !== 'nothing' ? ' warn' : '');
-    var info = document.createElement('div');
-    var title = document.createElement('b');
-    var detail = document.createElement('span');
-    title.textContent = nameOf(m);
-    detail.textContent =
-      (T.kinds[m.kind] || 'Other') + ' \u00b7 ' +
-      (m.on ? 'Enabled' : 'Disabled') +
-      (m.version ? ' \u00b7 v' + m.version : '');
-    info.appendChild(title);
-    info.appendChild(detail);
-    row.appendChild(info);
-    list.appendChild(row);
-  });
-}
 function renderDiagnostics() {
   var list = $('diagnosticsList');
   if (!list || !mods) return;
@@ -807,92 +752,39 @@ function renderDiagnostics() {
     list.appendChild(row);
   }
   var warnings = mods.mods.filter(function (m) {
-  return (m.why !== 'nothing' || m.size > 1e8) &&
+    return m.why && m.why !== 'nothing';
   });
   add('Catalog scan', warnings.length
     ? warnings.length + ' item(s) need attention.'
     : 'No catalog warnings reported.', !!warnings.length);
-  var codes = {
-    needs: '7OS-DLL-001', bits: '7OS-PE-001',
-    zip: '7OS-ARCHIVE-001', archive: '7OS-ARCHIVE-002',
-    zip_inside: '7OS-ARCHIVE-003', parts: '7OS-MODEL-001',
-    inside: '7OS-FOLDER-001', nothing: '7OS-MOD-001',
-    lost: '7OS-FILE-001', many_files: '7OS-LIMIT-001',
-    room: '7OS-STORAGE-001', write: '7OS-STORAGE-002'
-  };
   warnings.forEach(function (m) {
-    var detail = because(m.why, m.what);
-    if (m.folder) detail += ' | Folder: ' + clean(m.folder);
-    if (m.files && m.files.length) detail += ' | Files: ' + m.files.map(clean).join(', ');
-    if (m.version) detail += ' | Version: ' + clean(m.version);
-    if (m.why === 'needs') detail += ' | Imported DLL dependency was not found in the loader built-ins or scanned mod set.';
-    if (m.why === 'bits') detail += ' | PE machine type is not x86-64.';
-    add((codes[m.why] || '7OS-CHECK-001') + ' · ' + nameOf(m), detail, true);
+    add(nameOf(m), because(m.why, m.what), true);
   });
   if (mods.op) {
-    add(
-      'Latest operation',
-      String(mods.op.verb || 'Unknown') + ' \u00b7 ' +
-      String(mods.op.name || '') + ' \u00b7 ' +
+    add('Latest operation',
+      String(mods.op.verb || 'Unknown') + ' · ' +
+      String(mods.op.name || '') + ' · ' +
       String(mods.op.stage || 'Unknown') +
-      (mods.op.why ? ' \u00b7 ' + String(mods.op.what || mods.op.why) : ''),
-      mods.op.stage === 'failed'
-    );
+      (mods.op.why ? ' · ' + String(mods.op.what || mods.op.why) : ''),
+      mods.op.stage === 'failed');
   }
-  var dependencies = mods.mods.filter(function (m) {
-    return m.version && m.version.indexOf('Needs:') !== -1;
-  });
-  dependencies.forEach(function (m) {
-    add('7OS-DLL-002 · ' + nameOf(m), m.version + (m.folder ? ' | Folder: ' + clean(m.folder) : ''), true);
-  });
   var runtime = String(mods.diagnostics || '').split(/\r?\n/).filter(Boolean);
-  var hasRuntime = runtime.length && runtime[0] !== 'No runtime error events recorded in the latest report.';
-  add('Runtime diagnostics', hasRuntime ? runtime.length + ' recent event(s). Details and codes follow.' : 'No runtime error events recorded in the latest report.', !!hasRuntime);
-  if (hasRuntime) runtime.forEach(function (line) {
-    var code = '7OS-RUNTIME-001';
-    var subject = 'Runtime';
-    var value;
-    if (line.indexOf('NEEDS ') !== -1) code = '7OS-DLL-002';
-    else if ((value = line.match(/\bcode=([A-Za-z0-9_-]+)/))) code = value[1];
-    else if ((value = line.match(/\bstatus=([0-9]+)/))) {
-      var peCodes = { '1': '7OS-PE-002', '2': '7OS-PE-001', '3': '7OS-PE-003', '4': '7OS-PE-004', '5': '7OS-PE-005', '6': '7OS-PE-006', '7': '7OS-PE-007' };
-      code = peCodes[value[1]] || '7OS-PE-STATUS-' + value[1];
-    }
-    else if (line.indexOf('[pe][error]') !== -1) code = '7OS-PE-LOAD-001';
-    else if (line.indexOf('no tiene') !== -1) code = '7OS-EXPORT-001';
-    else if (line.indexOf('FALTA') !== -1) code = '7OS-IMPORT-001';
-    if ((value = line.match(/\bmodule=([^ ]+)/))) subject = value[1];
-    else if ((value = line.match(/NEEDS ([^|]+)/))) subject = value[1];
-    else if ((value = line.match(/\bmod=([^ ]+)/))) subject = value[1];
-    add(code + ' · ' + subject, line, true);
-  });
-  add('PE status reference', '1 Not PE · 2 Not x86-64 · 3 No memory · 4 Bad section · 5 Bad relocation · 6 Bad import · 7 Bad TLS.', false);
-  add('Runtime compatibility report', '/data/7osloader-report.txt contains the full compatibility report and loader log.', false);
+  runtime.forEach(function (line) { add('Runtime', line, true); });
 }
-function render() {""", "render function")
-
+function render() {""", "diagnostics renderer")
 html = replace_once(html,
     "  showList('modsList', mods.mods, [pressMod, erase], showMod);",
-    """  showList('modsList', mods.mods.filter(isMod), [pressMod, erase], showMod);
-  renderLibrary();
-  renderDiagnostics();""", "filtered mod list")
-
-html = replace_once(html, "press('usbBack', goHome);", """press('usbBack', goHome);
-press('libraryBack', goHome);
+    "  showList('modsList', mods.mods.filter(isMod), [pressMod, erase], showMod);\n  renderDiagnostics();",
+    "filtered mod list")
+html = replace_once(html, "press('usbBack', goHome);", """
+press('usbBack', goHome);
 press('diagBack', goHome);
-$('librarySearch').addEventListener('input', renderLibrary);
-var libraryButton = button('Mod Library', function () {
-  open('library');
-}, '');
-libraryButton.className = 'corner';
-libraryButton.style.right = '22rem';
-$('toUsb').parentNode.insertBefore(libraryButton, $('toUsb'));
 var diagnosticsButton = button('Diagnostics', function () {
   open('diagnostics');
 }, '');
 diagnosticsButton.className = 'corner';
-diagnosticsButton.style.right = '39rem';
-$('toUsb').parentNode.insertBefore(diagnosticsButton, $('toUsb'));""", "navigation controls")
+diagnosticsButton.style.right = '22rem';
+$('toUsb').parentNode.insertBefore(diagnosticsButton, $('toUsb'));""", "diagnostics navigation")
 
 # The original author's credit stays on screen (GPL-3.0)
 if 'class="about"' not in html:
@@ -901,7 +793,7 @@ if 'class="about"' not in html:
         'Based on VIModLoader by flashierpeak &middot; GPL-3.0</p>\n</body>', "credit")
 
 open(PAGE, "w", encoding="utf-8").write(html)
-print("7OSML library and diagnostics ready")
+print("7OSML diagnostics screen ready")
 
 # One report file (also put on the USB drive), and the build date on the menu
 import datetime
