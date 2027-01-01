@@ -1,7 +1,7 @@
-<p align="center"><img src="assets/logo/logo.png" width="360" alt="VIModLoader"></p>
+# 7OS Loader
 
 <p align="center">Runs PC mods for GTA VI on PS5, <b>as they are</b>.<br>
-<a href="release/VImodloader-beta-0.36.2.elf">Download beta 0.36.2</a> · <a href="README.es.md">Español</a> · <a href="#buttons">Buttons</a> · <a href="../../issues/new?template=log.yml">Send your log</a> · <a href="#your-feedback-matters">Give feedback</a> · <a href="https://ko-fi.com/flashierpeak">Ko-fi</a></p>
+<a href="release/7OSLoader-beta-0.36.2.elf">Download beta 0.36.2</a> · <a href="README.es.md">Español</a> · <a href="#buttons">Buttons</a> · <a href="../../issues/new?template=log.yml">Send your log</a> · <a href="#your-feedback-matters">Give feedback</a> · <a href="https://ko-fi.com/flashierpeak">Ko-fi</a></p>
 
 **The goal of this project is to run every PC mod for GTA VI on PS5**, using the original `.asi` and `.dll` files, without rewriting or recompiling them. We are not there yet: this is a beta, and not all mods work. The ones we support today are [listed below](#supported-mods).
 
@@ -13,7 +13,7 @@
 
 ## What's new in beta 0.36.2
 
-**Choose your buttons.** Open Pause → VIModLoader, press Triangle on a mod and change the key or button it uses for each thing, or the buttons that open it. It only changes for that mod. [How to do it](#change-the-buttons).
+**Choose your buttons.** Open Pause → 7OS Loader, press Triangle on a mod and change the key or button it uses for each thing, or the buttons that open it. It only changes for that mod. [How to do it](#change-the-buttons).
 
 **More of Homestead.** The fridge, lamps, loose doors and the furniture that comes with its own models. Beds, wardrobes and mirrors do not work yet.
 
@@ -47,9 +47,9 @@ Tested on firmware 13.42 with game version 01.003.001. Not tested yet on 14.42. 
 
 ### From beta 0.36.1
 
-**It works together with Leonida Menu.** Before, your mods could fail to load if Leonida was already running. Turn off its own PC mods loader (Plugin Loader Menu → PC mods), send Leonida first and then VIModLoader: that is how we tested it, with Leonida v0.8.
+**It works together with Leonida Menu.** Before, your mods could fail to load if Leonida was already running. Turn off its own PC mods loader (Plugin Loader Menu → PC mods), send Leonida first and then 7OS Loader: that is how we tested it, with Leonida v0.8.
 
-**Your mods, in the pause menu.** Open Pause → VIModLoader to see the mods that are in and turn them on or off. The change applies the next time you open the game.
+**Your mods, in the pause menu.** Open Pause → 7OS Loader to see the mods that are in and turn them on or off. The change applies the next time you open the game.
 
 **Reload a mod without closing the game (experimental).** On that same page, press Square on a mod and go back to the game: it loads again, with the file that is in the folder now. If the mod is turned off, it is taken out; that part we have only checked on a computer. It can close the game, so save first. It does not work with Homestead, with VISE mods or with a mod that was off when you opened the game.
 
@@ -79,7 +79,7 @@ Also new:
 - It gets along better with Leonida Enhanced Edition.
 - **Apps that mods add to the phone have their own icon and name**, like the game's apps. They were blank.
 - The loader no longer closes when another app opens on the console.
-- To change to another version of VIModLoader, **always restart the console first**. We tried a way of doing it without a restart and it shut the console down two times out of three.
+- To change to another version of 7OS Loader, **always restart the console first**. We tried a way of doing it without a restart and it shut the console down two times out of three.
 
 **Thank you** to [rigid94](https://github.com/rigid94) (lost turns, garages, memory, building from source) and [HOTFIXEZ](https://github.com/HOTFIXEZ) (sounds, turns), whose pull requests are part of this version, to [StackOwOFlow](https://github.com/StackOwOFlow) for GTAmari, and to everyone who sent a log.
 
@@ -104,26 +104,26 @@ With any other game version the game opens without mods. Other firmwares have no
 
 1. **Close the game** and restart the console if another version of the loader is running.
 2. **Copy your mods** to `/data/GTAVI-MODS`, or to a `GTAVI-MODS` folder at the root of a USB drive. Copy the mod itself, not the zip or the whole download: see [which files to copy](#which-files-to-copy).
-3. **Send [`VImodloader-beta-0.36.2.elf`](release/VImodloader-beta-0.36.2.elf)** to port 9021, with your payload sender or from a computer:
+3. **Send [`7OSLoader-beta-0.36.2.elf`](release/7OSLoader-beta-0.36.2.elf)** to port 9021, with your payload sender or from a computer:
    ```sh
-   nc -w 5 YOUR_PS5_IP 9021 < VImodloader-beta-0.36.2.elf
+   nc -w 5 YOUR_PS5_IP 9021 < 7OSLoader-beta-0.36.2.elf
    ```
 4. **Wait for the notice** «Mods ready. You can open the game now.» if you use vehicle models. They are converted once: 534 models take about 70 seconds.
 5. **Open the game.** A notice lists the mods that are in. To open each one, see [buttons](#buttons).
 
-The mods page opens in the console's browser when you send the loader. There you can turn mods on and off, install them and remove them, with the game closed. With the game open, you can turn them on and off from Pause → VIModLoader.
+The mods page opens in the console's browser when you send the loader. There you can turn mods on and off, install them and remove them, with the game closed. With the game open, you can turn them on and off from Pause → 7OS Loader.
 
-The loader also adds a **VIModLoader shortcut** to that page in the console's Media section. It can take a few seconds to show up, and it only opens while the loader is running: it does not start it. If you delete it, the loader puts it back the next time you send it.
+The loader also adds a **7OS Loader shortcut** to that page in the console's Media section. It can take a few seconds to show up, and it only opens while the loader is running: it does not start it. If you delete it, the loader puts it back the next time you send it.
 
 > [!WARNING]
-> VIModLoader does not need kstuff. If you load it for something else: with the original kstuff-NG 1.06, our console shut down twice when opening the game, once without our loader even running. With [kstuff-ng-p2k 1.06.2](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases/tag/v1.06-p2k.2) it has not happened so far, but we have only tried it a few times. Save first.
+> 7OS Loader does not need kstuff. If you load it for something else: with the original kstuff-NG 1.06, our console shut down twice when opening the game, once without our loader even running. With [kstuff-ng-p2k 1.06.2](https://github.com/Pharaoh2k/kstuff-ng-p2k/releases/tag/v1.06-p2k.2) it has not happened so far, but we have only tried it a few times. Save first.
 
 ### Which files to copy
 
 A PC mod comes as a zip made for Windows. **The PS5 does not need all of it.** Do this with every mod:
 
 1. **Extract the zip on your computer.** Do not copy the zip to the console (the only exception is the [Real Vehicles Pack](#real-vehicles-pack)).
-2. **Ignore the installers:** `install.bat`, `INSTALL.cmd`, `.exe` and `.ps1` files, and `ViceHook.dll` or `xinput1_4.dll`. They are for PC, and VIModLoader already does that job.
+2. **Ignore the installers:** `install.bat`, `INSTALL.cmd`, `.exe` and `.ps1` files, and `ViceHook.dll` or `xinput1_4.dll`. They are for PC, and 7OS Loader already does that job.
 3. **Copy the mod's files to `/data/GTAVI-MODS`**, by FTP or with a USB drive. Below you have exactly which ones.
 
 > [!IMPORTANT]
@@ -165,7 +165,7 @@ The folder has more than 3,000 small files, so FTP takes a while. Wait until it 
 | `fight_club.dll` | `fight_club.dll` |
 | `FightClub/` | `FightClub/` |
 
-On the VIModLoader page, the `FightClub` folder appears separately and says «There is nothing here VIModLoader can use». That is normal: leave it there, the mod needs it.
+On the 7OS Loader page, the `FightClub` folder appears separately and says «There is nothing here 7OS Loader can use». That is normal: leave it there, the mod needs it.
 
 #### VISE
 
@@ -265,7 +265,7 @@ Extract it and look for the `.asi` or `.dll` file with the mod's name:
 
 You do not need them all. **Start with one**, check that it works, and then add the next.
 
-**To check it:** open the VIModLoader page. Each mod you copied should be in the list, and under its name it should say **On**. If it says **Off**, press **Turn on**. If a mod is missing from the list, its files are in the wrong place.
+**To check it:** open the 7OS Loader page. Each mod you copied should be in the list, and under its name it should say **On**. If it says **Off**, press **Turn on**. If a mod is missing from the list, its files are in the wrong place.
 
 ## Supported mods
 
@@ -360,11 +360,11 @@ If a mod asks for a key that the controller does not have, **press and hold the 
 
 Other keys get a free button by themselves, and a notice tells you which one, for example «K = Touch+R3». Shortcuts with Ctrl, Alt or Shift do not work yet, except undo and redo in menus with a pointer: L2 + L1 and L2 + R1.
 
-<a name="change-the-buttons"></a>**Change the keys.** In VIModLoader, before you open the game: **All keys** changes the table above for every mod, and **Keys**, next to a mod, changes them only for that one. Inside the game it is on the same page as your mods: **R1** for every mod, **△** for the one you have selected. If the button was already in use, the two swap. Keyboard keys and the controller buttons that the mod reads are changed separately, and the game itself does not change. Help texts that a mod writes may still show the usual button.
+<a name="change-the-buttons"></a>**Change the keys.** In 7OS Loader, before you open the game: **All keys** changes the table above for every mod, and **Keys**, next to a mod, changes them only for that one. Inside the game it is on the same page as your mods: **R1** for every mod, **△** for the one you have selected. If the button was already in use, the two swap. Keyboard keys and the controller buttons that the mod reads are changed separately, and the game itself does not change. Help texts that a mod writes may still show the usual button.
 
 **Change the buttons that open a mod.** Inside the game, **△** on the mod: the first row is **Buttons that open it**. Press **✕**, press together the buttons you open it with now (for example **R1 + Left**, or the **touchpad + Options**) and let go; then the new ones. It takes two or more. **□** puts it back as usual. The game sees the new buttons too, so choose some it does not use.
 
-**Settings of the loader.** In VIModLoader, before you open the game, **Settings** turns off our logo in the pause menu and the notices that say everything went well. Errors always show. Not tested on a console yet.
+**Settings of the loader.** In 7OS Loader, before you open the game, **Settings** turns off our logo in the pause menu and the notices that say everything went well. Errors always show. Not tested on a console yet.
 
 **Settings of a mod.** Some VISE mods put their settings in VISE's own menu. In the same page inside the game, press **right** on the mod to open them. Not tested on a console yet.
 
@@ -380,14 +380,14 @@ Always include your firmware and game version. Mod authors are very welcome too.
 
 ## Support the project
 
-VIModLoader is free and will stay free. If you enjoy it and want to help, you can [buy me a coffee on Ko-fi](https://ko-fi.com/flashierpeak). Feedback helps just as much.
+7OS Loader is free and will stay free. If you enjoy it and want to help, you can [buy me a coffee on Ko-fi](https://ko-fi.com/flashierpeak). Feedback helps just as much.
 
 ## Something went wrong
 
 - **«This version of the game is not supported»** on 14.40 or 14.42: this was a fault in beta 0.33. Use 0.34 or newer. If you still get it, [send us your log](../../issues/new?template=log.yml).
-- Read `/data/GTAVI-MODS/VIModLoader.log`, and attach it when you report a problem, with your firmware, game version and mods. The log is still in Spanish.
+- Read `/data/GTAVI-MODS/7OS Loader.log`, and attach it when you report a problem, with your firmware, game version and mods. The log is still in Spanish.
 - To find the mod at fault, turn off all but one.
-- If a mod stopped working, try **Reset** on the VIModLoader page, inside **Delete**. What mods save is in `/data/viceport/saves`.
+- If a mod stopped working, try **Reset** on the 7OS Loader page, inside **Delete**. What mods save is in `/data/viceport/saves`.
 - To change the loader, **restart the console** first. Replacing one that is running has shut the console down a few times.
 
 ## Build it yourself
@@ -399,7 +399,7 @@ You need macOS or Linux (only macOS has been tried), Python 3, LLVM 18 and [ps5-
 make PS5_PAYLOAD_SDK=/path/to/ps5-payload-sdk
 ```
 
-The result is in `out/consola/vimodloader/`. If LLVM is not where Homebrew puts it, add `LLVM=/path/to/llvm-18/bin`.
+The result is in `out/consola/7osloader/`. If LLVM is not where Homebrew puts it, add `LLVM=/path/to/llvm-18/bin`.
 
 | Folder | What it is |
 |---|---|
@@ -410,8 +410,13 @@ The result is in `out/consola/vimodloader/`. If LLVM is not where Homebrew puts 
 
 ## Licence
 
-Copyright (C) 2026 [flashierpeak](https://github.com/flashierpeak), author of VIModLoader. The original repository is <https://github.com/flashierpeak/VIModLoader>.
+Copyright (C) 2026 [flashierpeak](https://github.com/flashierpeak), author of 7OS Loader. The original repository is <https://github.com/flashierpeak/7OS Loader>.
 
 You can use, change and share it under the GPL-3.0. If you share your own version, the licence asks you to keep the copyright notices, say what you changed and share its source code under the same licence. Please also link to the original repository.
 
 GPL-3.0: see [LICENSE](LICENSE). What comes from others is in [THIRD-PARTY.md](THIRD-PARTY.md). No game files are included. Not affiliated with Rockstar Games, Take-Two or Sony.
+
+
+## 7OS project notes
+
+7OS-specific interface and integration work is being ported onto the upstream loader foundation. The upstream loading and VISE implementation remains the baseline; 7OS additions are being integrated selectively and are not considered complete until the corresponding build and console behavior have been verified. See [THIRD-PARTY.md](THIRD-PARTY.md) for upstream attribution and licensing.
