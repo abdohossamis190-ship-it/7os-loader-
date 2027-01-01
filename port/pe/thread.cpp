@@ -236,12 +236,24 @@ Thread* thread_game() {
 Thread* thread_now() { return g_now ? g_now : thread_game(); }
 
 bool threads_add_image(const Image* image) {
+    if (!image) return false;
     if (!image->tls_index) return true;
     if (g_image_count == kTlsModules) return false;
-    *image->tls_index = static_cast<uint32_t>(g_image_count);
-    g_images[g_image_count++] = image;
-    for (Thread* t : g_threads)
-        if (t && t->used && !give_tls(t, g_image_count - 1)) return false;
+    const int module = g_image_count;
+    g_images[module] = image;
+    for (Thread* t : g_threads) {
+        if (t && t->used && !give_tls(t, module)) {
+            for (Thread* rollback : g_threads) {
+                if (!rollback) continue;
+                free(rollback->tls[module]);
+                rollback->tls[module] = nullptr;
+            }
+            g_images[module] = nullptr;
+            return false;
+        }
+    }
+    *image->tls_index = static_cast<uint32_t>(module);
+    g_image_count++;
     return true;
 }
 
