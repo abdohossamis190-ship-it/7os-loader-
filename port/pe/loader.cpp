@@ -34,7 +34,7 @@ const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
-int g_root_vise[16], g_root_vise_count;
+bool g_loose_vise;
 uint8_t g_vise_core_base;
 uint8_t g_vise_menu_base;
 
@@ -44,7 +44,7 @@ bool ends_with(const char* s, const char* end) {
 }
 bool is_dll_of(const char* path, const char* folder) {
     const size_t len = strlen(folder);
-    return !strncasecmp(path, folder, len) && (ends_with(path, ".dll") || ends_with(path, ".asi"));
+    return !strncasecmp(path, folder, len) && !strchr(path + len, '/') && (ends_with(path, ".dll") || ends_with(path, ".asi"));
 }
 
 struct Candidate { const char* name; const VfsFile* file; const VpDiskFile* placed; };
@@ -63,9 +63,7 @@ bool load(const Candidate& c) {
     strcpy(path, c.name);
     for (char* p = path; *p; p++) *p = *p == '/' ? '\\' : static_cast<char>(vp_disk_letter(*p));
     const char* const name = strrchr(path, '\\') + 1;
-    if (module_find(name))
-        return logf("[pe][load] stage=skip module=%s reason=already_registered", name), false;
-    logf("[pe][load] stage=begin module=%s source=%s", name, c.placed ? "disk" : "memory");
+     logf("[pe][load] stage=begin module=%s source=%s", name, c.placed ? "disk" : "memory");
     if (c.placed && !c.placed->placed) return logf("[pe][error] stage=map module=%s reason=unplaced_disk_file", name), false;
     const Status s = put(c, &image);
     if (s != Status::Ok) return logf("[pe][error] stage=image_map module=%s status=%d detail=%s", name, static_cast<int>(s), status_name(s)), false;
@@ -98,6 +96,32 @@ Candidate next_dll(const char* folder, const char* last) {
 
 }
 
+static bool also_plugin(const char* name) {
+    const char* const slash = strrchr(name, '/');
+    const char* const leaf = slash ? slash + 1 : name;
+    const auto same = [leaf](const char* other) {
+        const char* const other_slash = strrchr(other, '/');
+        return other_slash && !strcasecmp(other_slash + 1, leaf) &&
+               (!strncasecmp(other, "plugins/", 8) || !strncasecmp(other, "packages/", 9));
+    };
+    for (int i = 0; i < kVfsFiles; i++)
+        if (const VfsFile& file = vfs_table()[i]; !file.removed && same(file.name)) return true;
+    for (int i = 0; i < disk_count(); i++)
+        if ((disk_at(i)->flags & VP_DISK_DLL) && same(disk_name(i))) return true;
+    return false;
+}
+
+static bool load_mod(const Candidate& c) {
+    const int at = g_count;
+    if (!load(c)) return false;
+    if (image_export(g_images[at], "vise_plugin_init") && !also_plugin(c.name)) {
+        g_loose_vise = true;
+        const char* const name = strrchr(g_paths[at], '\\');
+        vise_add(&g_images[at], name ? name + 1 : g_paths[at]);
+    }
+    return true;
+}
+
 int load_mods(uint8_t* room, size_t size) {
     if (room) g_room = room, g_room_size = size;
     disk_set_pause([] { return thread_yield(0); });
@@ -117,14 +141,8 @@ int load_mods(uint8_t* room, size_t size) {
         module_add({kWindows[i], kWindows[i], &g_bases[1 + i], 1, nullptr, nullptr, true});
     files_open_game();
     int started = 0;
-    for (Candidate c = next_dll("mods/", nullptr); c.name; c = next_dll("mods/", c.name)) {
-        const int at = g_count;
-        if (load(c)) {
-            started++;
-            if (image_export(g_images[at], "vise_plugin_init") && g_root_vise_count < 16)
-                g_root_vise[g_root_vise_count++] = at;
-        }
-    }
+    for (Candidate c = next_dll("mods/", nullptr); c.name; c = next_dll("mods/", c.name))
+        started += load_mod(c);
     return started;
 }
 
@@ -226,12 +244,6 @@ void load_vise() {
         char folder[kVfsName];
         if (!item.folder || item.name[0] == '.' || snprintf(folder, sizeof folder, "packages/%s/", item.name) >= static_cast<int>(sizeof folder)) continue;
         start(), load_package(folder);
-    }
-    for (int i = 0; i < g_root_vise_count; i++) {
-        const int index = g_root_vise[i];
-        start();
-        const char* name = strrchr(g_paths[index], '\\');
-        vise_add(&g_images[index], name ? name + 1 : g_paths[index]);
     }
     // The VISE settings host must run even when no VISE plugins are installed.
     // Its frame registers the pause-menu Settings row and displays the empty state.
