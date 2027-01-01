@@ -61,7 +61,7 @@ uint64_t g_home_signature;
 bool g_building;
 bool g_said_first, g_said_room;
 
-uint32_t g_generation, g_focus, g_last_focus, g_home_focus, g_quiet = kPhoneQuiet, g_exit_age;
+uint32_t g_generation, g_focus, g_last_focus, g_home_focus, g_current_app, g_quiet = kPhoneQuiet, g_exit_age;
 bool g_active, g_exiting;
 bool g_was_open;
 struct SelectEvent { uint32_t focused, item; bool home; };
@@ -446,6 +446,7 @@ bool phone_app_remove(uint32_t id) {
         if (load(g_focus) == id) store(g_focus, 0u);
         if (load(g_last_focus) == id) store(g_last_focus, 0u);
         if (load(g_home_focus) == id) store(g_home_focus, 0u);
+        if (load(g_current_app) == id) store(g_current_app, 0u);
         __atomic_add_fetch(&g_generation, 1, __ATOMIC_ACQ_REL);
         return true;
     }
@@ -469,6 +470,7 @@ int phone_app_poll(uint32_t id) {
         if (app.id != id) continue;
         if (!app.launches) return 0;
         --app.launches;
+        store(g_current_app, id);
         if (g_log) {
             char line[80];
             snprintf(line, sizeof line, "diag: phone app launch consumed id=%u", id);
@@ -478,6 +480,8 @@ int phone_app_poll(uint32_t id) {
     }
     return -1;
 }
+
+uint32_t phone_current_app() { return load(g_current_app); }
 
 int phone_home(uint32_t* ids, uint32_t* flags, int cap) {
     if (cap < 0 || !start()) return -1;
@@ -542,7 +546,7 @@ void phone_reset() {
     g_app_count = g_home_count = 0;
     g_home_signature = 0;
     g_building = g_said_first = g_said_room = g_active = g_exiting = g_was_open = false;
-    g_generation = g_focus = g_last_focus = g_home_focus = g_exit_age = 0;
+    g_generation = g_focus = g_last_focus = g_home_focus = g_current_app = g_exit_age = 0;
     memset(g_select_queue, 0, sizeof g_select_queue);
     g_select_head = g_select_tail = 0;
     g_select_dropped = 0;
