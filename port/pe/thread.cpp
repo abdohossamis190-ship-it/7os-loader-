@@ -141,6 +141,7 @@ void tell_images(uint32_t reason) {
 }
 
 void free_tls(Thread* t) {
+    fls_thread_ends(t);
     for (int m = 0; m < kTlsModules; m++) free(t->tls[tls_slot(m)]), t->tls[tls_slot(m)] = nullptr;
 }
 
@@ -311,6 +312,11 @@ void thread_exit(uint32_t code) {
         for (;;) thread_yield(0);
     me->exit_code = code;
     __builtin_longjmp(g_back[slot_of(me)], 1);
+}
+
+void threads_clear_slot(uint32_t slot) {
+    for (Thread* t : g_threads)
+        if (t && t->used && slot < kFlsSlots) t->fls[slot] = nullptr;
 }
 
 uint32_t thread_turn_us() {
