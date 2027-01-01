@@ -97,3 +97,8 @@ For each candidate plugin:
 4. Maintain a per-plugin compatibility record so unsupported dependencies are visible instead of silently pretending to work.
 
 The goal is broad compatibility through shared, reusable PS5 implementations. It is not possible to guarantee that every PC plugin will work unchanged: plugins that depend on Windows-only services or PC-specific game internals will still need individual ports.
+
+
+## Audio-mod compatibility
+
+The current audio building blocks and their limits are documented in [AUDIO_MOD_COMPATIBILITY.md](AUDIO_MOD_COMPATIBILITY.md). In particular, the existing PCM mixer and Windows-style playback shims are not equivalent to AuxVI's process-loopback capture or its GTA radio-deck integration. A plugin must not be labelled AuxVI-compatible until those game-facing paths are implemented and tested on the target PS5 game build.

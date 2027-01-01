@@ -308,25 +308,61 @@ bool sound_mix(int16_t* out, int frames) {
 
 bool sound_wav(const uint8_t* file, size_t size, SoundFormat* format, const uint8_t** data, uint32_t* frames) {
     constexpr uint16_t kPcm = 1, kReal = 3, kExtensible = 0xFFFE;
-    if (!file || size < 12 || memcmp(file, "RIFF", 4) || memcmp(file + 8, "WAVE", 4)) return false;
+    constexpr uint8_t kPcmGuid[16] = {1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
+    constexpr uint8_t kFloatGuid[16] = {3, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71};
+    if (!file || !format || !data || !frames || size < 12 ||
+        memcmp(file, "RIFF", 4) || memcmp(file + 8, "WAVE", 4)) return false;
+
+    const size_t riff_size = at<uint32_t>(file + 4);
+    if (riff_size < 4 || riff_size > size - 8) return false;
+    const size_t end = riff_size + 8;
     SoundFormat f = {};
     bool known = false;
-    for (size_t i = 12; i + 8 <= size;) {
+
+    for (size_t i = 12; i <= end && end - i >= 8;) {
         const uint8_t* const chunk = file + i;
-        const size_t left = size - i - 8, said = at<uint32_t>(chunk + 4), length = said < left ? said : left;
-        if (!memcmp(chunk, "fmt ", 4) && length >= 16) {
+        const size_t available = end - i - 8;
+        const size_t length = at<uint32_t>(chunk + 4);
+        if (length > available) return false;
+        const size_t padded = length + (length & 1u);
+        if (padded > available) return false;
+
+        if (!memcmp(chunk, "fmt ", 4)) {
+            if (length < 16) return false;
             uint16_t kind = at<uint16_t>(chunk + 8);
-            if (kind == kExtensible && length >= 26) kind = at<uint16_t>(chunk + 8 + 24);
-            f = {at<uint32_t>(chunk + 12), at<uint16_t>(chunk + 10), at<uint16_t>(chunk + 22), kind == kReal};
-            known = (kind == kPcm || kind == kReal) && sound_format_ok(f);
+            const uint16_t channels = at<uint16_t>(chunk + 10);
+            const uint32_t rate = at<uint32_t>(chunk + 12);
+            const uint32_t byte_rate = at<uint32_t>(chunk + 16);
+            const uint16_t block = at<uint16_t>(chunk + 20);
+            const uint16_t bits = at<uint16_t>(chunk + 22);
+            if (kind == kExtensible) {
+                if (length < 40 || at<uint16_t>(chunk + 24) < 22) return false;
+                const uint16_t valid_bits = at<uint16_t>(chunk + 26);
+                const uint8_t* const subtype = chunk + 32;
+                if (!memcmp(subtype, kPcmGuid, sizeof kPcmGuid)) kind = kPcm;
+                else if (!memcmp(subtype, kFloatGuid, sizeof kFloatGuid)) kind = kReal;
+                else return false;
+                if (valid_bits && valid_bits > bits) return false;
+            }
+            f = {rate, channels, bits, kind == kReal};
+            const uint32_t expected_block = static_cast<uint32_t>(channels) * (bits / 8u);
+            const uint64_t expected_rate = static_cast<uint64_t>(rate) * expected_block;
+            known = (kind == kPcm || kind == kReal) && sound_format_ok(f) &&
+                    expected_block == block && expected_rate <= UINT32_MAX &&
+                    byte_rate == expected_rate;
             if (!known) return false;
         } else if (!memcmp(chunk, "data", 4)) {
             if (!known) return false;
-            const size_t n = length / (f.bits / 8u * f.channels);
-            *format = f, *data = chunk + 8, *frames = static_cast<uint32_t>(n);
-            return n > 0;
+            const uint32_t block = static_cast<uint32_t>(f.channels) * (f.bits / 8u);
+            if (!block || length % block) return false;
+            const size_t count = length / block;
+            if (!count || count > UINT32_MAX) return false;
+            *format = f;
+            *data = chunk + 8;
+            *frames = static_cast<uint32_t>(count);
+            return true;
         }
-        i += 8 + length + (length & 1);
+        i += 8 + padded;
     }
     return false;
 }

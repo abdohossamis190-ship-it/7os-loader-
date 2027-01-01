@@ -28,6 +28,13 @@ jobs:
             -o /tmp/7osml-made-images-test
           /tmp/7osml-made-images-test
 
+      - name: Test audio core and WAV validation
+        run: |
+          clang++-18 -std=c++17 -Wno-psabi -Wall -Wextra -Werror \
+            -Ihost/core tests/audio_core_test.cpp host/core/sound.cpp \
+            -o /tmp/7osml-audio-core-test
+          /tmp/7osml-audio-core-test
+
       - name: Build the PS5 SDK
         run: |
           git clone https://github.com/ps5-payload-dev/sdk.git ../sdk-src
