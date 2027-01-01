@@ -77,6 +77,9 @@ static int is_useless(const char* s) {
     return name_in(s, kEnds, sizeof kEnds / sizeof kEnds[0]) || is_pack_part(s) || is_pc_tool(s);
 }
 static int is_dll_name(const char* name) { return (name_ends(name, ".asi") || name_ends(name, ".dll")) && !is_pc_tool(name); }
+
+/* The anchor helpers depend on the 7OS filename filters above. */
+#include "modanchor.h"
 static const char* package_dll(const char* name) {
     const char* const id = !strncasecmp(name, "packages/", 9) ? strchr(name + 9, '/') : 0;
     return id && !strncasecmp(id, "/plugins/", 9) ? id + 9 : 0;
@@ -222,15 +225,6 @@ struct FolderSeen { const struct ModSet* s; int from; size_t skip; };
 static const char* seen_name(const void* who, int i) {
     const struct FolderSeen* const w = who;
     return w->s->list[w->from + i].name + w->skip;
-}
-static int is_data_of(const char* folder, size_t n, const char* code) {
-    const char* const dot = strrchr(code, '.');
-    if (!dot) return 0;
-    const size_t home = folder_letters(code, strlen(code)), start = home ? home + 1 : 0;
-    if (n <= start || (home && (strncmp(folder, code, home) || folder[home] != '/'))) return 0;
-    const char* const to = memchr(folder + start, '/', n - start);
-    return same_plain(folder + start, to ? (size_t)(to - folder) - start : n - start,
-                      code + start, (size_t)(dot - code) - start);
 }
 static void mods_folder(struct ModSet* s, const char* path, const char* folder) {
     char as[MOD_NAME * 2 + 8], name[ANCHOR_PATH];
