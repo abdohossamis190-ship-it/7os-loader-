@@ -191,9 +191,9 @@ public:
                 whitespace();
                 if (key == "description") {
                     std::string value;
-                    if (!string(&value)) invalid = true;
-                    else if (!have) found = value, have = true;
-                    else if (found != value) invalid = true;
+                    if (!string(&value) || value.size() > 512) invalid = true;
+                    else if (have) invalid = true;
+                    else found = value, have = true;
                 } else if (!value(0)) return {};
                 whitespace();
                 if (take('}')) break;
@@ -246,7 +246,7 @@ private:
             out->push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3f)));
             out->push_back(static_cast<char>(0x80 | (cp & 0x3f)));
         } else return false;
-        return out->size() <= 512;
+        return out->size() <= kMostFile;
     }
     bool string(std::string* out) {
         if (!take('"')) return false;
@@ -257,7 +257,7 @@ private:
             if (c < 0x20) return false;
             if (c != '\\') {
                 out->push_back(static_cast<char>(c));
-                if (out->size() > 512) return false;
+                if (out->size() > kMostFile) return false;
                 continue;
             }
             if (at_ >= input_.size()) return false;
@@ -280,7 +280,7 @@ private:
                 } else if (cp >= 0xdc00 && cp <= 0xdfff) return false;
                 if (!append_utf8(out, cp)) return false;
             } else return false;
-            if (out->size() > 512) return false;
+            if (out->size() > kMostFile) return false;
         }
         return false;
     }
