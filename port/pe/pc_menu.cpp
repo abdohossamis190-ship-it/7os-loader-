@@ -19,7 +19,6 @@ constexpr uint32_t kBinary = 0x30464252;
 constexpr uint32_t kChosen = 0xB841988C;
 constexpr uint32_t kLongMs = 100, kShortMs = 2;
 constexpr uint8_t kJump = 0xE9;
-constexpr int kModRows = 5;
 constexpr uint32_t kOwnRow = 1u << kModRows;
 
 uint64_t g_image;
