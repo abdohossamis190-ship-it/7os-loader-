@@ -34,6 +34,7 @@ const VfsFile* vfs_bring(const char* path);
 char* vfs_load(const char* path, size_t* size);
 
 bool vfs_write(const char* path, const void* data, size_t size);
+bool vfs_fresh(const char* path, char* data, size_t size, uint64_t time);
 bool vfs_write_at(const char* path, size_t at, const void* data, size_t size);
 bool vfs_resize(const char* path, size_t size);
 bool vfs_remove(const char* path);
