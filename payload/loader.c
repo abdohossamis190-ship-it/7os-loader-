@@ -692,19 +692,12 @@ static uint8_t* read_host(size_t* len) {
     return p;
 }
 
-#define USB_DRIVES 8
-#define MOD_ROOTS (USB_DRIVES + 1)
-static char g_mod_names[256];
-
-static int mod_roots(const char* out[MOD_ROOTS]) {
-    static char usb[USB_DRIVES][64];
-    int n = 0;
-    out[n++] = MODS_HOME;
-    for (int i = 0; i < USB_DRIVES; i++) {
-        snprintf(usb[i], sizeof usb[i], "/mnt/usb%d/" MODS_FOLDER, i);
-        if (is_folder(usb[i])) out[n++] = usb[i];
-    }
-    return n;
+/* USB drives are catalogued by the manual manager only. Runtime loading is
+   restricted to the installed console mods folder: merely detecting a USB
+   mod must never make it active or trigger a full USB model-pack scan. */
+static int mod_roots(const char* out[1]) {
+    out[0] = MODS_HOME;
+    return 1;
 }
 
 static void prepare_say(const char* text) { printf("%s\n", text); }
