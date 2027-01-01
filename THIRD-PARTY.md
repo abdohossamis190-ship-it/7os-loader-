@@ -6,6 +6,7 @@ VIModLoader's own code is under the GPL-3.0 ([LICENSE](LICENSE)). It is built wi
 
 | What | Where | Licence |
 |---|---|---|
+| [VIModLoader](https://github.com/flashierpeak/VIModLoader), flashierpeak: beta 0.36.2 source port, adapted for 7OS and PS5-specific paths | imported and adapted files under `payload/`, `port/`, `host/` and `game/` | GPL-3.0; upstream copyright headers retained |
 | [ps5-payload-sdk](https://github.com/ps5-payload-dev/sdk), John Törnblom | linked into the `.elf` | GPL-3.0-or-later |
 | GoodLoader, by xS3Cx: selected Windows API compatibility code, partly derived from VIModLoader 0.34 | `port/pe/win_*.cpp` (source headers retain attribution) | GPL-3.0 |
 | [ViceHook](https://github.com/0x000NULL/vicehook), Ethan Aldrich: its interface and paint table | downloaded by `dependencies.sh`, compiled in | MIT, below |
