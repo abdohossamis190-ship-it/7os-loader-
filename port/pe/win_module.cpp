@@ -91,6 +91,7 @@ const Module* owner_of(const void* address) {
     return is_windows(address) ? module_find("kernel32.dll") : nullptr;
 }
 int handle_ex(uint32_t flags, const char* name, void** out, const void* caller) {
+    if (!out) return answer(false, kErrBadParameter);
     constexpr uint32_t kFromAddress = 4;
     const Module* const m = flags & kFromAddress ? owner_of(name) : name ? found(name, caller) : &g_modules[0];
     *out = m ? m->base : nullptr;
@@ -124,8 +125,9 @@ void full_path(const Module& m, char* out) {
     strcat(out, m.path);
 }
 uint32_t GetModuleFileNameW(void* handle, wchar_t* out, uint32_t cap) {
+    if (!out || cap == 0) return set_error(kErrBadParameter), 0;
     const Module* const m = handle ? module_at(handle) : &g_modules[0];
-    if (!m || cap == 0) return set_error(kErrBadHandle), 0;
+    if (!m) return set_error(kErrBadHandle), 0;
     char path[kPathMax];
     full_path(*m, path);
     uint32_t n = 0;
@@ -135,6 +137,7 @@ uint32_t GetModuleFileNameW(void* handle, wchar_t* out, uint32_t cap) {
     return path[n] ? cap : n;
 }
 uint32_t GetModuleFileNameA(void* handle, char* out, uint32_t cap) {
+    if (!out || cap == 0) return set_error(kErrBadParameter), 0;
     static wchar_t wide[kPathMax];
     const uint32_t room = cap < kPathMax ? cap : static_cast<uint32_t>(kPathMax), n = GetModuleFileNameW(handle, wide, room);
     for (uint32_t i = 0; i < room && n; i++) {
