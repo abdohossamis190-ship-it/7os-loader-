@@ -195,7 +195,7 @@ std::vector<Leaf> leaves_of(const Unit& u, Why* why) {
 
 bool same_mod(const Unit& u, const std::string& key, const std::vector<std::string>& modules) {
     if (u.kind == Kind::Archive) return false;
-    if (u.key == key) return true;
+    if (u.key == key || lower(u.name) == key || lower(u.target) == key) return true;
     return std::any_of(modules.begin(), modules.end(), [&](const std::string& m) { return std::count(u.modules.begin(), u.modules.end(), m) > 0; });
 }
 
