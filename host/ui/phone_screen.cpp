@@ -248,10 +248,14 @@ void phone_screen_paint() {
     PhoneTarget t = phone_screen_find();
     report(t);
     g_last = t;
-    g_missing = t.id ? 0 : g_missing + 1;
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
     const bool phone_target = t.id && !vp_phone_view.panel && set_target(t.id);
+    // Count failed render-target attempts, not just missing target IDs. A
+    // target can be discovered but still reject SetRenderTarget; in that
+    // case keep the app visible in the diagnostic panel instead of silently
+    // losing it after the handset closes.
+    g_missing = phone_target ? 0 : g_missing + 1;
     const int layer_id = layer ? g_shown : 0;
     if (g_log && (g_diag_target != t.id || g_diag_pass != repeat_pass ||
                   g_diag_render != phone_target || g_diag_layer != layer_id)) {
@@ -270,7 +274,7 @@ void phone_screen_paint() {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(kDefaultRenderTarget);
-    } else if (open && (!repeat_pass || g_missing > kPanelAfter)) {
+    } else if (layer && (!repeat_pass || g_missing > kPanelAfter)) {
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
         if (page) draw_page(v.right - w, v.top, w, v.height);
