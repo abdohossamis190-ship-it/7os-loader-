@@ -8,6 +8,7 @@
 
 #include "host_api.h"
 #include "mod_input.h"
+#include "guard.h"
 #include "pc_code.h"
 #include "pcimage.h"
 #include "vise_natives.h"
@@ -51,6 +52,7 @@ struct Slot {
     bool started;
     char name[VISE_EVENT_MAX_NAME_BYTES + 1];
 };
+uint32_t mod_of(const Slot& s, Use use) { return s.use == use ? guard_at(reinterpret_cast<uint64_t>(s.fn)) : 0; }
 struct Queued {
     Queued* next;
     Plugin* owner;
@@ -279,6 +281,7 @@ void deliver(vise_str_view_t name, vise_str_view_t payload, const Plugin* skip) 
             Plugin* const owner = s.owner;
             const vise_event_fn fn = reinterpret_cast<vise_event_fn>(s.fn);
             void* const user = s.user;
+            const Inside in(mod_of(s, Use::Event), VP_DOES_EVENT);
             const uint32_t began = clock_ms();
             fn(user, name, payload);
             note_callback_time(owner, "event", began);
@@ -331,6 +334,7 @@ void run_fiber() {
         g_fiber = &me;
         {
             const Turn_ turn;
+            const Inside in(mod_of(s, Use::Script), VP_DOES_SCRIPT);
             reinterpret_cast<vise_script_fn>(s.fn)(s.user);
         }
         g_fiber = nullptr;
@@ -406,6 +410,7 @@ void on_key(uint32_t vk, uint16_t, uint8_t, int, int alt, int was_down, int is_u
             if (!translated) continue;
             const vise_key_fn fn = reinterpret_cast<vise_key_fn>(s.fn);
             void* const user = s.user;
+            const Inside in(mod_of(s, Use::Key), VP_DOES_KEY);
             const uint32_t began = clock_ms();
             fn(user, translated, !is_up, mods);
             note_callback_time(owner, "key", began);
@@ -431,6 +436,7 @@ void ticks() {
         Plugin* const owner = s.owner;
         const vise_tick_fn fn = reinterpret_cast<vise_tick_fn>(s.fn);
         void* const user = s.user;
+        const Inside in(mod_of(s, Use::Tick), VP_DOES_SCRIPT);
         const uint32_t began = clock_ms();
         fn(user, dt);
         note_callback_time(owner, "tick", began);
@@ -446,6 +452,7 @@ void hud(MsFn<vise_status_t, int> luau_ui) {
         Plugin* const owner = s.owner;
         const vise_hud_fn fn = reinterpret_cast<vise_hud_fn>(s.fn);
         void* const user = s.user;
+        const Inside in(mod_of(s, Use::Hud), VP_DOES_SCRIPT);
         const uint32_t began = clock_ms();
         fn(user, vise_draw_begin());
         note_callback_time(owner, "hud", began);
@@ -462,6 +469,7 @@ bool init(Plugin& p) {
     p.host.ctx = &p;
     vise_plugin_info_v1 info{};
     info.size = sizeof info;
+    const Inside in(guard_at(reinterpret_cast<uint64_t>(entry)), VP_DOES_START);
     const vise_status_t s = entry(&p.host, &info);
     if (s != VISE_OK) return logf("[vise] plugin init failed: %s: status=%s", p.name, vise_status_name(s)), false;
     if (info.size < sizeof info || info.abi_major != VISE_ABI_MAJOR ||
