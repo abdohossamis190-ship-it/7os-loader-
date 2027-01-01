@@ -174,9 +174,8 @@ bool is_system(const std::string& name) {
     return std::any_of(std::begin(kNames), std::end(kNames), [&](const char* n) { return !strcasecmp(name.c_str(), n); });
 }
 bool judge_on_drive(Unit* u, const std::vector<convert::File>& models) {
-    std::vector<Leaf> leaves = leaves_of(*u, nullptr);
     Why why = nullptr;
-    leaves = leaves_of(*u, &why);
+    std::vector<Leaf> leaves = leaves_of(*u, &why);
     if (why) return false;
 
     // Use the same model-pack recognizer as the installed-mod catalogue.
