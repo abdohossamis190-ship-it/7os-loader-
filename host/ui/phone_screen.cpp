@@ -312,7 +312,10 @@ void phone_screen_paint() {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(kDefaultRenderTarget);
-    } else if (layer && (!repeat_pass || g_missing > kPanelAfter)) {
+    } else if (open && layer && (!repeat_pass || g_missing > kPanelAfter)) {
+        // The fallback panel is only for a visible handset. Drawing it after
+        // the game closes the phone leaves the app stuck on the right side
+        // of the gameplay screen when the phone render target is unavailable.
         ++g_render_stats.fallback_frames;
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
