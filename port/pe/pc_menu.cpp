@@ -70,7 +70,11 @@ uint64_t real_layout(void* reader, uint64_t, const void* data, uint32_t size, co
     const LayoutFn real = menuhooks_layout();
     static int told;
     if (data != g_given && told < 4) told++, logf("[menu] another mod changed a menu layout (%u bytes)", size);
-    return real ? real(reader, data, size, name, extra) : 0;
+    // Match VIModLoader: modify the layout at the final forwarding point.
+    // The binary-layout path in on_layout() calls the game's original function
+    // directly, so inserting rows there would be skipped entirely.
+    const void* const inserted = with_rows(data, &size);
+    return real ? real(reader, inserted, size, name, extra) : 0;
 }
 uint64_t real_event(void* manager, uint32_t channel, const UiEvent* event) {
     const EventFn real = menuhooks_event();
@@ -99,8 +103,7 @@ uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* na
         if (thread_visit(kLongMs, &mod_layout, &a)) return a.result;
         logf("[menu] VISE settings menu layout skipped: game thread was busy");
     }
-    const void* const inserted = with_rows(data, &size);
-    return real_layout(reader, 0, inserted, size, name, extra);
+    return real_layout(reader, 0, data, size, name, extra);
 }
 
 struct Event { void* manager; uint32_t channel; const UiEvent* event; uint64_t result; };
