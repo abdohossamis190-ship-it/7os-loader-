@@ -25,6 +25,7 @@ port_finish() {
   for f in vfs vfs_disk folders gamestore libc libc_files; do port_cc "$VP/port/rt/$f.cpp" "p_$f" -fno-builtin; done
   port_cc "$VP/port/rt/bigmem.cpp" p_bigmem -fno-builtin -I"$GAME"
   for f in cxx cxx_threads; do port_cc "$VP/port/rt/$f.cpp" "p_$f"; done
+  port_cc "$VP/port/rt/pause_row.cpp" p_pause_row
   wait
   $CLANG --target=x86_64-unknown-freebsd -c "$GAME/game_imports.S" -o "$P/p_imports.o"
   printf '    .section .lrodata.bundle,"al",@progbits\n    .globl vp_bundle\n    .hidden vp_bundle\n    .balign 16\nvp_bundle:\n    .incbin "%s"\n    .globl vp_bundle_end\n    .hidden vp_bundle_end\nvp_bundle_end:\n    .section .data.bundle,"aw",@progbits\n    .globl vp_bundle_at\n    .hidden vp_bundle_at\n    .balign 8\nvp_bundle_at:\n    .quad vp_bundle, vp_bundle_end\n' "$OUT/bundle.bin" > "$OUT/bundle.S"
