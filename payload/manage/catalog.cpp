@@ -140,6 +140,11 @@ void judge(Unit* u, const std::vector<Running>& running, const std::vector<conve
     }
     if (u->key == kLooseKey) u->kind = Kind::Models, u->name.clear();
     look_at_models(u, models);
+    // Model-only packs have no executable module names. Give them a stable
+    // installed target so the manager can match the USB entry to its installed
+    // folder and expose the same On/Off control as code mods.
+    if (u->kind == Kind::Models && u->target.empty())
+        u->target = u->name.empty() ? u->key : u->name;
     u->version = version_of(*u, leaves);
     if (u->kind == Kind::Other && !u->why) u->why = any_code ? "inside" : "nothing";
 }
