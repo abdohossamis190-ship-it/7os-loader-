@@ -11,6 +11,14 @@ DLL_ROOM=$(python3 "$VP/tools/dllroom.py" "$OUT/dll/mods" "$OUT/dll/plugins" "$O
   for f in base raster font picture; do
     far_cc "$VP/port/web/$f.cpp" "w_$f" -Wall -Wextra -O2
   done
+# VIModLoader 0.36.2 mod inventory, per-mod controls and pause-menu page.
+port_cc "$VP/port/dll/mod_list.cpp" p_mod_list
+port_cc "$VP/port/dll/mod_keys.cpp" p_mod_keys
+port_cc "$VP/port/dll/keys_page.cpp" p_keys_page -I"$VP/host/ui"
+port_cc "$VP/port/dll/combos.cpp" p_combos -I"$VP/host/ui"
+port_cc "$VP/port/dll/mod_page.cpp" p_mod_page -I"$VP/host/ui"
+port_cc "$VP/port/rt/pause_row.cpp" p_pause_row
+far_cc "$VP/port/dll/game_names.cpp" p_game_names
 port_cc "$VP/port/dll/loose_files.cpp" p_loose_files -I"$VP/host/core"
 port_cc "$VP/port/dll/originals.cpp" p_originals -I"$VP/host/core"
 port_cc "$VP/port/dll/sheet_search.cpp" p_sheet_search -I"$VP/host/core"
