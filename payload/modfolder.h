@@ -422,7 +422,12 @@ static uint8_t* read_whole(const char* path, size_t* len) {
     const int fd = open(path, O_RDONLY);
     uint8_t* const p = fd >= 0 && !fstat(fd, &st) && st.st_size > 0 && st.st_size <= MOD_BYTES ? malloc((size_t)st.st_size) : 0;
     size_t got = 0;
-    for (ssize_t r; p && got < (size_t)st.st_size && (r = read(fd, p + got, (size_t)st.st_size - got)) > 0;) got += (size_t)r;
+    while (p && got < (size_t)st.st_size) {
+        const ssize_t r = read(fd, p + got, (size_t)st.st_size - got);
+        if (r < 0 && errno == EINTR) continue;
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
     if (fd >= 0) close(fd);
     if (p && got == (size_t)st.st_size) { *len = got; return p; }
     free(p);
