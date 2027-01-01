@@ -286,7 +286,7 @@ void phone_screen_paint() {
     g_last = t;
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
-    const bool phone_target = t.id && !vp_phone_view.panel && set_target(t.id);
+    const bool phone_target = repeat_pass && t.id && set_target(t.id);
     if (phone_target) ++g_render_stats.render_success;
     else if (t.id && !vp_phone_view.panel) ++g_render_stats.render_failure;
     // Count failed render-target attempts, not just missing target IDs. A
@@ -312,7 +312,7 @@ void phone_screen_paint() {
         if (page) draw_page(0.f, 0.f, 1.f, 1.f);
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(kDefaultRenderTarget);
-    } else if (open && layer && (!repeat_pass || g_missing > kPanelAfter)) {
+        } else if (layer && (!repeat_pass || g_missing > kPanelAfter)) {
         // The fallback panel is only for a visible handset. Drawing it after
         // the game closes the phone leaves the app stuck on the right side
         // of the gameplay screen when the phone render target is unavailable.
