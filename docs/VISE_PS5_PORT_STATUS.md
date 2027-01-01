@@ -9,7 +9,7 @@ The additive VISE extension is obtained through vise_core_get_ps5_phone_api_v1 a
 - Registering, removing, and querying custom phone tiles.
 - Polling and consuming a tile launch event. Phone selection notifications use a bounded 16-entry queue so rapid selections are not silently overwritten; queue overflow is counted and logged.
 - Removing a registered app clears its pending focus/current-app state. The phone screen records which app last showed its layer and releases that layer when that app is removed.
-- Phone rendering tracks target discovery, missing targets, render-target failures, and fallback frames, with periodic aggregate diagnostics when failures occur.
+- Phone rendering tracks target discovery, missing targets, render-target failures, and fallback frames, with periodic aggregate diagnostics when failures occur. Phone render callbacks taking 8 ms or longer are also counted and reported periodically with the slowest observed duration.
 - Allocating, drawing to, and releasing 7OS screen layers.
 - Showing or hiding a custom screen on the GTA phone.
 - Querying phone-open state and home-grid focus.
