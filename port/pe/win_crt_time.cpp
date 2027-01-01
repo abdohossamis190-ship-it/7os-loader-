@@ -24,7 +24,6 @@ int64_t days_to(int64_t year, int month) {
     const int m = month < 2 ? month + 10 : month - 2;
     return era * 146097 + of_era * 365 + of_era / 4 - of_era / 100 + (153 * m + 2) / 5 - 719468;
 }
-bool leap(int64_t y) { return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0); }
 void split(int64_t t, Date* out) {
     const int64_t days = t >= 0 ? t / kDay : -((-t + kDay - 1) / kDay);
     const int left = static_cast<int>(t - days * kDay);
