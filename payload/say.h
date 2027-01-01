@@ -14,16 +14,25 @@ static void say_name(char* out, size_t room, int back) {
     else if (back == 1) snprintf(out, room, "%s.anterior.log", SAY_PATH);
     else snprintf(out, room, "%s.anterior%d.log", SAY_PATH, back);
 }
-static void say_open(void) {
+static void say_rotate(void) {
     char from[256], to[256];
-    for (int i = SAY_KEPT; i > 0; i--) say_name(from, sizeof from, i - 1), say_name(to, sizeof to, i), rename(from, to);
+    if (g_say) fclose(g_say), g_say = 0;
+    for (int i = SAY_KEPT; i > 0; i--) {
+        say_name(from, sizeof from, i - 1);
+        say_name(to, sizeof to, i);
+        (void)rename(from, to);
+    }
     g_say = fopen(SAY_PATH, "w");
     if (g_say) setvbuf(g_say, 0, _IOLBF, 0);
 }
+static void say_open(void) { say_rotate(); }
 static void say_keep(void) { if (g_say) fflush(g_say), fsync(fileno(g_say)); }
 static void say_raw(const char* text, size_t n) {
     fwrite(text, 1, n, stdout);
-    if (g_say && ftell(g_say) < SAY_MAX) fwrite(text, 1, n, g_say);
+    if (!g_say) return;
+    const long at = ftell(g_say);
+    if (at < 0 || (uint64_t)at + n > SAY_MAX) say_rotate();
+    if (g_say && n <= SAY_MAX) fwrite(text, 1, n, g_say);
 }
 __attribute__((format(printf, 1, 2))) static int say(const char* format, ...) {
     char text[1024];
