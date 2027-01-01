@@ -6,6 +6,7 @@
 
 #include "host_api.h"
 #include "vise_menu.h"
+#include "vise_settings_page.h"
 
 namespace vp {
 namespace pe {
@@ -107,7 +108,6 @@ bool can_change(const MenuRow& r) { return r.kind != MenuKind::Header && r.kind 
 double next_value(const MenuRow& r, int direction) {
     if (r.kind == MenuKind::Toggle) return r.value == 0;
     if (r.kind == MenuKind::List) {
-        const int n = static_cast<int>(r.most - r.least + 1);
         int next = static_cast<int>(r.value) + direction;
         if (next < r.least) next = static_cast<int>(r.most);
         if (next > r.most) next = static_cast<int>(r.least);
@@ -189,6 +189,7 @@ void page_run() {
         host_wait(0);
     }
     menu_shown(false);
+    vise_menu_page_closed();
 }
 }
 

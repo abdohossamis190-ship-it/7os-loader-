@@ -543,7 +543,7 @@ void run() {
     }
     for (;; thread_yield(0), g_frames++) {
         deliver_queued();
-        vise_menu_frame();
+        { const Turn_ turn; vise_menu_frame(); }
         ticks();
         hud(luau_ui);
     }

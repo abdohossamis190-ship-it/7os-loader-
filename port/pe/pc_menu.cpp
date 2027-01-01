@@ -12,6 +12,7 @@
 
 namespace vp {
 namespace pe {
+void logf(const char* format, ...) __attribute__((format(printf, 1, 2)));
 namespace {
 
 constexpr uint32_t kBinary = 0x30464252;
@@ -98,7 +99,8 @@ uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* na
         if (thread_visit(kLongMs, &mod_layout, &a)) return a.result;
         logf("[menu] VISE settings menu layout skipped: game thread was busy");
     }
-    return real_layout(reader, 0, with_rows(data, &size), size, name, extra);
+    const void* const inserted = with_rows(data, &size);
+    return real_layout(reader, 0, inserted, size, name, extra);
 }
 
 struct Event { void* manager; uint32_t channel; const UiEvent* event; uint64_t result; };

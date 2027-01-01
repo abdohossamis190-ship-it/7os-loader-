@@ -304,10 +304,10 @@ void vise_menu_frame() {
         g_row_registered = true;
     }
     pc_menu_frame();
-    if (__atomic_exchange_n(&g_page_requested, false, __ATOMIC_ACQ_REL) && !g_page_running) {
-        g_page_running = true;
+    if (__atomic_exchange_n(&g_page_requested, false, __ATOMIC_ACQ_REL) && !__atomic_load_n(&g_page_running, __ATOMIC_ACQUIRE)) {
+        __atomic_store_n(&g_page_running, true, __ATOMIC_RELEASE);
         if (!host_start_script(&vise_settings_page_run)) {
-            g_page_running = false;
+            __atomic_store_n(&g_page_running, false, __ATOMIC_RELEASE);
             logf("[vise] settings page could not start");
         }
     }
@@ -317,6 +317,8 @@ void vise_menu_frame() {
         tell(now);
     }
 }
+void vise_menu_page_closed() { __atomic_store_n(&g_page_running, false, __ATOMIC_RELEASE); }
+
 void vise_menu_forget(const void* owner) {
     if (!owner) return;
     drop_rows([&](const MenuRow& r) { return r.owner == owner; });
