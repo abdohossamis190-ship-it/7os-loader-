@@ -24,5 +24,7 @@ const vise_anim_pose_api_v1* vise_pose_table();
 const vise_draw_api_v1* vise_draw_begin();
 const vise_luau_ui_bridge_v1* vise_luau_bridge();
 
+int vise_give_table(void* out, uint32_t room, const void* table, uint32_t size);
+
 }
 }
