@@ -626,6 +626,13 @@ const Table kCoreTable = table_of(kCoreRows);
 }
 
 const Table* vise_core_table() { return &kCoreTable; }
+int vise_give_table(void* out, uint32_t room, const void* table, uint32_t size) {
+    if (!out || !table || room < sizeof size) return 0;
+    const uint32_t given = room < size ? room : size;
+    memcpy(out, table, given);
+    memcpy(out, &given, sizeof given);
+    return 1;
+}
 
 void vise_add(const Image* image, const char* name) {
     if (!image || !name || !*name) return logf("[vise] plugin discovery failed: invalid image or name");
