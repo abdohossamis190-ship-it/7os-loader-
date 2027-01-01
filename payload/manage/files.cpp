@@ -55,7 +55,18 @@ std::vector<std::string> names_in(const std::string& folder) {
 }
 bool is_real_folder(const std::string& path) { struct stat st; return look_at(path, &st) && S_ISDIR(st.st_mode); }
 bool is_there(const std::string& path) { struct stat st; return look_at(path, &st); }
-uint64_t change_time(const std::string& path) { struct stat st; return look_at(path, &st) ? static_cast<uint64_t>(st.st_mtime) + 1 : 0; }
+uint64_t change_time(const std::string& path) {
+    struct stat st;
+    if (!look_at(path, &st)) return 0;
+    // Mix multiple metadata fields so same-second edits and replacements are
+    // visible to the periodic catalogue refresh, not just timestamp changes.
+    uint64_t value = static_cast<uint64_t>(st.st_mtime) + 1;
+    value = value * 1099511628211ull ^ static_cast<uint64_t>(st.st_ctime);
+    value = value * 1099511628211ull ^ static_cast<uint64_t>(st.st_size);
+    value = value * 1099511628211ull ^ static_cast<uint64_t>(st.st_ino);
+    value = value * 1099511628211ull ^ static_cast<uint64_t>(st.st_dev);
+    return value ? value : 1;
+}
 
 Why walk(const std::string& folder, std::vector<Leaf>* out) { return walk_in(folder, "", 0, out); }
 
