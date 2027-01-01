@@ -371,6 +371,71 @@ void* RtlPcToFileHeader(void* pc, void** base) {
     return *base = m ? m->base : nullptr;
 }
 
+// 7OS inter-mod API. IDs are derived from the first folder under mods\\,
+// so multiple DLLs belonging to one mod share a stable identifier.
+bool mod_id_of(const Module& m, char out[kPathMax]) {
+    constexpr char prefix[] = "mods\\\\";
+    if (!m.image || strncasecmp(m.path, prefix, sizeof prefix - 1)) return false;
+    const char* const start = m.path + sizeof prefix - 1;
+    const char* end = strchr(start, '\\\\');
+    if (!end) {
+        const char* leaf = nullptr;
+        const size_t length = stem(start, &leaf);
+        end = leaf + length;
+    }
+    const size_t n = static_cast<size_t>(end - start);
+    if (!n || n >= kPathMax) return false;
+    memcpy(out, start, n);
+    out[n] = '\\0';
+    return true;
+}
+bool prior_mod_id(int before, const char* id) {
+    for (int i = 0; i < before; i++) {
+        char prior[kPathMax];
+        if (mod_id_of(g_modules[i], prior) && !strcasecmp(prior, id)) return true;
+    }
+    return false;
+}
+VP_MS uint32_t SevenOS_GetModCount() {
+    uint32_t count = 0;
+    for (int i = 0; i < g_module_count; i++) {
+        char id[kPathMax];
+        if (mod_id_of(g_modules[i], id) && !prior_mod_id(i, id)) count++;
+    }
+    return count;
+}
+VP_MS uint32_t SevenOS_GetModId(uint32_t index, char* out, uint32_t capacity) {
+    if (!out || !capacity) return 0;
+    for (int i = 0; i < g_module_count; i++) {
+        char id[kPathMax];
+        if (!mod_id_of(g_modules[i], id) || prior_mod_id(i, id)) continue;
+        if (index--) continue;
+        const size_t n = strlen(id);
+        if (n + 1 > capacity) return static_cast<uint32_t>(n + 1);
+        memcpy(out, id, n + 1);
+        return static_cast<uint32_t>(n);
+    }
+    out[0] = '\\0';
+    return 0;
+}
+VP_MS void* SevenOS_FindMod(const char* id) {
+    if (!id || !*id) return nullptr;
+    for (int i = 0; i < g_module_count; i++) {
+        char have[kPathMax];
+        if (mod_id_of(g_modules[i], have) && !strcasecmp(have, id)) return g_modules[i].base;
+    }
+    return nullptr;
+}
+VP_MS void* SevenOS_GetModProcAddress(const char* id, const char* name) {
+    if (!id || !*id || !name || !*name) return nullptr;
+    for (int i = 0; i < g_module_count; i++) {
+        char have[kPathMax];
+        if (mod_id_of(g_modules[i], have) && !strcasecmp(have, id) && g_modules[i].image)
+            if (void* fn = image_export(*g_modules[i].image, name)) return fn;
+    }
+    return nullptr;
+}
+
 const Row kRows[] = {
     VP_ROW(VirtualAlloc), VP_ROW(VirtualFree), VP_ROW(VirtualProtect), VP_ROW(FlushInstructionCache), VP_ROW(RtlPcToFileHeader),
 #define ROW_MS(f) {#f, reinterpret_cast<void*>(&f)}
@@ -382,6 +447,7 @@ const Row kRows[] = {
     VP_ROW(CreateToolhelp32Snapshot), ROW_MS(Module32FirstW),
     ROW_MS(Module32NextW), VP_ROW(ReadProcessMemory), VP_ROW(WriteProcessMemory), VP_ROW(VirtualQuery), VP_ROW(NtQueryVirtualMemory),
     VP_ROW(K32QueryWorkingSetEx), VP_ROW_AS("QueryWorkingSetEx", K32QueryWorkingSetEx),
+    ROW_MS(SevenOS_GetModCount), ROW_MS(SevenOS_GetModId), ROW_MS(SevenOS_FindMod), ROW_MS(SevenOS_GetModProcAddress),
 };
 const Table kTable = table_of(kRows);
 
