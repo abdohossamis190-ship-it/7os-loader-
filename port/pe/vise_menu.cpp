@@ -299,7 +299,7 @@ constexpr RowWords kSettingsRow = {"PREFAB_List_Item_7OSVise", "PM_INDX_SET", "7
 
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
-    if (!g_row_registered && (menu_page_count() || menu_row_count())) {
+    if (!g_row_registered) {
         pc_menu_row(kSettingsRow, &open_settings_page);
         g_row_registered = true;
     }
