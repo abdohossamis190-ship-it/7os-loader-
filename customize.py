@@ -837,15 +837,7 @@ swap('    printf("time: reading the mods %lld ms\\n", (long long)now_ms() - read
      '#else\n'
      '    const char* const log_at = NULL;\n'
      '#endif\n'
-     '    write_report("/data/7osloader-report.txt", MODS_HOME, MODS_OFF, log_at);\n'
-     '    for (int i = 0; i < USB_DRIVES; i++) {\n'
-     '        char at[64];\n'
-     '        struct stat there;\n'
-     '        snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);\n'
-     '        if (stat(at, &there)) continue;\n'
-     '        snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);\n'
-     '        write_report(at, MODS_HOME, MODS_OFF, log_at);\n'
-     '    }\n')
+     '    write_report("/data/7osloader-report.txt", MODS_HOME, MODS_OFF, log_at);\n')
 open(PATH, "w", encoding="utf-8").write(s)
 
 stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%d %b %H:%M UTC")
@@ -882,14 +874,6 @@ AGAIN = r"""static void save_reports(void) {
     const char* const log_at = NULL;
 #endif
     write_report("/data/7osloader-report.txt", MODS_HOME, MODS_OFF, log_at);
-    for (int i = 0; i < 8; i++) {
-        char at[64];
-        struct stat there;
-        snprintf(at, sizeof at, "/mnt/usb%d/" MODS_FOLDER, i);
-        if (stat(at, &there)) continue;
-        snprintf(at, sizeof at, "/mnt/usb%d/7os-report.txt", i);
-        write_report(at, MODS_HOME, MODS_OFF, log_at);
-    }
 }
 """
 edit("payload/loader.c", [
