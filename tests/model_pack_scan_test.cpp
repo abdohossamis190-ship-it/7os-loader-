@@ -1,4 +1,5 @@
 #include "payload/convert/find.h"
+#include "payload/manage/catalog.h"
 
 #include <algorithm>
 #include <cassert>
@@ -14,6 +15,49 @@ static void write_file(const fs::path& path, const std::string& text) {
     std::ofstream out(path, std::ios::binary);
     assert(out.good());
     out << text;
+    out.close();
+    assert(out.good());
+}
+
+static void put16(std::ofstream& out, uint16_t value) {
+    const char bytes[] = {static_cast<char>(value), static_cast<char>(value >> 8)};
+    out.write(bytes, sizeof bytes);
+}
+static void put32(std::ofstream& out, uint32_t value) {
+    const char bytes[] = {static_cast<char>(value), static_cast<char>(value >> 8),
+                         static_cast<char>(value >> 16), static_cast<char>(value >> 24)};
+    out.write(bytes, sizeof bytes);
+}
+static uint32_t crc32_of(const std::string& data) {
+    uint32_t crc = 0xffffffffu;
+    for (unsigned char byte : data) {
+        crc ^= byte;
+        for (int bit = 0; bit < 8; ++bit)
+            crc = (crc >> 1) ^ (0xedb88320u & (0u - (crc & 1u)));
+    }
+    return ~crc;
+}
+static void write_index_zip(const fs::path& path, const std::string& index) {
+    const std::string name = "opensix-lite.txt";
+    const uint32_t crc = crc32_of(index);
+    std::ofstream out(path, std::ios::binary);
+    assert(out.good());
+    put32(out, 0x04034b50); put16(out, 20); put16(out, 0); put16(out, 0);
+    put16(out, 0); put16(out, 0); put32(out, crc);
+    put32(out, static_cast<uint32_t>(index.size())); put32(out, static_cast<uint32_t>(index.size()));
+    put16(out, static_cast<uint16_t>(name.size())); put16(out, 0);
+    out.write(name.data(), static_cast<std::streamsize>(name.size()));
+    out.write(index.data(), static_cast<std::streamsize>(index.size()));
+    const uint32_t central = static_cast<uint32_t>(out.tellp());
+    put32(out, 0x02014b50); put16(out, 20); put16(out, 20); put16(out, 0); put16(out, 0);
+    put16(out, 0); put16(out, 0); put32(out, crc);
+    put32(out, static_cast<uint32_t>(index.size())); put32(out, static_cast<uint32_t>(index.size()));
+    put16(out, static_cast<uint16_t>(name.size())); put16(out, 0); put16(out, 0);
+    put16(out, 0); put16(out, 0); put32(out, 0); put32(out, 0);
+    out.write(name.data(), static_cast<std::streamsize>(name.size()));
+    const uint32_t end = static_cast<uint32_t>(out.tellp());
+    put32(out, 0x06054b50); put16(out, 0); put16(out, 0); put16(out, 1); put16(out, 1);
+    put32(out, end - central); put32(out, central); put16(out, 0);
     out.close();
     assert(out.good());
 }
@@ -65,10 +109,11 @@ int main() {
     // layout covered above.
     const fs::path vehicle_pack = root / "Real Vehicles Pack";
     fs::create_directories(vehicle_pack);
-    write_file(vehicle_pack / "opensix-lite.txt", "real-vehicles-pack-index\\n");
     write_file(vehicle_pack / "levels.o6tail.part1", "vehicle-tail-part-one");
     write_file(vehicle_pack / "levels.o6tail.part2", "vehicle-tail-part-two");
-    write_file(vehicle_pack / "pack-extras.zip", "not-a-valid-zip-yet");
+    // Current VIModLoader Real Vehicles Pack layout stores the index inside
+    // pack-extras.zip, alongside split .o6tail files kept outside the archive.
+    write_index_zip(vehicle_pack / "pack-extras.zip", "real-vehicles-pack-index\\n");
 
     const std::vector<convert::File> vehicle_files = convert::look({root.string()});
     bool saw_vehicle_index = false, saw_vehicle_part1 = false, saw_vehicle_part2 = false;
@@ -81,12 +126,33 @@ int main() {
     assert(saw_vehicle_index && saw_vehicle_part1 && saw_vehicle_part2);
     const std::vector<convert::Source> vehicle_sources = convert::sources_of(vehicle_files);
     const auto vehicle = std::find_if(vehicle_sources.begin(), vehicle_sources.end(), [](const convert::Source& source) {
-        return source.index == "real-vehicles-pack-index\\n";
+        return source.name == "Real Vehicles Pack" && source.index == "real-vehicles-pack-index\\n";
     });
     assert(vehicle != vehicle_sources.end());
     assert(vehicle->tails.size() == 1 && vehicle->tails[0].size() == 2);
     assert(vehicle->tail_files.size() == 2);
     assert(convert::print_of(*vehicle, 1) != 0);
+
+    // The installed catalogue must still expose a model-only entry if the
+    // planner recognises its model parts but the converter cannot recover the
+    // optional index. This is the regression that previously left the pack
+    // out of My Mods.
+    manage::Unit installed;
+    installed.kind = manage::Kind::Other;
+    installed.name = "Real Vehicles Pack";
+    installed.key = "real vehicles pack";
+    manage::Plan model_plan;
+    model_plan.models = true;
+    model_plan.name = "Real Vehicles Pack";
+    manage::apply_model_plan(&installed, model_plan);
+    assert(installed.kind == manage::Kind::Models);
+    assert(installed.target == "Real Vehicles Pack");
+
+    manage::Unit executable;
+    executable.kind = manage::Kind::Code;
+    executable.modules.push_back("example.dll");
+    manage::apply_model_plan(&executable, model_plan);
+    assert(executable.kind == manage::Kind::Code);
 
     fs::remove_all(root);
     return 0;
