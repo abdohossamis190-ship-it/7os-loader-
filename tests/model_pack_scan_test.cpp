@@ -1,5 +1,6 @@
 #include "payload/convert/find.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cstdlib>
 #include <filesystem>
