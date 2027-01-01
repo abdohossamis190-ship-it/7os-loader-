@@ -3,6 +3,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
 board = (root / "payload/manage/board.cpp").read_text(encoding="utf-8")
+module_api = (root / "port/pe/win_module.cpp").read_text(encoding="utf-8")
+module_loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
+api_header = (root / "sdk/7osmodapi.h").read_text(encoding="utf-8")
 page = (root / "payload/screen/page.html").read_text(encoding="utf-8")
 
 start = loader.index("static void inventory_folder(")
@@ -37,5 +40,14 @@ about = page[about_start:about_end]
 assert "m.moduleCount" in about, "existing mod row should expose detected module count"
 assert "m.descriptionVerified && m.description" in about, "only verified manifest descriptions may be displayed"
 assert "clean(m.description)" in about, "manifest descriptions must be rendered as text-safe content"
+
+# The 7OS API must be reachable through the existing Windows module resolver.
+for symbol in ("SevenOS_GetModCount", "SevenOS_GetModId", "SevenOS_FindMod", "SevenOS_GetModProcAddress"):
+    assert symbol in module_api, f"7OS API symbol missing from module resolver: {symbol}"
+    assert f"ROW_MS({symbol})" in module_api, f"7OS API export row missing: {symbol}"
+    assert symbol in api_header, f"SDK declaration missing: {symbol}"
+assert '"7osmodapi.dll"' in module_loader, "7OS API module name must remain registered"
+assert "module_table()" in module_api, "7OS API export table must remain part of Windows module resolution"
+assert "mod_id_of" in module_api and "prior_mod_id" in module_api, "mod IDs must remain grouped and deduplicated"
 
 print("Loader diagnostics and metadata contracts passed")
