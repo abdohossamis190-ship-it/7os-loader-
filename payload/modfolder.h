@@ -93,6 +93,8 @@ static uint32_t dll_size(const uint8_t* d, size_t len, uint64_t file_size) {
     return (layout.image_size + DLL_PAGE - 1) & ~(DLL_PAGE - 1);
 }
 static void mods_note(struct ModSet* s, const char* path, const char* name, const struct stat* st) {
+    /* Only regular files are valid mod inputs. Never queue devices, FIFOs or sockets. */
+    if (!st || !S_ISREG(st->st_mode) || st->st_size < 0) { s->skipped++; return; }
     if (s->count == s->room_count) {
         const int room = s->room_count * 2 + 256;
         struct ModFile* const more = realloc(s->list, sizeof *more * (size_t)room);
@@ -155,10 +157,17 @@ static void mods_walk(struct ModSet* s, const char* path, const char* as, int de
         const int long_name = snprintf(name, sizeof name, "%s%s", as, *as ? names[i] : root_as(names[i])) >= (int)sizeof name;
         if (long_path || long_name || lstat(full, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode)) {
-            snprintf(below, sizeof below, "%s/", name);
-            if (depth < MOD_DEPTH) mods_walk(s, full, below, depth + 1);
-        } else if (!is_useless(name)) mods_note(s, full, name, &st);
+            if (depth < MOD_DEPTH) {
+                const int below_len = snprintf(below, sizeof below, "%s/", name);
+                if (below_len < 0 || below_len >= (int)sizeof below) s->skipped++;
+                else mods_walk(s, full, below, depth + 1);
+            } else {
+                /* Report depth-limited folders instead of silently pretending they were scanned. */
+                s->skipped++;
+            }
+        } else if (S_ISREG(st.st_mode) && !is_useless(name)) mods_note(s, full, name, &st);
         else if (is_pc_tool(name)) printf("mods: %s es del PC, aqui sobra: no se carga\n", name);
+        else if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode)) s->skipped++;
     }
     for (int i = 0; i < n; i++) free(names[i]);
     free(names);
@@ -195,9 +204,10 @@ static void mods_add(struct ModSet* s, const char* folder) {
     for (int i = 0; i < n; i++) {
         char path[512], name[MOD_NAME * 2];
         struct stat st;
-        snprintf(path, sizeof path, "%s/%s", folder, names[i]);
+        const int path_len = snprintf(path, sizeof path, "%s/%s", folder, names[i]);
         /* Only inspect entries physically contained in this mods root. Do not follow symlinks. */
-        if (lstat(path, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
+        if (path_len < 0 || path_len >= (int)sizeof path ||
+            lstat(path, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode) && !is_root_name(names[i]) && is_mod_folder(path)) { mods_walk(s, path, "", 1); continue; }
         if (S_ISDIR(st.st_mode)) {
             const char* const as = root_as(names[i]);
