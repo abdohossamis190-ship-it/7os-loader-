@@ -76,17 +76,25 @@ Why copy_file(const std::string& from, uint64_t size, const std::string& to, Met
     static thread_local std::vector<char> room(kChunk);
     const int fd = open(from.c_str(), O_RDONLY | O_NOFOLLOW);
     if (fd < 0) return "lost";
+    struct stat st;
+    if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || static_cast<uint64_t>(st.st_size) != size) {
+        close(fd);
+        return "lost";
+    }
     Output out;
     Why why = out.open(to);
     uint64_t left = size;
     while (!why && left) {
         const ssize_t n = read(fd, room.data(), static_cast<size_t>(std::min<uint64_t>(left, room.size())));
+        if (n < 0 && errno == EINTR) continue;
         why = meter->stop ? "stopped" : n <= 0 ? "lost" : out.write(room.data(), static_cast<size_t>(n));
         if (!why) left -= static_cast<uint64_t>(n), meter->done += static_cast<uint64_t>(n);
     }
-    close(fd);
+    if (close(fd) && !why) why = "lost";
     const Why ended = out.close();
-    return why ? why : ended;
+    if (!why) why = ended;
+    if (why) unlink(to.c_str());
+    return why;
 }
 
 Why remove_all(const std::string& path, const std::atomic<bool>& stop) {
@@ -122,7 +130,11 @@ Why Output::write(const void* from, size_t n) {
 Why Output::close() {
     const int fd = fd_;
     fd_ = -1;
-    return fd >= 0 && ::close(fd) ? write_why() : nullptr;
+    if (fd < 0) return nullptr;
+    int synced;
+    do { synced = fsync(fd); } while (synced && errno == EINTR);
+    const int closed = ::close(fd);
+    return synced || closed ? write_why() : nullptr;
 }
 Output::~Output() { if (fd_ >= 0) ::close(fd_); }
 
