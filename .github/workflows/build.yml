@@ -28,6 +28,9 @@ jobs:
             -o /tmp/7osml-made-images-test
           /tmp/7osml-made-images-test
 
+      - name: Test VISE loader port contracts
+        run: python3 tests/vise_loader_contract_test.py
+
       - name: Test audio core and WAV validation
         run: |
           clang++-18 -std=c++17 -Wno-psabi -Wall -Wextra -Werror \
