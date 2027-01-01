@@ -396,7 +396,7 @@ static void mods_index(struct ModSet* s) {
             s->skipped += (int)count;
             return;
         }
-        from->view = f->view, f->view = (struct DiskView){0};
+        from->view = f->view, from->source_was = f->source_was, f->view = (struct DiskView){0};
         row++;
         const size_t name_len = strlen(f->name) + 1;
         memcpy(names + at, f->name, name_len), at += (uint32_t)name_len;
