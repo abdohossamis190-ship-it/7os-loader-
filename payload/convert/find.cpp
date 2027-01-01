@@ -2,6 +2,7 @@
 
 #include <dirent.h>
 #include <fcntl.h>
+#include <errno.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
@@ -59,11 +60,25 @@ void walk(const std::string& folder, const std::string& top, int depth, std::vec
     while (const dirent* const e = readdir(d)) {
         if (e->d_name[0] == '.' && !is_part_folder(e->d_name)) continue;
         const std::string path = folder + "/" + e->d_name;
+        bool directory = false, regular = false;
+#if defined(DT_DIR) && defined(DT_REG)
+        if (e->d_type == DT_DIR) directory = true;
+        else if (e->d_type == DT_REG) regular = true;
+        else if (e->d_type != DT_UNKNOWN) continue;
+#endif
         struct stat st;
-        if (stat(path.c_str(), &st)) continue;
-        if (S_ISDIR(st.st_mode)) {
-            if (depth < kDeep) walk(path, depth || is_root_name(e->d_name) || is_part_folder(e->d_name) ? top : path, depth + 1, out);
-        } else if (e->d_name[0] != '.' && of_interest(path)) {
+        if (!directory && !regular) {
+            if (lstat(path.c_str(), &st) || S_ISLNK(st.st_mode)) continue;
+            directory = S_ISDIR(st.st_mode);
+            regular = S_ISREG(st.st_mode);
+        }
+        if (directory) {
+            if (depth < kDeep)
+                walk(path, depth || is_root_name(e->d_name) || is_part_folder(e->d_name) ? top : path, depth + 1, out);
+        } else if (regular && e->d_name[0] != '.' && of_interest(path)) {
+            // Interesting files need metadata; irrelevant regular files never
+            // trigger a stat call on slow removable media.
+            if (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
             out->push_back({path, top, static_cast<uint64_t>(st.st_size), static_cast<int64_t>(st.st_mtime)});
         }
     }
@@ -72,11 +87,22 @@ void walk(const std::string& folder, const std::string& top, int depth, std::vec
 
 bool read_text(const File& f, std::string* out) {
     if (!f.size || f.size > kMostIndex) return false;
-    const int fd = open(f.path.c_str(), O_RDONLY);
+    const int fd = open(f.path.c_str(), O_RDONLY | O_NOFOLLOW);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 ||
+        static_cast<uint64_t>(st.st_size) != f.size) {
+        if (fd >= 0) close(fd);
+        return false;
+    }
     size_t got = 0;
     out->resize(static_cast<size_t>(f.size));
-    for (ssize_t n; fd >= 0 && got < out->size() && (n = read(fd, &(*out)[got], out->size() - got)) > 0;) got += static_cast<size_t>(n);
-    if (fd >= 0) close(fd);
+    while (got < out->size()) {
+        const ssize_t n = read(fd, &(*out)[got], out->size() - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) break;
+        got += static_cast<size_t>(n);
+    }
+    close(fd);
     return got == out->size();
 }
 
@@ -164,14 +190,19 @@ uint64_t print_of(const Source& s, uint32_t rules) {
     for (const File& f : s.loose) h.add(f.path), h.add(f.size), h.add(static_cast<uint64_t>(f.time));
     std::vector<uint8_t> room(kSample);
     for (const File& f : s.tail_files) {
-        const int fd = open(f.path.c_str(), O_RDONLY);
+        const int fd = open(f.path.c_str(), O_RDONLY | O_NOFOLLOW);
+        struct stat st;
         h.add(base_name(f.path)), h.add(f.size);
-        bool good = fd >= 0;
+        bool good = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) &&
+            st.st_size >= 0 && static_cast<uint64_t>(st.st_size) == f.size &&
+            static_cast<int64_t>(st.st_mtime) == f.time && f.size > 0;
         for (uint64_t i = 0; good && i < kSamples; i++) {
             const uint64_t span = f.size > kSample ? f.size - kSample : 0;
-            const ssize_t got = pread(fd, room.data(), kSample, static_cast<off_t>(span / (kSamples - 1) * i));
-            good = got >= 0;
-            if (good) h.add(room.data(), static_cast<size_t>(got));
+            const uint64_t offset = span / (kSamples - 1) * i;
+            const size_t wanted = static_cast<size_t>(std::min<uint64_t>(kSample, f.size - offset));
+            const ssize_t got = pread(fd, room.data(), wanted, static_cast<off_t>(offset));
+            good = got == static_cast<ssize_t>(wanted);
+            if (good) h.add(room.data(), wanted);
         }
         if (fd >= 0) close(fd);
         if (!good) return 0;
