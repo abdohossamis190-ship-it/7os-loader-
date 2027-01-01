@@ -22,6 +22,7 @@ constexpr uint32_t kNativeReturns = 2;
 constexpr size_t kTabNameMost = 128;
 constexpr double kWaitMost = 60000;
 constexpr int kQueueMost = 256;
+constexpr size_t kQueueBytesMost = 1u << 20;
 
 enum class State : uint8_t { Starting, Running, Stopped };
 struct Plugin {
@@ -55,6 +56,7 @@ bool g_start_requested;
 Slot g_slots[kSlots];
 Queued *g_queue, **g_queue_end = &g_queue;
 int g_queued;
+size_t g_queue_bytes;
 Line g_lines[VISE_LOG_HISTORY_LINES];
 uint64_t g_line_count;
 int g_natives_off;
@@ -251,22 +253,26 @@ void deliver(vise_str_view_t name, vise_str_view_t payload, const Plugin* skip) 
 }
 VISE_CALL vise_status_t emit_event(void* ctx, vise_str_view_t name, vise_str_view_t payload, uint32_t flags) {
     constexpr uint32_t kFlags = VISE_EVENT_EMIT_DEFERRED | VISE_EVENT_EMIT_EXCLUDE_SELF;
-    if (!ctx || !good_name(name, false) || (!payload.data && payload.len) || payload.len > VISE_EVENT_MAX_PAYLOAD_BYTES || (flags & ~kFlags)) return VISE_ERR_INVALID_ARG;
+    if (!ctx || !alive(static_cast<Plugin*>(ctx))) return VISE_ERR_UNAVAILABLE;
+    if (!good_name(name, false) || (!payload.data && payload.len) || payload.len > VISE_EVENT_MAX_PAYLOAD_BYTES || (flags & ~kFlags)) return VISE_ERR_INVALID_ARG;
     if (payload.len && memchr(payload.data, 0, payload.len)) return VISE_ERR_INVALID_ARG;
     const Plugin* const skip = flags & VISE_EVENT_EMIT_EXCLUDE_SELF ? static_cast<Plugin*>(ctx) : nullptr;
     if (g_in_turn && !g_natives_off && !(flags & VISE_EVENT_EMIT_DEFERRED)) return deliver(name, payload, skip), VISE_OK;
-    Queued* const q = g_queued < kQueueMost ? static_cast<Queued*>(malloc(sizeof *q + name.len + payload.len)) : nullptr;
+    const size_t bytes = sizeof(Queued) + name.len + payload.len;
+    if (g_queued >= kQueueMost || bytes > kQueueBytesMost - g_queue_bytes) return VISE_ERR_OUT_OF_MEMORY;
+    Queued* const q = static_cast<Queued*>(malloc(bytes));
     if (!q) return VISE_ERR_OUT_OF_MEMORY;
     q->next = nullptr, q->skip = skip, q->name_size = name.len, q->payload_size = payload.len;
     memcpy(q->text, name.data, name.len);
     if (payload.len) memcpy(q->text + name.len, payload.data, payload.len);
-    *g_queue_end = q, g_queue_end = &q->next, g_queued++;
+    *g_queue_end = q, g_queue_end = &q->next, g_queued++, g_queue_bytes += bytes;
     return VISE_OK;
 }
 void deliver_queued() {
     for (int left = g_queued; left > 0; left--) {
         Queued* const q = g_queue;
         g_queue = q->next, g_queued--;
+        g_queue_bytes -= sizeof(Queued) + q->name_size + q->payload_size;
         if (!g_queue) g_queue_end = &g_queue;
         deliver({q->text, q->name_size}, {q->payload_size ? q->text + q->name_size : nullptr, q->payload_size}, q->skip);
         free(q);
@@ -349,8 +355,16 @@ const vise_host_api_v1 kHost = {sizeof(vise_host_api_v1), VISE_ABI_MAJOR, VISE_A
 void on_key(uint32_t vk, uint16_t, uint8_t, int, int alt, int was_down, int is_up) {
     const NoNatives off;
     const uint32_t mods = (alt ? VISE_KEY_MOD_ALT : 0u) | (was_down && !is_up ? VISE_KEY_MOD_REPEAT : 0u);
-    for (Slot& s : g_slots)
-        if (s.use == Use::Key && s.owner->state == State::Running) reinterpret_cast<vise_key_fn>(s.fn)(s.user, vk, !is_up, mods);
+    uint32_t generation[kSlots];
+    for (int i = 0; i < kSlots; i++) generation[i] = g_slots[i].generation;
+    for (int i = 0; i < kSlots; i++) {
+        Slot& s = g_slots[i];
+        if (s.use == Use::Key && s.generation == generation[i] && s.owner->state == State::Running) {
+            const vise_key_fn fn = reinterpret_cast<vise_key_fn>(s.fn);
+            void* const user = s.user;
+            fn(user, vk, !is_up, mods);
+        }
+    }
 }
 template <class F> F luau_export(const char* name) {
     for (int i = 0; i < g_plugin_count; i++)
@@ -361,17 +375,29 @@ template <class F> F luau_export(const char* name) {
 void ticks() {
     const Turn_ turn;
     const uint32_t now = clock_ms();
-    for (Slot& s : g_slots) {
-        if (s.use != Use::Tick || s.owner->state != State::Running) continue;
+    uint32_t generation[kSlots];
+    for (int i = 0; i < kSlots; i++) generation[i] = g_slots[i].generation;
+    for (int i = 0; i < kSlots; i++) {
+        Slot& s = g_slots[i];
+        if (s.use != Use::Tick || s.generation != generation[i] || s.owner->state != State::Running) continue;
         const double dt = s.last_ms ? (now - s.last_ms) / 1000.0 : 0.0;
         s.last_ms = now ? now : 1;
-        reinterpret_cast<vise_tick_fn>(s.fn)(s.user, dt);
+        const vise_tick_fn fn = reinterpret_cast<vise_tick_fn>(s.fn);
+        void* const user = s.user;
+        fn(user, dt);
     }
 }
 void hud(MsFn<vise_status_t, int> luau_ui) {
     const NoNatives off;
-    for (Slot& s : g_slots)
-        if (s.use == Use::Hud && s.owner->state == State::Running) reinterpret_cast<vise_hud_fn>(s.fn)(s.user, vise_draw_begin());
+    uint32_t generation[kSlots];
+    for (int i = 0; i < kSlots; i++) generation[i] = g_slots[i].generation;
+    for (int i = 0; i < kSlots; i++) {
+        Slot& s = g_slots[i];
+        if (s.use != Use::Hud || s.generation != generation[i] || s.owner->state != State::Running) continue;
+        const vise_hud_fn fn = reinterpret_cast<vise_hud_fn>(s.fn);
+        void* const user = s.user;
+        fn(user, vise_draw_begin());
+    }
     if (luau_ui) vise_draw_begin(), luau_ui(0);
 }
 
