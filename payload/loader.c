@@ -61,7 +61,7 @@ extern const uint8_t vp_host_begin[], vp_host_end[];
 #define ASSET_POLL_MS 40
 #define WATCH_POLL_MS 400
 #define READ_IDLE_MS 10
-#define READ_POLL_MS 3
+#define READ_POLL_MS 1
 #define READ_CALM_MS 500
 #ifndef INIT_POLL_MS
 #define INIT_POLL_MS 50
