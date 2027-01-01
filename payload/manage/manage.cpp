@@ -110,13 +110,21 @@ void look_at_mods() {
     g->mods = std::move(all);
 }
 void look_at_usb() {
+    const Clock::time_point began = Clock::now();
     g->drives_seen = drives_now();
     g->on_usb.clear();
+    size_t found = 0;
     std::string home;
     for (int i = 0; i < g->drives; i++) {
         if (!drive_there(i, &home)) continue;
-        for (Unit& u : units_on_drive(home, base_of(g->folders.mods))) u.id = id_of(u), g->on_usb.push_back(std::move(u));
+        for (Unit& u : units_on_drive(home, base_of(g->folders.mods))) {
+            u.id = id_of(u);
+            g->on_usb.push_back(std::move(u));
+            ++found;
+        }
     }
+    const auto elapsed = std::chrono::duration_cast<milliseconds>(Clock::now() - began).count();
+    say("USB scan complete: " + std::to_string(found) + " entries in " + std::to_string(elapsed) + " ms.");
 }
 uint64_t room() { return g->hooks.room ? g->hooks.room(g->folders.mods.c_str()) : convert::free_bytes(g->folders.mods); }
 
