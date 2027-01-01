@@ -30,7 +30,7 @@ using namespace manage;
 using Clock = std::chrono::steady_clock;
 using std::chrono::milliseconds;
 
-constexpr ManagePaths kConsole = {"/data/7osloader/mods", "/data/7osloader/.system/disabled-mods", "/mnt/usb%d/7osloader", 8, "/data/viceport/saves", "/data/viceport/saves-old"};
+constexpr ManagePaths kConsole = {"/data/GTAVI-MODS", "/data/GTAVI-MODS-apagados", "/mnt/usb%d", 8, "/data/viceport/saves", "/data/viceport/saves-old"};
 constexpr milliseconds kTurn{50}, kLookEvery{2000}, kPatience{3000};
 constexpr size_t kStack = 1 << 20;
 constexpr uint64_t kSpare = uint64_t{1} << 30;
@@ -370,9 +370,10 @@ int manage_start(const ManageHooks* hooks, const ManagePaths* paths) {
     try {
         g.reset(new State);
         g->hooks = *hooks, g->folders = {p.mods, p.off}, g->usb = p.usb, g->drives = p.drives, g->saves = p.saves, g->aside = p.aside;
-        // Preserve existing disabled mods while moving their storage out of the visible mods root.
-        const char* const old_off = "/data/7osloader/mods-apagados";
-        if (is_real_folder(old_off) && !is_there(p.off)) rename(old_off, p.off);
+        // Preserve disabled mods from earlier 7OS layouts when adopting VIModLoader's paths.
+        const char* const old_off[] = {"/data/7osloader/.system/disabled-mods", "/data/7osloader/mods-apagados"};
+        if (!is_there(p.off)) for (const char* path : old_off)
+            if (is_real_folder(path) && !rename(path, p.off)) break;
         if (!make_folders(p.mods) || !make_folders(p.off)) { g.reset(); return -1; }
         const ScreenApp app = {nullptr, answer, changes, hooks->say};
         if (screen_serve(&app)) { g.reset(); return -1; }
