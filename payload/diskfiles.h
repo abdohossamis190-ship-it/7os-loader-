@@ -158,7 +158,15 @@ static int disk_get(uint32_t file, uint64_t at, uint32_t n, void* out) {
 
 static uint32_t serve_read(int pid, const struct VpRead* r) {
     static uint8_t body[VP_READ_MAX];
-    if (r->size > sizeof body || disk_get(r->file, r->at, r->size, body)) return VP_READ_FAILED;
+    /*
+     * Validate the shared request before touching either the disk index or
+     * the game's address space. The request table is shared across processes,
+     * so reject empty, oversized, out-of-range and wrapping destinations.
+     */
+    if (!r->size || r->size > sizeof body || r->dst > UINT64_MAX - r->size ||
+        r->file >= g_disk.count || r->at > disk_rows()[r->file].size ||
+        r->size > disk_rows()[r->file].size - r->at ||
+        disk_get(r->file, r->at, r->size, body)) return VP_READ_FAILED;
     return mem_write(pid, r->dst, body, r->size) ? VP_READ_FAILED : VP_READ_DONE;
 }
 
