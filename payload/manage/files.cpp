@@ -83,6 +83,7 @@ Why copy_file(const std::string& from, uint64_t size, const std::string& to, Met
     }
     Output out;
     Why why = out.open(to);
+    const bool created = !why;
     uint64_t left = size;
     while (!why && left) {
         const ssize_t n = read(fd, room.data(), static_cast<size_t>(std::min<uint64_t>(left, room.size())));
@@ -93,7 +94,7 @@ Why copy_file(const std::string& from, uint64_t size, const std::string& to, Met
     if (close(fd) && !why) why = "lost";
     const Why ended = out.close();
     if (!why) why = ended;
-    if (why) unlink(to.c_str());
+    if (why && created) unlink(to.c_str());
     return why;
 }
 
