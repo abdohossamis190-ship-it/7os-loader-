@@ -33,7 +33,7 @@ Missing g_missing[kMissing];
 int g_missing_count;
 alignas(16) uint8_t g_stubs[kMissing][kStubSize];
 
-struct Failure { uint32_t error; uint64_t value; };
+struct Failure { uint64_t value; uint32_t error; };
 constexpr uint64_t kNotImpl = 0x80004001u, kNtNotImpl = 0xc0000002u, kNoSecurity = 0x80090029u, kMinusOne = ~0ull;
 constexpr uint32_t kErrNotImpl = 120, kNoSocketCall = 10045, kNoWave = 8, kNoErrno = 40;
 bool begins(const char* s, const char* with) { return s && with && !strncasecmp(s, with, strlen(with)); }
@@ -51,11 +51,11 @@ Failure missing_fails(const char* dll, const char* name) {
     static const char* const kNumbered[] = {"dnsapi", "netapi32", "iphlpapi", "xinput"};
     static const char* const kRuntime[] = {"msvcrt", "ucrtbase", "api-ms-win-crt", "vcruntime", "msvcr", "msvcp"};
     static const char* const kMinus[] = {"CreateFile", "FindFirst"};
-    if (any(name, kNt) && !(name[0] == 'N' && name[1] == 'C')) return {static_cast<uint32_t>(kNtNotImpl), 0};
-    if (begins(name, "NCrypt")) return {static_cast<uint32_t>(kNoSecurity), 0};
+    if (any(name, kNt) && !(name[0] == 'N' && name[1] == 'C')) return {kNtNotImpl, 0};
+    if (begins(name, "NCrypt")) return {kNoSecurity, 0};
     if (begins(name, "Reg") || begins(name, "SHReg")) return {kErrNotImpl, 0};
     if (any(dll, kResults) || any(name, kResultNames) || (begins(dll, "oleaut32") && (begins(name, "Var") || begins(name, "LoadTypeLib") || begins(name, "Dispatch"))))
-        return {static_cast<uint32_t>(kNotImpl), 0};
+        return {kNotImpl, 0};
     if (any(dll, kSockets))
         return begins(name, "get") || begins(name, "inet_") ? Failure{0, kNoSocketCall} : Failure{0xffffffffu, kNoSocketCall};
     if (any(dll, kNumbered)) return {kErrNotImpl, 0};
@@ -65,11 +65,10 @@ Failure missing_fails(const char* dll, const char* name) {
         const size_t n = strlen(name);
         return {n > 2 && !strcmp(name + n - 2, "_s") ? kNoErrno : 0u, 0};
     }
-    return {any(name, kMinus) ? static_cast<uint32_t>(kMinusOne) : 0u, kErrNotImpl};
+    return {any(name, kMinus) ? kMinusOne : 0u, kErrNotImpl};
 }
 
 VP_MS uint64_t missing_called(uint32_t i) {
-    constexpr uint64_t kNotImplemented = 0xc0000002u;
     Missing& m = g_missing[i];
     if (m.calls++ == 0) logf("[pe] FALTA %s!%s: el mod la ha llamado", m.dll, m.name);
     const Failure f = missing_fails(m.dll, m.name);
