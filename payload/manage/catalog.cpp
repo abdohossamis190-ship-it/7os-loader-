@@ -21,8 +21,7 @@ constexpr char kLooseKey[] = "/modelos";
 bool is_part_folder(const std::string& name) {
     if (name.compare(0, 5, ".part")) return false;
     const std::string number = name.substr(5);
-    return !number.empty() && number.size() < 4 &&
-        number.find_first_not_of("0123456789") == std::string::npos;
+    return !number.empty() && number.find_first_not_of("0123456789") == std::string::npos;
 }
 
 bool is_archive(const std::string& name) {
