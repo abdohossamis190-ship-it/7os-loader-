@@ -61,6 +61,8 @@ bool load(const Candidate& c) {
     strcpy(path, c.name);
     for (char* p = path; *p; p++) *p = *p == '/' ? '\\' : static_cast<char>(vp_disk_letter(*p));
     const char* const name = strrchr(path, '\\') + 1;
+    if (module_find(name))
+        return logf("[pe][load] stage=skip module=%s reason=already_registered", name), false;
     logf("[pe][load] stage=begin module=%s source=%s", name, c.placed ? "disk" : "memory");
     if (c.placed && !c.placed->placed) return logf("[pe][error] stage=map module=%s reason=unplaced_disk_file", name), false;
     const Status s = put(c, &image);
