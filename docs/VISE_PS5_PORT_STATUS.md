@@ -16,6 +16,19 @@ Plugin memory reads and writes in this bridge are routed through the guarded PE 
 
 CI builds a VISE-native test plugin that imports the versioned table, registers a tile, receives launch events, and draws a test screen through the phone layer. The test procedure is in tests/mods/VISE_PHONE_TEST.md.
 
+## Runtime stability safeguards
+
+The VISE host applies bounded resource budgets and explicit cleanup:
+- At most 32 registered callback slots per plugin, within the 160-slot host-wide pool.
+- At most 32 deferred events and 256 KiB of queued event data per plugin.
+- A 256-event and 1 MiB host-wide deferred-event ceiling.
+- Deferred events owned by a plugin are discarded when that plugin fails initialization.
+- Failed plugin initialization releases its registered callbacks and hooks.
+- If the game-thread runner cannot start, discovered plugins are stopped and their queued events, callbacks, and hooks are released.
+- Callback dispatch snapshots slot generations so registrations made during a dispatch are not invoked until a later dispatch cycle.
+
+These are resource and lifecycle safeguards, not process-level crash isolation. A native plugin callback that faults or blocks can still affect the game process. The host does not yet provide safe hot-unload, automatic dependency resolution, or per-plugin memory accounting for allocations made inside third-party code.
+
 ## Not yet compatible
 
 This is not the upstream vise_gameui_api_v1 implementation. In particular, the PS5 build does not currently provide:
