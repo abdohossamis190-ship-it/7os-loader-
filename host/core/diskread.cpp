@@ -11,6 +11,15 @@ int g_turn;
 constexpr uint32_t kKept = 32;
 DiskModel g_models[kKept];
 uint32_t g_written, g_told;
+uint8_t g_model_lock;
+
+void lock_models() {
+    while (__atomic_test_and_set(&g_model_lock, __ATOMIC_ACQUIRE))
+        __builtin_ia32_pause();
+}
+void unlock_models() {
+    __atomic_clear(&g_model_lock, __ATOMIC_RELEASE);
+}
 
 constexpr uint32_t kTableFront = 0x20, kTable = 0x418, kRead = 0x68;
 constexpr uint32_t kBody = 0x10;
@@ -97,20 +106,35 @@ int64_t read_all(uint64_t disk, uint64_t file, int64_t where, uint64_t to, int32
         for (int i = 0; i < kAgain && got == size && !sound(head_of(to)); i++) breathe(), got = complete(disk, file, where, to, size);
         if (got == size && sound(head_of(to))) add(&g_facts.cured);
     }
-    const uint32_t n = __atomic_fetch_add(&g_written, 1, __ATOMIC_ACQ_REL);
-    g_models[n % kKept] = {static_cast<uint32_t>(size), static_cast<uint32_t>(got), waits, to, got > 16 ? head_of(to) : 0};
+    const DiskModel model = {static_cast<uint32_t>(size), static_cast<uint32_t>(got), waits, to, got > 16 ? head_of(to) : 0};
+    lock_models();
+    g_models[g_written % kKept] = model;
+    ++g_written;
+    unlock_models();
     return got;
 }
 
 }
 
-void disk_install(const DiskGame& game) { g_game = game, g_facts = {}, g_written = g_told = 0; }
+void disk_install(const DiskGame& game) {
+    lock_models();
+    g_game = game;
+    g_facts = {};
+    g_written = g_told = 0;
+    unlock_models();
+}
 DiskFacts disk_facts() { return g_facts; }
 bool disk_next_model(DiskModel* out) {
-    const uint32_t written = __atomic_load_n(&g_written, __ATOMIC_ACQUIRE);
-    if (written == g_told) return false;
-    if (written - g_told > kKept) g_told = written - kKept;
-    return *out = g_models[g_told++ % kKept], true;
+    if (!out) return false;
+    lock_models();
+    if (g_written == g_told) {
+        unlock_models();
+        return false;
+    }
+    if (g_written - g_told > kKept) g_told = g_written - kKept;
+    *out = g_models[g_told++ % kKept];
+    unlock_models();
+    return true;
 }
 
 bool disk_guard(const char* path) {
