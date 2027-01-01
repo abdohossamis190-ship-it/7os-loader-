@@ -61,7 +61,7 @@ void walk(const std::string& folder, const std::string& top, int depth, std::vec
         if (e->d_name[0] == '.' && !is_part_folder(e->d_name)) continue;
         const std::string path = folder + "/" + e->d_name;
         bool directory = false, regular = false;
-#if defined(DT_DIR) && defined(DT_REG)
+#if defined(DT_DIR) && defined(DT_REG) && defined(DT_UNKNOWN)
         if (e->d_type == DT_DIR) directory = true;
         else if (e->d_type == DT_REG) regular = true;
         else if (e->d_type != DT_UNKNOWN) continue;
@@ -73,9 +73,12 @@ void walk(const std::string& folder, const std::string& top, int depth, std::vec
             regular = S_ISREG(st.st_mode);
         }
         if (directory) {
+            // d_type is only a hint. Recheck directories without following a
+            // symlink before descending into removable-media content.
+            if (lstat(path.c_str(), &st) || !S_ISDIR(st.st_mode)) continue;
             if (depth < kDeep)
                 walk(path, depth || is_root_name(e->d_name) || is_part_folder(e->d_name) ? top : path, depth + 1, out);
-        } else if (regular && e->d_name[0] != '.' && of_interest(path)) {
+        } else if (regular && e->d_name[0] != '.' && of_interest(path))
             // Interesting files need metadata; irrelevant regular files never
             // trigger a stat call on slow removable media.
             if (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
