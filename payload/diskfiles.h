@@ -82,6 +82,7 @@ static int disk_open_pak(const char* path, uint64_t stamp) {
     else if (fstat(fd, &st) || read_at(fd, &h, sizeof h, 0) || h.magic != VP_PAK_MAGIC || h.version != VP_DISK_VERSION) wrong = "no es un paquete de esta version";
     else if (h.total != (uint64_t)st.st_size) wrong = "esta a medio copiar";
     else if (h.stamp != stamp) wrong = "es de otro host.bin";
+    else if (h.must > 1u || h.total < ((sizeof h + (uint64_t)h.count * (sizeof(struct VpDiskFile) + sizeof(uint64_t)) + h.names + 15u) & ~(uint64_t)15u)) wrong = "tiene la cabecera mal";
     else if (disk_room(h.count, h.names)) wrong = "no cabe su indice";
     const size_t rows = wrong ? 0 : h.count * sizeof(struct VpDiskFile);
     uint64_t* const offsets = wrong ? 0 : malloc(h.count * sizeof *offsets + 1);
