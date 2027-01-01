@@ -91,6 +91,7 @@ bool ansi_same(const char* name, char wide[64]);
 const Table* format_table();
 const Table* missing_table();
 const Table* fiber_table();
+bool fiber_stack(uint64_t* low, uint64_t* high);
 const Table* once_table();
 const Table* undname_table();
 const Table* resource_table();
