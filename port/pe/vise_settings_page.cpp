@@ -153,6 +153,8 @@ void page_run() {
         g_before = now;
         host_hide_pad(kPadUse);
         build_pages();
+        if (g_page_cursor >= g_pages_count) g_page_cursor = g_pages_count ? g_pages_count - 1 : 0;
+        g_page_top = clamp_top(g_page_cursor, g_pages_count, g_page_top);
         if (!g_pages_count) {
             draw_frame("OPTIONS  /  SETTINGS", "No VISE settings", "Installed plugins have not registered any settings yet.", 0, 0);
             host_text("O  Close", 0.89f, 0.86f, 0.022f, kAccent, 2);
