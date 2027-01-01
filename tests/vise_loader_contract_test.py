@@ -6,7 +6,7 @@ loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
 core = (root / "port/pe/vise_core.cpp").read_text(encoding="utf-8")
 
 start = entry.index("static int DllMain")
-end = entry.index("\\n}", start)
+end = entry.index(chr(10) + "}", start)
 body = entry[start:end]
 assert "vp::pe::load_mods(" in body, "DllMain must still initialize the mod loader"
 assert "return 1;" in body, "DllMain must report successful host attachment"
