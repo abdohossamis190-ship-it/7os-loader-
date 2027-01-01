@@ -193,6 +193,21 @@ int main() {
     manage::apply_model_plan(&executable, model_plan);
     assert(executable.kind == manage::Kind::Code);
 
+    // Verify the exact VIModLoader USB root: <USB>/GTAVI-MODS, with
+    // vehicle packs discovered from its nested mods/ directory.
+    const fs::path usb = root / "usb";
+    const fs::path usb_pack = usb / "GTAVI-MODS" / "mods" / "Real Vehicles Pack";
+    fs::create_directories(usb_pack);
+    write_file(usb_pack / "levels.o6tail.part1", "vehicle-tail-part-one");
+    write_file(usb_pack / "levels.o6tail.part2", "vehicle-tail-part-two");
+    write_index_zip(usb_pack / "pack-extras.zip", "real-vehicles-pack-index\\n");
+    const std::vector<manage::Unit> usb_units = manage::units_on_drive(usb.string(), "GTAVI-MODS");
+    const auto usb_vehicle = std::find_if(usb_units.begin(), usb_units.end(), [](const manage::Unit& unit) {
+        return unit.kind == manage::Kind::Models && unit.name == "Real Vehicles Pack";
+    });
+    assert(usb_vehicle != usb_units.end());
+    assert(usb_vehicle->target == "Real Vehicles Pack");
+
     fs::remove_all(root);
     return 0;
 }
