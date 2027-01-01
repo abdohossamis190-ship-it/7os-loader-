@@ -181,9 +181,43 @@ bool is_system(const std::string& name) {
     static const char* const kNames[] = {"System Volume Information", "$RECYCLE.BIN", "PS4", "PS5", "FOUND.000"};
     return std::any_of(std::begin(kNames), std::end(kNames), [&](const char* n) { return !strcasecmp(name.c_str(), n); });
 }
-bool judge_on_drive(Unit* u, const std::vector<convert::File>& models) {
-    Why why = nullptr;
-    std::vector<Leaf> leaves = leaves_of(*u, &why);
+bool is_model_scan_file(const Leaf& leaf) {
+    return !leaf.folder && (rules_is_model(leaf.name.c_str()) || rules_ends(leaf.name.c_str(), ".zip"));
+}
+
+std::vector<std::string> model_scan_roots(const Unit& u, const std::vector<Leaf>& leaves) {
+    std::vector<std::string> roots;
+    for (const std::string& piece : u.pieces) {
+        const auto root_leaf = std::find_if(leaves.begin(), leaves.end(), [&](const Leaf& leaf) {
+            return leaf.name == piece && leaf.folder;
+        });
+        if (root_leaf != leaves.end()) {
+            const std::string prefix = piece + "/";
+            const bool candidate = std::any_of(leaves.begin(), leaves.end(), [&](const Leaf& leaf) {
+                return leaf.name.compare(0, prefix.size(), prefix) == 0 && is_model_scan_file(leaf);
+            });
+            if (candidate) roots.push_back(join(u.folder, piece));
+        } else if (rules_is_model(piece.c_str()) || rules_ends(piece.c_str(), ".zip")) {
+            roots.push_back(u.folder);
+        }
+    }
+    std::sort(roots.begin(), roots.end());
+    roots.erase(std::unique(roots.begin(), roots.end()), roots.end());
+
+    // A scan of a parent already covers every nested candidate. Avoid scanning
+    // the same USB subtree more than once when loose files and folders overlap.
+    std::vector<std::string> minimal;
+    for (const std::string& root : roots) {
+        const bool covered = std::any_of(minimal.begin(), minimal.end(), [&](const std::string& parent) {
+            return root.size() > parent.size() && root.compare(0, parent.size(), parent) == 0 && root[parent.size()] == '/';
+        });
+        if (!covered) minimal.push_back(root);
+    }
+    return minimal;
+}
+
+bool judge_on_drive(Unit* u, const std::vector<Leaf>& leaves, Why why,
+                    const std::vector<convert::File>& models) {
     if (why) return false;
 
     // Use the same model-pack recognizer as the installed-mod catalogue.
@@ -268,13 +302,40 @@ std::vector<Unit> units_on_drive(const std::string& home, const std::string& mod
     const std::string root = join(home, mods);
     std::vector<Unit> found;
     group(root, "", &found);
-    // One bounded converter scan per USB mods root, shared by every catalogue
-    // row. This is the same source of truth used for installed model packs.
-    const std::vector<convert::File> models = convert::look({root});
-    for (Unit& u : found) {
+
+    // Read each catalogue unit once, then run the expensive model converter
+    // discovery only inside units that actually contain model-part or ZIP
+    // candidates. Ordinary DLL/ASI folders no longer trigger a second walk of
+    // the entire USB mods tree.
+    std::vector<std::vector<Leaf>> leaves(found.size());
+    std::vector<Why> errors(found.size(), nullptr);
+    std::vector<std::string> scan_roots;
+    for (size_t i = 0; i < found.size(); i++) {
+        leaves[i] = leaves_of(found[i], &errors[i]);
+        if (errors[i]) continue;
+        const std::vector<std::string> roots = model_scan_roots(found[i], leaves[i]);
+        scan_roots.insert(scan_roots.end(), roots.begin(), roots.end());
+    }
+    std::sort(scan_roots.begin(), scan_roots.end());
+    scan_roots.erase(std::unique(scan_roots.begin(), scan_roots.end()), scan_roots.end());
+    std::vector<std::string> minimal_roots;
+    for (const std::string& candidate : scan_roots) {
+        const bool covered = std::any_of(minimal_roots.begin(), minimal_roots.end(), [&](const std::string& parent) {
+            return candidate.size() > parent.size() && candidate.compare(0, parent.size(), parent) == 0 && candidate[parent.size()] == '/';
+        });
+        if (!covered) minimal_roots.push_back(candidate);
+    }
+    std::vector<convert::File> models;
+    for (const std::string& scan_root : minimal_roots) {
+        const std::vector<convert::File> scanned = convert::look({scan_root});
+        models.insert(models.end(), scanned.begin(), scanned.end());
+    }
+
+    for (size_t i = 0; i < found.size(); i++) {
+        Unit& u = found[i];
         u.home = home;
         u.live = u.kind != Kind::Archive;
-        if (judge_on_drive(&u, models)) out.push_back(std::move(u));
+        if (judge_on_drive(&u, leaves[i], errors[i], models)) out.push_back(std::move(u));
     }
     std::sort(out.begin(), out.end(), by_name);
     return out;
