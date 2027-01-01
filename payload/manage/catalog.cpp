@@ -21,7 +21,8 @@ constexpr char kLooseKey[] = "/modelos";
 bool is_part_folder(const std::string& name) {
     if (name.compare(0, 5, ".part")) return false;
     const std::string number = name.substr(5);
-    return !number.empty() && number.find_first_not_of("0123456789") == std::string::npos;
+    return !number.empty() && number.size() < 4 &&
+        number.find_first_not_of("0123456789") == std::string::npos;
 }
 
 bool is_archive(const std::string& name) {
@@ -188,15 +189,22 @@ bool judge_on_drive(Unit* u, const std::vector<convert::File>& models) {
     if (p.models && u->kind != Kind::Models && u->kind != Kind::Code) return false;
 
     u->why = p.why ? p.why : model_why;
-    if (p.why) u->what = p.why ? p.why : model_what;
-    else if (model_why) u->what = model_what;
+    if (model_why) u->what = model_what;
     u->size = p.size, u->modules = p.modules;
     if (!p.why) {
         u->name = p.name;
         if (p.models) u->kind = Kind::Models;
         else if (u->kind != Kind::Models) u->kind = Kind::Code;
     }
-    u->target = p.name.empty() ? (u->name.empty() ? u->key : u->name) : p.name;
+    // Match the installed catalogue's stable identity for model-only packs.
+    // The loose root pack uses its reserved key; named packs use their folder
+    // name. Do not use the planner's display label ("Modelos") as an ID.
+    if (u->kind == Kind::Models && u->modules.empty()) {
+        if (u->key == kLooseKey) u->name.clear();
+        u->target = u->name.empty() ? u->key : u->name;
+    } else {
+        u->target = p.name.empty() ? (u->name.empty() ? u->key : u->name) : p.name;
+    }
     u->version = version_of(*u, leaves);
     return true;
 }
