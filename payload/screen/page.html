@@ -452,7 +452,12 @@ function empty(id, text) {
 }
 function note(id, text, name) { say(id, text); $(id).className = 'soft' + (name ? ' ' + name : ''); }
 
-function about(m) { return T.kinds[m.kind] + (m.version ? ' · v' + m.version : '') + ' · ' + bytes(m.size); }
+function about(m) {
+  var text = T.kinds[m.kind] + (m.version ? ' · v' + m.version : '') + ' · ' + bytes(m.size);
+  if (m.moduleCount) text += ' · ' + m.moduleCount + ' modules';
+  if (m.descriptionVerified && m.description) text += ' · ' + clean(m.description);
+  return text;
+}
 function showMod(row, m) {
   var waiting = mine && mine.id === m.id, can = !mods.busy, zip = m.kind === 'zip', main = row.childNodes[1];
   var on = waiting && mine.verb === 'on' ? 1 : waiting && mine.verb === 'off' ? 0 : m.on, done = zip && m.have;

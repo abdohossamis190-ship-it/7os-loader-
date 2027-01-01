@@ -3,6 +3,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[1]
 loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
 board = (root / "payload/manage/board.cpp").read_text(encoding="utf-8")
+page = (root / "payload/screen/page.html").read_text(encoding="utf-8")
 
 start = loader.index("static void inventory_folder(")
 end = loader.index("\nvoid load_vise()", start)
@@ -28,5 +29,13 @@ assert 'start(), load_package(folder);' in vise, "existing package plugin loadin
 # board.cpp emits JSON keys inside escaped C++ string literals.
 for field in (r'\"description\"', r'\"descriptionSource\"', r'\"descriptionVerified\"', r'\"modules\"', r'\"moduleCount\"'):
     assert field in board, f"mod inventory API field missing: {field}"
+
+# The existing secondary row line displays only verified manifest descriptions.
+about_start = page.index("function about(m)")
+about_end = page.index("\nfunction showMod", about_start)
+about = page[about_start:about_end]
+assert "m.moduleCount" in about, "existing mod row should expose detected module count"
+assert "m.descriptionVerified && m.description" in about, "only verified manifest descriptions may be displayed"
+assert "clean(m.description)" in about, "manifest descriptions must be rendered as text-safe content"
 
 print("Loader diagnostics and metadata contracts passed")
