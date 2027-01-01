@@ -68,7 +68,7 @@ bool drive_there(int i, std::string* home) {
     snprintf(path, sizeof path, g->usb.c_str(), i);
     struct stat in, over;
     *home = path;
-    return !lstat(path, &in) && S_ISDIR(in.st_mode) && ((!stat((*home + "/..").c_str(), &over) && in.st_dev != over.st_dev) || !names_in(*home).empty());
+    return !lstat(path, &in) && S_ISDIR(in.st_mode) && ((!stat((*home + "/..").c_str(), &over) && in.st_dev != over.st_dev) || is_real_folder(join(*home, base_of(g->folders.mods))));
 }
 unsigned drives_now() {
     unsigned bits = 0;
