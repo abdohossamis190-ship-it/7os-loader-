@@ -1,4 +1,5 @@
 #include "thread.h"
+#include "guard.h"
 #include "vicehook.h"
 
 #include <stdlib.h>
@@ -136,8 +137,10 @@ Thread* make_thread() {
 
 void tell_images(uint32_t reason) {
     for (int m = 0; m < g_image_count; m++)
-        for (void* const* f = g_images[m]->tls_callbacks; f && *f; f++)
+        for (void* const* f = g_images[m]->tls_callbacks; f && *f; f++) {
+            const Inside in(guard_at(reinterpret_cast<uint64_t>(g_images[m]->base)), VP_DOES_THREAD);
             reinterpret_cast<MsFn<void, void*, uint32_t, void*>>(*f)(g_images[m]->base, reason, nullptr);
+        }
 }
 
 void free_tls(Thread* t) {
@@ -162,6 +165,7 @@ void run_thread() {
     g_first = (g_first + 1) % kThreads;
     g_waiting_count--;
     if (!thread_enter(t)) return;
+    const Inside in(guard_at(t->start), VP_DOES_THREAD);
     if (!__builtin_setjmp(g_back[slot_of(t)])) {
         if (t->held) thread_yield(0);
         tell_images(kAttach);
