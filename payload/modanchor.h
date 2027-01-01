@@ -83,7 +83,7 @@ static struct Anchor anchor_find(const void* who, int count, AnchorName name_of)
         const char* const name = name_of(who, i);
         size_t n = 0;
         int package = 0, theirs = 0;
-        if (!name || is_junk_name(name)) continue;
+        if (!name || is_useless(name)) continue;
         const int is_code = is_dll_name(name);
         enum AnchorIs is = is_code ? anchor_of_code(name, &n) : ANCHOR_NONE;
         if (!is_code && !anchor_of_script(name, &n)) continue;
