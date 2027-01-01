@@ -805,7 +805,7 @@ function renderDiagnostics() {
     list.appendChild(row);
   }
   var warnings = mods.mods.filter(function (m) {
-    return m.why && m.why !== 'nothing';
+  return (m.why !== 'nothing' || m.size > 1e8) &&
   });
   add('Catalog scan', warnings.length
     ? warnings.length + ' item(s) need attention.'
