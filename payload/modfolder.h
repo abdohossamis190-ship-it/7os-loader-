@@ -16,7 +16,7 @@
 #include "saves.h"
 
 #ifndef MODS_HOME
-#define MODS_HOME "/data/7osloader/mods"
+#define MODS_HOME "/data/GTAVI-MODS"
 #endif
 
 #define MOD_IMAGES 16384
