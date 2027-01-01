@@ -465,7 +465,7 @@ void* find_row(const Table& t, const char* name) {
 
 template <typename Fn>
 void* each_windows(Fn fn) {
-    static const Table* const kTables[] = {format_table(), sync_table(), file_table(), module_table(), kernel_table(),
+    static const Table* const kTables[] = {ansi_table(), format_table(), sync_table(), file_table(), module_table(), kernel_table(),
                                            except_table(), vectored_table(), crt_table(), misc_table(), text_table(),
                                            window_table(), input_table(), gdi_table(), gdiplus_table(), gdiplus_text_table(),
                                            path_table(), shell_table(), stdio_table(), crt_text_table(), crt_file_table(), crt_time_table(), locale_table(), ini_table(), map_table(), hash_table(), sound_table(), xaudio_table(), com_table(), audio_table(), env_table(), outside_table(), absent_table()};
@@ -474,7 +474,11 @@ void* each_windows(Fn fn) {
     return nullptr;
 }
 void* find_windows(const char* name) {
-    return each_windows([name](const Table& t) { return find_row(t, name); });
+    if (!name) return nullptr;
+    if (void* const fn = each_windows([name](const Table& t) { return find_row(t, name); })) return fn;
+    char wide[64];
+    if (ansi_same(name, wide)) return each_windows([&wide](const Table& t) { return find_row(t, wide); });
+    return nullptr;
 }
 bool is_windows(const void* address) {
     return each_windows([address](const Table& t) -> void* {
