@@ -26,7 +26,11 @@ static int DllMain(void*, unsigned int, void*) {
     vp::pe::threads_install(reinterpret_cast<vp::pe::Sysarch>(g_head.sysarch));
     vp::pe::signals_install(reinterpret_cast<vp::pe::SigActionFn>(g_head.sigaction), VP_LOOSE_GET_DEVICE, reinterpret_cast<uint64_t>(&g_head));
     vp::pe::pc_absent_install(reinterpret_cast<vp::pe::MapFn>(g_head.map));
-    return vp::pe::load_mods(g_head.dll_room ? reinterpret_cast<uint8_t*>(&g_head) + g_head.dll_room : nullptr, g_head.dll_room_size);
+    // DllMain returns an attach-success flag, not the number of mods found.
+    // Returning zero for an empty mods/ folder aborts this host and prevents
+    // vp_port_scripts() from discovering plugins/ or starting the VISE host.
+    (void)vp::pe::load_mods(g_head.dll_room ? reinterpret_cast<uint8_t*>(&g_head) + g_head.dll_room : nullptr, g_head.dll_room_size);
+    return 1;
 }
 static void vp_port_scripts() {
     vp::original_install({VP_LOOSE_PACKS, VP_LOOSE_MODULES, VP_LOOSE_HANDLES, &vp::loose_before});
