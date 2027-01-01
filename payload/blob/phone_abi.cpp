@@ -9,7 +9,11 @@
 
 extern "C" {
 int phoneAppAdd(uint32_t id, uint64_t icon) { return vp::phone_app_add(id, icon); }
-int phoneAppRemove(uint32_t id) { return vp::phone_app_remove(id); }
+int phoneAppRemove(uint32_t id) {
+    const int removed = vp::phone_app_remove(id);
+    if (removed) vp::ui::phone_screen_remove_app(id);
+    return removed;
+}
 int phoneAppShown(uint32_t id) { return vp::phone_app_shown(id); }
 int phoneAppPoll(uint32_t id) { return vp::phone_app_poll(id); }
 int phoneHomeApps(uint32_t* out, int cap) { return cap && !out ? -1 : vp::phone_home(out, nullptr, cap); }
