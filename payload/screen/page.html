@@ -563,7 +563,21 @@ function order(verb, m, then) {
   mine = { verb: verb, id: m.id, name: nameOf(m), models: m.kind === 'models', n: 0 };
   render();
   request('POST', '/do', verb + ' ' + m.id, function (a) {
-    if (!a || a.why) { mine = null; trouble(a ? because(a.why, '') : T.noAnswer); return; }
+    if (!a || a.why) {
+      mine = null;
+      // The backend is authoritative for duplicate detection. A USB entry can
+      // match an installed mod even when the catalogue's "have" hint is stale
+      // or incomplete, so offer the same explicit Replace flow on conflict.
+      if (a && a.why === 'exists' && verb === 'install') {
+        question(T.againAsk(shortName(clean(m.target) || nameOf(m))), T.againWhy, [
+          [T.cancel, goHome],
+          [T.again, function () { order('replace', m, then); }]
+        ]);
+        return;
+      }
+      trouble(a ? because(a.why, a.what || '') : T.noAnswer);
+      return;
+    }
     mine.n = a.op;
     if (then) then();
   });
