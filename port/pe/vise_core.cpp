@@ -604,6 +604,7 @@ bool phone_read_text(const char* source, char* out, size_t cap) {
     const auto read = vicehook_fn<int, const void*, void*, uint64_t>("memRead");
     if (!read) return false;
     const uint64_t base = reinterpret_cast<uint64_t>(source);
+    if (base > ~uint64_t{0} - static_cast<uint64_t>(cap - 1)) return false;
     for (size_t i = 0; i < cap; ++i) {
         char ch = 0;
         if (!read(reinterpret_cast<const void*>(base + i), &ch, 1)) return false;
@@ -686,7 +687,13 @@ VISE_CALL int32_t phone_api_layer_free(int32_t layer) {
     release(layer);
     return VISE_OK;
 }
+bool phone_draw_number(float value) {
+    return __builtin_isfinite(value) && value >= -10000.0f && value <= 10000.0f;
+}
 VISE_CALL int32_t phone_api_draw_rect(float x, float y, float w, float h, uint32_t rgba) {
+    if (!phone_draw_number(x) || !phone_draw_number(y) ||
+        !phone_draw_number(w) || !phone_draw_number(h) || w < 0.0f || h < 0.0f)
+        return VISE_ERR_INVALID_ARG;
     const auto draw = vicehook_fn<void, float, float, float, float, uint32_t>("drawRect");
     if (!draw) return VISE_ERR_UNAVAILABLE;
     draw(x, y, w, h, rgba);
@@ -694,7 +701,10 @@ VISE_CALL int32_t phone_api_draw_rect(float x, float y, float w, float h, uint32
 }
 VISE_CALL int32_t phone_api_draw_text(const char* text, float x, float y, float size, uint32_t rgba, int32_t align) {
     char safe_text[512];
-    if (!phone_read_text(text, safe_text, sizeof safe_text)) return VISE_ERR_INVALID_ARG;
+    if (!phone_draw_number(x) || !phone_draw_number(y) ||
+        !__builtin_isfinite(size) || size <= 0.0f || size > 256.0f ||
+        !phone_read_text(text, safe_text, sizeof safe_text))
+        return VISE_ERR_INVALID_ARG;
     const auto draw = vicehook_fn<void, const char*, float, float, float, uint32_t, int>("drawText");
     if (!draw) return VISE_ERR_UNAVAILABLE;
     draw(safe_text, x, y, size, rgba, align);
