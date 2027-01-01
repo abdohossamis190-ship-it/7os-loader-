@@ -1,4 +1,5 @@
 #pragma once
+#include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -52,6 +53,7 @@ static int read_at(int fd, void* dst, size_t n, off_t at) {
     size_t got = 0;
     while (got < n) {
         const ssize_t r = pread(fd, (uint8_t*)dst + got, n - got, at + (off_t)got);
+        if (r < 0 && errno == EINTR) continue;
         if (r <= 0) return -1;
         got += (size_t)r;
     }
