@@ -266,7 +266,7 @@ void run() {
     for (Clock::time_point next = Clock::now(); !g->stopping; std::this_thread::sleep_for(kTurn)) {
         if (!tidied && !busy()) {
             std::unique_lock<std::mutex> alone(g->quiet, std::try_to_lock);
-            if (alone.owns_lock()) tidied = true, tidy(g->folders), alone.unlock(), sweep(g->folders, g->stopping), look_at_all();
+            if (alone.owns_lock()) tidied = true, tidy(g->folders), alone.unlock(), sweep(g->folders, g->stopping), look_at_mods(), publish();
         }
         Order order;
         bool has;
