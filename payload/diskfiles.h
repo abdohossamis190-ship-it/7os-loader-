@@ -30,7 +30,7 @@ static struct {
     struct DiskSource* from;
     int pak, opened;
     uint32_t opened_file;
-    struct stat pak_was;
+    struct stat pak_was, opened_was;
 } g_disk = {.pak = -1, .opened = -1};
 
 static struct VpDiskFile* disk_rows(void) { return (struct VpDiskFile*)(g_disk.index + sizeof(struct VpDiskHead)); }
@@ -47,6 +47,15 @@ static void disk_clear(void) {
     disk_let_go();
     memset(&g_disk, 0, sizeof g_disk);
     g_disk.pak = g_disk.opened = -1;
+}
+
+static int disk_stat_same(const struct stat* a, const struct stat* b) {
+    return a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+        a->st_size == b->st_size &&
+        a->st_mtim.tv_sec == b->st_mtim.tv_sec &&
+        a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
+        a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
+        a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
 }
 
 static int read_at(int fd, void* dst, size_t n, off_t at) {
@@ -136,24 +145,35 @@ static int disk_read(uint32_t file, uint64_t at, uint32_t n, void* out) {
     if (file >= g_disk.count || at > disk_rows()[file].size || n > disk_rows()[file].size - at) return -1;
     const struct DiskSource* const s = &g_disk.from[file];
     if (!s->path) {
-        const int same = !fstat(g_disk.pak, &st) && st.st_size == g_disk.pak_was.st_size && st.st_mtime == g_disk.pak_was.st_mtime;
-        return same ? read_at(g_disk.pak, out, n, (off_t)(s->offset + at)) : -1;
+        struct stat after;
+        if (g_disk.pak < 0 || fstat(g_disk.pak, &st) || !disk_stat_same(&st, &g_disk.pak_was) ||
+            read_at(g_disk.pak, out, n, (off_t)(s->offset + at)) ||
+            fstat(g_disk.pak, &after) || !disk_stat_same(&st, &after)) return -1;
+        return 0;
     }
     if (g_disk.opened < 0 || g_disk.opened_file != file) {
         disk_let_go();
         g_disk.opened = open(s->path, O_RDONLY | O_NOFOLLOW);
         g_disk.opened_file = file;
+        if (g_disk.opened >= 0 && fstat(g_disk.opened, &g_disk.opened_was)) disk_let_go();
     }
     if (g_disk.opened < 0 || fstat(g_disk.opened, &st) || !S_ISREG(st.st_mode) ||
         st.st_size < 0 || s->view.front_size > disk_rows()[file].size ||
-        (uint64_t)st.st_size != disk_rows()[file].size - s->view.front_size) {
+        (uint64_t)st.st_size != disk_rows()[file].size - s->view.front_size ||
+        !disk_stat_same(&st, &g_disk.opened_was)) {
         disk_let_go();
         return -1;
     }
     const struct DiskView* const v = &s->view;
     const uint32_t before = at >= v->front_size ? 0 : n < v->front_size - at ? n : (uint32_t)(v->front_size - at);
     if (before) memcpy(out, v->front + at, before);
-    return before == n ? 0 : view_read(g_disk.opened, v, (uint8_t*)out + before, n - before, at + before - v->front_size);
+    const int read_bad = before == n ? 0 : view_read(g_disk.opened, v, (uint8_t*)out + before, n - before, at + before - v->front_size);
+    struct stat after;
+    if (read_bad || fstat(g_disk.opened, &after) || !disk_stat_same(&st, &after)) {
+        disk_let_go();
+        return -1;
+    }
+    return 0;
 }
 
 static int disk_get(uint32_t file, uint64_t at, uint32_t n, void* out) {
