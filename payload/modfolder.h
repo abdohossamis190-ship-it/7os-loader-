@@ -35,6 +35,7 @@ struct ModSet {
     uint64_t dll_room;
     int mods, files, on_disk, skipped;
     int wants_images;
+    int long_names;
     char names[256];
     struct ModPicture { char* name; char* path; int w, h; }* pictures;
     int picture_count;
@@ -106,7 +107,7 @@ static void mods_note(struct ModSet* s, const char* path, const char* name, cons
         .name = strdup(name), .path = strdup(path), .size = (uint64_t)st->st_size,
         .time = windows_time(st), .order = s->count, .where = MOD_KEEP, .source_was = *st
     };
-    if (strlen(name) >= MOD_NAME || !f->name || !f->path) { printf("mods: %s se queda fuera\n", name); s->skipped++, free(f->name), free(f->path); return; }
+    if ((!s->long_names && strlen(name) >= MOD_NAME) || strlen(name) >= MOD_NAME * 2 || !f->name || !f->path) { printf("mods: %s se queda fuera\n", name); s->skipped++, free(f->name), free(f->path); return; }
     s->count++;
 }
 
@@ -213,6 +214,54 @@ static int is_mod_folder(const char* path) {
     return found;
 }
 
+
+// Folder anchoring: infer the game-relative root from a plugin or script and
+// remap its neighbouring data files with it. Long provisional paths are kept
+// only during this bounded scan; final paths still obey MOD_NAME.
+struct FolderSeen { const struct ModSet* s; int from; size_t skip; };
+static const char* seen_name(const void* who, int i) {
+    const struct FolderSeen* const w = who;
+    return w->s->list[w->from + i].name + w->skip;
+}
+static int is_data_of(const char* folder, size_t n, const char* code) {
+    const char* const dot = strrchr(code, '.');
+    if (!dot) return 0;
+    const size_t home = folder_letters(code, strlen(code)), start = home ? home + 1 : 0;
+    if (n <= start || (home && (strncmp(folder, code, home) || folder[home] != '/'))) return 0;
+    const char* const to = memchr(folder + start, '/', n - start);
+    return same_plain(folder + start, to ? (size_t)(to - folder) - start : n - start,
+                      code + start, (size_t)(dot - code) - start);
+}
+static void mods_folder(struct ModSet* s, const char* path, const char* folder) {
+    char as[MOD_NAME * 2 + 8], name[ANCHOR_PATH];
+    const int before = s->count;
+    int kept = before;
+    const int as_len = snprintf(as, sizeof as, "mods/%s/", folder);
+    if (as_len < 0 || as_len >= (int)sizeof as) { s->skipped++; return; }
+    const int was_long = s->long_names;
+    s->long_names = 1;
+    mods_walk(s, path, as, 1);
+    s->long_names = was_long;
+    const struct FolderSeen seen = {s, before, strlen(as)};
+    const struct Anchor a = anchor_find(&seen, s->count - before, seen_name);
+    if (a.is == ANCHOR_MANY) {
+        printf("mods: %s contains multiple possible mod roots; keeping original folder layout\n", folder);
+    }
+    if (a.is == ANCHOR_GAME || a.is == ANCHOR_LOOSE)
+        printf("mods: %s anchored at %s/%s\n", folder, folder, a.folder);
+    for (int i = before; i < s->count; i++) {
+        struct ModFile f = s->list[i];
+        char* better = (a.is == ANCHOR_GAME || a.is == ANCHOR_LOOSE) &&
+            anchor_place(&a, f.name + seen.skip, name, sizeof name) ? strdup(name) : 0;
+        if (better) { free(f.name); f.name = better; }
+        if (strlen(f.name) < MOD_NAME) { s->list[kept++] = f; continue; }
+        printf("mods: %s exceeds the final path limit and was skipped\n", f.name);
+        s->skipped++;
+        mod_forget(&f);
+    }
+    s->count = kept;
+}
+
 static void mods_add(struct ModSet* s, const char* folder, int prepared) {
     int n = 0;
     char** const names = folder_names(folder, &n);
@@ -225,6 +274,7 @@ static void mods_add(struct ModSet* s, const char* folder, int prepared) {
         if (path_len < 0 || path_len >= (int)sizeof path ||
             lstat(path, &st) || S_ISLNK(st.st_mode)) { s->skipped++; continue; }
         if (S_ISDIR(st.st_mode) && !is_root_name(names[i]) && is_mod_folder(path)) { mods_walk(s, path, "", 1); continue; }
+        if (S_ISDIR(st.st_mode) && !is_root_name(names[i])) { mods_folder(s, path, names[i]); continue; }
         if (S_ISDIR(st.st_mode)) {
             const char* const as = root_as(names[i]);
             const int name_len = snprintf(name, sizeof name, "%s%s/", is_root_name(as) ? "" : "mods/", as);
