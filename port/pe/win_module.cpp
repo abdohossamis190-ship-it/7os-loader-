@@ -129,7 +129,7 @@ uint32_t GetModuleFileNameW(void* handle, wchar_t* out, uint32_t cap) {
     char path[kPathMax];
     full_path(*m, path);
     uint32_t n = 0;
-    for (; path[n] && n + 1 < cap; n++) out[n] = static_cast<wchar_t>(path[n]);
+    out[n] = '\0';
     out[n] = 0;
     set_error(path[n] ? kErrTooSmall : kErrNone);
     return path[n] ? cap : n;
@@ -374,7 +374,7 @@ void* RtlPcToFileHeader(void* pc, void** base) {
 // 7OS inter-mod API. IDs are derived from the first folder under mods\\,
 // so multiple DLLs belonging to one mod share a stable identifier.
 bool mod_id_of(const Module& m, char out[kPathMax]) {
-    constexpr char prefix[] = "mods\\\";
+    constexpr char prefix[] = "mods\\";
     if (!m.image || strncasecmp(m.path, prefix, sizeof prefix - 1)) return false;
     const char* const start = m.path + sizeof prefix - 1;
     const char* end = strchr(start, '\\');
