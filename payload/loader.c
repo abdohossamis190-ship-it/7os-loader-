@@ -102,6 +102,7 @@ static uint64_t now_ms(void) {
 }
 #ifdef MODS_FOLDER
 static int g_models_in;
+static char g_mod_names[256];
 #endif
 static uint64_t g_born;
 static int settled(void) { return now_ms() - g_born >= SETTLE_MS; }
@@ -707,7 +708,7 @@ static const struct PrepareHooks kPrepareHooks = {prepare_say, prepare_notice, p
 static const struct ManageHooks kManageHooks = {prepare_say, prepare_notice, page_busy, 0};
 
 static void prepare_turn(void) {
-    const char* roots[MOD_ROOTS];
+    const char* roots[1];
     if (!manage_pause()) return;
     prepare_idle(roots, mod_roots(roots));
     manage_resume();
@@ -769,7 +770,7 @@ static int read_mods(int pid) {
     g_models_in = 0;
     struct ModSet s = {0};
     char game[1024];
-    const char* roots[MOD_ROOTS];
+    const char* roots[1];
     const int count = mod_roots(roots), held = page_hold();
     prepare_refresh();
     if (prepare_look(roots, count, 0) == PREPARE_MISSING) notice("7os Loader: there are new models to prepare. Close the game and wait for the notice.");
@@ -1039,7 +1040,7 @@ int main(void) {
     page_start(g_door, &kManageHooks);
     notice("7os Loader " VIMODLOADER "\nMods folder: " MODS_HOME);
     if (find_game() < 0) {
-        const char* roots[MOD_ROOTS];
+        const char* roots[1];
         tell_needs(roots, mod_roots(roots));
     }
 #else
