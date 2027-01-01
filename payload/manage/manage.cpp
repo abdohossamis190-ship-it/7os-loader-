@@ -203,7 +203,13 @@ Why install(const Unit& u, bool replace, std::string* what) {
     if (Why why = plan_unit(u, &plan)) return why;
     const std::string inside = u.kind != Kind::Archive && !u.zip.empty() ? u.zip.substr(0, u.zip.rfind('/')) : "";
     const std::vector<Unit> olds = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
-    if (!olds.empty() && !replace) return "exists";
+    const auto explain_conflict = [&](const std::vector<Unit>& matches) {
+        if (matches.empty()) return;
+        *what = matches.front().name.empty() ? matches.front().key : matches.front().name;
+        *what += " at " + matches.front().folder;
+        if (matches.size() > 1) *what += " (+" + std::to_string(matches.size() - 1) + " more matches)";
+    };
+    if (!olds.empty() && !replace) { explain_conflict(olds); return "exists"; }
     const uint64_t free = room();
     if (free < plan.size + kSpare) {
         *what = std::to_string(plan.size + kSpare - free);
@@ -220,7 +226,7 @@ Why install(const Unit& u, bool replace, std::string* what) {
         if (g->meter.stop) return "stopped";
         look_at_mods();
         const std::vector<Unit> now = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
-        if (!now.empty() && !replace) return "exists";
+        if (!now.empty() && !replace) { explain_conflict(now); return "exists"; }
         stage_is("finalizing");
         // Close the race with a stop request arriving just before the boundary above.
         if (g->meter.stop) return "stopped";
@@ -250,7 +256,7 @@ Why obey(const Order& order, std::string* what) {
     }
     if (order.verb == Verb::Reset) return with_mods(false, [&] { return set_aside(u, g->saves, g->aside); });
     if (u.kind == Kind::Archive || u.on == (order.verb == Verb::On)) return u.kind == Kind::Archive ? "gone" : nullptr;
-    return with_mods(false, [&] { return switch_unit(u, g->folders); });
+    return with_mods(false, [&] { return switch_unit(u, g->folders, what); });
 }
 
 void work_on(const Order& order) {

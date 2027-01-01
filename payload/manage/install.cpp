@@ -31,9 +31,12 @@ std::vector<std::string> hidden_names(const std::string& folder, const char* kin
     return out;
 }
 
-Why move_pieces(std::vector<std::string> pieces, const std::string& from, const std::string& to, bool code_last) {
+Why move_pieces(std::vector<std::string> pieces, const std::string& from, const std::string& to, bool code_last, std::string* conflict = nullptr) {
     if (code_last) std::reverse(pieces.begin(), pieces.end());
-    for (const std::string& p : pieces) if (is_there(join(to, p))) return "exists";
+    for (const std::string& p : pieces) if (is_there(join(to, p))) {
+        if (conflict) *conflict = join(to, p);
+        return "exists";
+    }
     if (!make_folders(to)) return "write";
     for (size_t i = 0; i < pieces.size(); i++) {
         const Why why = move_to(join(from, pieces[i]), join(to, pieces[i]));
@@ -67,8 +70,8 @@ unsigned free_number(const Folders& f) {
 }
 std::string staging(const Folders& f, unsigned n) { return hidden(f, kStaging, n); }
 
-Why switch_unit(const Unit& u, const Folders& f) {
-    return move_pieces(u.pieces, u.folder, join(u.on ? f.off : f.mods, u.inner), !u.on);
+Why switch_unit(const Unit& u, const Folders& f, std::string* conflict) {
+    return move_pieces(u.pieces, u.folder, join(u.on ? f.off : f.mods, u.inner), !u.on, conflict);
 }
 
 Why throw_away(const std::vector<Unit>& units, const Folders& f, unsigned n) {

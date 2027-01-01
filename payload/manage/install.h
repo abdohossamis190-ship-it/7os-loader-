@@ -5,7 +5,7 @@ namespace manage {
 
 struct Folders { std::string mods, off; };
 
-Why switch_unit(const Unit& u, const Folders& f);
+Why switch_unit(const Unit& u, const Folders& f, std::string* conflict = nullptr);
 Why throw_away(const std::vector<Unit>& units, const Folders& f, unsigned n);
 
 Why plan_unit(const Unit& u, Plan* plan);

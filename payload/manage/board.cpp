@@ -17,12 +17,18 @@ constexpr struct { const char* word; Verb verb; bool replace; } kWords[] = {
 
 const char* kind_name(Kind k) { return k == Kind::Code ? "code" : k == Kind::Models ? "models" : k == Kind::Archive ? "zip" : k == Kind::Language ? "language" : "other"; }
 
+std::string pieces_json(const Unit& u) {
+    std::string out = "[";
+    for (const std::string& piece : u.pieces) out += (out.size() > 1 ? "," : "") + quoted(piece);
+    return out + "]";
+}
+
 std::string row_json(const Row& r) {
     const Unit& u = r.unit;
-    const std::string file = u.kind == Kind::Archive ? u.pieces[0] : "";
     return "{\"id\":" + std::to_string(u.id) + ",\"name\":" + quoted(u.name) + ",\"kind\":\"" + kind_name(u.kind) + "\",\"size\":" + std::to_string(u.size) + ",\"version\":" + quoted(u.version) +
            ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") +
-           ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) +
+           ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"folder\":" + quoted(u.folder) + ",\"files\":" + pieces_json(u) +
+           ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) +
            ",\"keysId\":" + quoted(r.keys_id) + ",\"keys\":" + quoted(r.keys) + ",\"asked\":" + quoted(r.asked) + "}";
 }
 std::string rows_json(const std::vector<Row>& rows) {
