@@ -26,6 +26,7 @@ The VISE host applies bounded resource budgets and explicit cleanup:
 - Failed plugin initialization releases its registered callbacks and hooks.
 - If the game-thread runner cannot start, discovered plugins are stopped and their queued events, callbacks, and hooks are released.
 - Callback dispatch snapshots slot generations so registrations made during a dispatch are not invoked until a later dispatch cycle.
+- Tick, HUD, keyboard, and event callbacks taking 50 ms or longer produce rate-limited slow-callback diagnostics.
 
 These are resource and lifecycle safeguards, not process-level crash isolation. A native plugin callback that faults or blocks can still affect the game process. The host does not yet provide safe hot-unload, automatic dependency resolution, or per-plugin memory accounting for allocations made inside third-party code.
 
