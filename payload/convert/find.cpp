@@ -78,7 +78,7 @@ void walk(const std::string& folder, const std::string& top, int depth, std::vec
             if (lstat(path.c_str(), &st) || !S_ISDIR(st.st_mode)) continue;
             if (depth < kDeep)
                 walk(path, depth || is_root_name(e->d_name) || is_part_folder(e->d_name) ? top : path, depth + 1, out);
-        } else if (regular && e->d_name[0] != '.' && of_interest(path))
+        } else if (regular && e->d_name[0] != '.' && of_interest(path)) {
             // Interesting files need metadata; irrelevant regular files never
             // trigger a stat call on slow removable media.
             if (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode)) continue;
