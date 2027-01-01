@@ -243,6 +243,9 @@ static void finish_frame() {
     overlay_frame();
     notify_frame();
     screen_submit();
+    // phone_screen_paint may start a separate paint pass after scripts.
+    // Reset the guard here so the next frame starts with fresh sprite state.
+    g_painting = false;
 }
 
 void ui_paint_begin() {
