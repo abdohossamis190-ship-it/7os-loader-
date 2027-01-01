@@ -41,6 +41,7 @@ jobs:
           sh ./dependencies.sh
           python3 -m py_compile customize.py
           python3 customize.py
+          python3 theme.py
           python3 - <<'PY'
           import pathlib, re, subprocess
           page = pathlib.Path("payload/screen/page.html").read_text(encoding="utf-8")
