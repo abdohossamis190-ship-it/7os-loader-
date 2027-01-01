@@ -526,7 +526,7 @@ bool is_windows(const void* address) {
 
 void* missing_stub(const char* dll, const char* name) {
     for (int i = 0; i < g_missing_count; i++)
-        if (!strcmp(g_missing[i].name, name)) return g_stubs[i];
+        if (!strcmp(g_missing[i].name, name) && !strcasecmp(g_missing[i].dll, dll)) return g_stubs[i];
     if (g_missing_count == kMissing) return nullptr;
     const int i = g_missing_count++;
     g_missing[i] = {dll, name, 0};
