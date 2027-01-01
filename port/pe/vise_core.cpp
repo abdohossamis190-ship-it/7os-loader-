@@ -35,6 +35,8 @@ struct Plugin {
     State state;
     uint32_t queued_events;
     size_t queued_bytes;
+    uint32_t slow_callbacks;
+    uint32_t last_slow_log_ms;
 };
 enum class Use : uint8_t { None, Tick, Ui, Event, Script, Hud, Key, Hook };
 struct Slot {
@@ -84,6 +86,17 @@ struct NoNatives {
 };
 
 bool alive(const Plugin* p) { return p->state != State::Stopped; }
+void note_callback_time(Plugin* p, const char* kind, uint32_t began) {
+    const uint32_t now = clock_ms();
+    const uint32_t elapsed = now - began;
+    if (!p || elapsed < 50) return;
+    p->slow_callbacks++;
+    if (!p->last_slow_log_ms || now - p->last_slow_log_ms >= 1000) {
+        p->last_slow_log_ms = now ? now : 1;
+        logf("[vise][warning] slow_callback plugin=%s kind=%s elapsed_ms=%u slow_count=%u",
+             p->name ? p->name : "(unnamed)", kind, elapsed, p->slow_callbacks);
+    }
+}
 
 void remember(vise_log_level_t level, const char* text, size_t size) {
     if (size > VISE_LOG_HISTORY_LINE_BYTES) size = VISE_LOG_HISTORY_LINE_BYTES;
@@ -258,7 +271,14 @@ void deliver(vise_str_view_t name, vise_str_view_t payload, const Plugin* skip) 
     }
     for (int i = 0; i < kSlots; i++) {
         const Slot& s = g_slots[i];
-        if (wants[i] && s.use == Use::Event && s.generation == generation[i] && alive(s.owner)) reinterpret_cast<vise_event_fn>(s.fn)(s.user, name, payload);
+        if (wants[i] && s.use == Use::Event && s.generation == generation[i] && alive(s.owner)) {
+            Plugin* const owner = s.owner;
+            const vise_event_fn fn = reinterpret_cast<vise_event_fn>(s.fn);
+            void* const user = s.user;
+            const uint32_t began = clock_ms();
+            fn(user, name, payload);
+            note_callback_time(owner, "event", began);
+        }
     }
 }
 VISE_CALL vise_status_t emit_event(void* ctx, vise_str_view_t name, vise_str_view_t payload, uint32_t flags) {
@@ -377,9 +397,12 @@ void on_key(uint32_t vk, uint16_t, uint8_t, int, int alt, int was_down, int is_u
     for (int i = 0; i < kSlots; i++) {
         Slot& s = g_slots[i];
         if (s.use == Use::Key && s.generation == generation[i] && s.owner->state == State::Running) {
+            Plugin* const owner = s.owner;
             const vise_key_fn fn = reinterpret_cast<vise_key_fn>(s.fn);
             void* const user = s.user;
+            const uint32_t began = clock_ms();
             fn(user, vk, !is_up, mods);
+            note_callback_time(owner, "key", began);
         }
     }
 }
@@ -399,9 +422,12 @@ void ticks() {
         if (s.use != Use::Tick || s.generation != generation[i] || s.owner->state != State::Running) continue;
         const double dt = s.last_ms ? (now - s.last_ms) / 1000.0 : 0.0;
         s.last_ms = now ? now : 1;
+        Plugin* const owner = s.owner;
         const vise_tick_fn fn = reinterpret_cast<vise_tick_fn>(s.fn);
         void* const user = s.user;
+        const uint32_t began = clock_ms();
         fn(user, dt);
+        note_callback_time(owner, "tick", began);
     }
 }
 void hud(MsFn<vise_status_t, int> luau_ui) {
@@ -411,9 +437,12 @@ void hud(MsFn<vise_status_t, int> luau_ui) {
     for (int i = 0; i < kSlots; i++) {
         Slot& s = g_slots[i];
         if (s.use != Use::Hud || s.generation != generation[i] || s.owner->state != State::Running) continue;
+        Plugin* const owner = s.owner;
         const vise_hud_fn fn = reinterpret_cast<vise_hud_fn>(s.fn);
         void* const user = s.user;
+        const uint32_t began = clock_ms();
         fn(user, vise_draw_begin());
+        note_callback_time(owner, "hud", began);
     }
     if (luau_ui) vise_draw_begin(), luau_ui(0);
 }
