@@ -51,6 +51,7 @@ struct Line { uint64_t sequence; vise_log_level_t level; size_t size; char* text
 
 Plugin g_plugins[kPlugins];
 int g_plugin_count;
+bool g_start_requested;
 Slot g_slots[kSlots];
 Queued *g_queue, **g_queue_end = &g_queue;
 int g_queued;
@@ -636,16 +637,28 @@ const Table kCoreTable = table_of(kCoreRows);
 const Table* vise_core_table() { return &kCoreTable; }
 
 void vise_add(const Image* image, const char* name) {
-    if (!image || !name) return logf("[vise] plugin discovery failed: invalid image or name");
+    if (!image || !name || !*name) return logf("[vise] plugin discovery failed: invalid image or name");
+    for (int i = 0; i < g_plugin_count; i++) {
+        const Plugin& p = g_plugins[i];
+        if (p.image == image || (p.name && !strcasecmp(p.name, name))) {
+            logf("[vise] plugin discovery skipped: duplicate module=%s", name);
+            return;
+        }
+    }
     if (g_plugin_count < kPlugins) {
         g_plugins[g_plugin_count++] = {{}, image, name, State::Starting};
         logf("[vise] plugin discovered: %s", name);
     } else logf("[vise] plugin discovery failed: capacity reached (%d): %s", kPlugins, name);
 }
 void vise_start() {
+    if (g_start_requested) return logf("[vise] startup skipped: runner already requested");
     if (!g_plugin_count) return logf("[vise] startup: no plugins discovered");
+    g_start_requested = true;
     logf("[vise] startup: initializing %d plugin(s)", g_plugin_count);
-    if (!host_start_script(&run)) logf("[vise] startup failed: could not create plugin runner thread");
+    if (!host_start_script(&run)) {
+        g_start_requested = false;
+        logf("[vise] startup failed: could not create plugin runner thread");
+    }
 }
 
 }
