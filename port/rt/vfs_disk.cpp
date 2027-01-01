@@ -110,6 +110,7 @@ bool disk_mount(void* index, size_t size) {
 }
 
 int disk_find(const char* path) {
+    if (!path || !g_files || !g_names) return -1;
     int low = 0, high = g_count;
     while (low < high) {
         const int middle = (low + high) / 2, order = vp_disk_compare(g_names + g_files[middle].name, path);
@@ -120,15 +121,22 @@ int disk_find(const char* path) {
     return -1;
 }
 VpDiskFile* disk_at(int file) { return file >= 0 && file < g_count ? &g_files[file] : nullptr; }
-const char* disk_name(int file) { return g_names + g_files[file].name; }
+const char* disk_name(int file) {
+    return g_names && file >= 0 && file < g_count ? g_names + g_files[file].name : nullptr;
+}
 int disk_count() { return g_count; }
 
 void disk_under(const char* folder, int* first, int* end) {
+    if (!first || !end) return;
+    if (!folder || !g_files || !g_names) { *first = *end = 0; return; }
     const size_t n = strlen(folder);
     const auto side = [&](int file) {
         const char* const name = disk_name(file);
-        for (size_t i = 0; i < n; i++)
-            if (vp_disk_letter(name[i]) != vp_disk_letter(folder[i])) return static_cast<int>(vp_disk_letter(name[i])) - vp_disk_letter(folder[i]);
+        for (size_t i = 0; i < n; i++) {
+            const unsigned char a = vp_disk_letter(name[i]), b = vp_disk_letter(folder[i]);
+            if (a != b) return static_cast<int>(a) - static_cast<int>(b);
+            if (!a) return -1;
+        }
         return n == 0 ? 0 : static_cast<int>(static_cast<unsigned char>(name[n])) - '/';
     };
     const auto border = [&](int least) {
@@ -148,7 +156,7 @@ void disk_set_pause(bool (*pause)()) { g_pause = pause; }
 
 int64_t disk_read(int file, uint64_t at, void* out, size_t n) {
     const VpDiskFile* const f = disk_at(file);
-    if (!f) return -1;
+    if (!f || (n && !out)) return -1;
     if (at >= f->size) return 0;
     if (n > f->size - at) n = f->size - at;
     for (size_t done = 0; done < n;) {
