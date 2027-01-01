@@ -39,7 +39,12 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
                 g_icon[at + 3u] = 255u;
             }
         }
-        if (g_phone.icon_add(g_icon, &g_icon_key) != VISE_OK || !g_icon_key) return;
+        // Keep the first successfully-created icon key. If app registration
+        // temporarily fails, retry app_add with the same key instead of
+        // consuming another slot in the fixed phone icon atlas every tick.
+        if (!g_icon_key &&
+            (g_phone.icon_add(g_icon, &g_icon_key) != VISE_OK || !g_icon_key))
+            return;
         if (g_phone.app_add(PHONE_APP_ID, g_icon_key) != VISE_OK) return;
         g_registered = 1;
     }
@@ -48,14 +53,25 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
     if (g_phone.app_poll(PHONE_APP_ID, &launched) == VISE_OK && launched) {
         int32_t layer = 0;
         if (g_phone.layer_begin((int32_t)g_layer, &layer) == VISE_OK) {
-            g_layer = (uint32_t)layer;
-            g_phone.draw_rect(0.0f, 0.0f, 1.0f, 1.0f, 0xFF101820u);
-            g_phone.draw_rect(0.08f, 0.12f, 0.84f, 0.20f, 0xFF2464DCu);
-            g_phone.draw_text("VISE API is running", 0.50f, 0.19f, 0.055f, 0xFFFFFFFFu, 1);
-            g_phone.draw_text("PS5 phone bridge test", 0.50f, 0.52f, 0.040f, 0xFFE6EDF3u, 1);
+            const int32_t layer_id = layer;
+            int32_t drawn = layer_id > 0;
+            g_layer = drawn ? (uint32_t)layer_id : 0u;
+            if (drawn && g_phone.draw_rect(0.0f, 0.0f, 1.0f, 1.0f, 0xFF101820u) != VISE_OK)
+                drawn = 0;
+            if (drawn && g_phone.draw_rect(0.08f, 0.12f, 0.84f, 0.20f, 0xFF2464DCu) != VISE_OK)
+                drawn = 0;
+            if (drawn && g_phone.draw_text("VISE API is running", 0.50f, 0.19f, 0.055f, 0xFFFFFFFFu, 1) != VISE_OK)
+                drawn = 0;
+            if (drawn && g_phone.draw_text("PS5 phone bridge test", 0.50f, 0.52f, 0.040f, 0xFFE6EDF3u, 1) != VISE_OK)
+                drawn = 0;
             g_phone.layer_end();
-            if (g_phone.screen_show((int32_t)g_layer) == VISE_OK) {
+            if (drawn && g_phone.screen_show(layer_id) == VISE_OK) {
                 g_app_active = 1;
+            } else if (g_layer) {
+                // A failed draw/show must not leave an unreachable layer
+                // occupying one of the loader's finite layer slots.
+                g_phone.layer_free((int32_t)g_layer);
+                g_layer = 0;
             }
         }
     }
@@ -67,13 +83,11 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
         // The handset closes when the selected app takes over the screen.
         // Keep the app layer alive until focus returns to a native home tile.
         const int returned_home = focus_ok && home_focus != 0;
-        if (returned_home) {
-            g_phone.screen_show(0);
-            if (g_layer) {
-                g_phone.layer_free((int32_t)g_layer);
+        if (returned_home && g_phone.screen_show(0) == VISE_OK) {
+            if (!g_layer || g_phone.layer_free((int32_t)g_layer) == VISE_OK) {
                 g_layer = 0;
+                g_app_active = 0;
             }
-            g_app_active = 0;
         }
     }
 }
