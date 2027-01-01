@@ -35,6 +35,7 @@ jobs:
 
       - name: Build the PS5 Payload SDK
         run: |
+          mkdir -p "$TMPDIR"
           git clone https://github.com/ps5-payload-dev/sdk.git ../sdk-src
           cd ../sdk-src
           git checkout dfcd88c5b30c6afd60a8ee771e46fef23e6a6aa0
