@@ -687,6 +687,38 @@ VISE_CALL int32_t phone_api_layer_free(int32_t layer) {
     release(layer);
     return VISE_OK;
 }
+bool phone_valid_utf8(const char* text) {
+    if (!text) return false;
+    const auto* p = reinterpret_cast<const uint8_t*>(text);
+    while (*p) {
+        const uint8_t a = *p++;
+        if (a < 0x80) {
+            if (a < 0x20 && a != '\\n' && a != '\\r' && a != '\\t') return false;
+            continue;
+        }
+        if (a >= 0xc2 && a <= 0xdf) {
+            if ((p[0] & 0xc0) != 0x80) return false;
+            ++p;
+            continue;
+        }
+        if (a >= 0xe0 && a <= 0xef) {
+            const uint8_t b = p[0], d = p[1];
+            if ((b & 0xc0) != 0x80 || (d & 0xc0) != 0x80 ||
+                (a == 0xe0 && b < 0xa0) || (a == 0xed && b >= 0xa0)) return false;
+            p += 2;
+            continue;
+        }
+        if (a >= 0xf0 && a <= 0xf4) {
+            const uint8_t b = p[0], d = p[1], e = p[2];
+            if ((b & 0xc0) != 0x80 || (d & 0xc0) != 0x80 || (e & 0xc0) != 0x80 ||
+                (a == 0xf0 && b < 0x90) || (a == 0xf4 && b >= 0x90)) return false;
+            p += 3;
+            continue;
+        }
+        return false;
+    }
+    return true;
+}
 bool phone_draw_number(float value) {
     return __builtin_isfinite(value) && value >= -10000.0f && value <= 10000.0f;
 }
@@ -703,7 +735,8 @@ VISE_CALL int32_t phone_api_draw_text(const char* text, float x, float y, float 
     char safe_text[512];
     if (!phone_draw_number(x) || !phone_draw_number(y) ||
         !__builtin_isfinite(size) || size <= 0.0f || size > 256.0f ||
-        !phone_read_text(text, safe_text, sizeof safe_text))
+        align < 0 || align > 2 ||
+        !phone_read_text(text, safe_text, sizeof safe_text) || !phone_valid_utf8(safe_text))
         return VISE_ERR_INVALID_ARG;
     const auto draw = vicehook_fn<void, const char*, float, float, float, uint32_t, int>("drawText");
     if (!draw) return VISE_ERR_UNAVAILABLE;
