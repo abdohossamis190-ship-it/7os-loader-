@@ -62,9 +62,13 @@ bool g_building;
 bool g_said_first, g_said_room;
 
 uint32_t g_generation, g_focus, g_last_focus, g_home_focus, g_quiet = kPhoneQuiet, g_exit_age;
-bool g_active, g_exiting, g_select, g_select_home;
-uint32_t g_select_focus, g_select_item;
+bool g_active, g_exiting;
 bool g_was_open;
+struct SelectEvent { uint32_t focused, item; bool home; };
+constexpr uint32_t kSelectQueue = 16;
+SelectEvent g_select_queue[kSelectQueue];
+uint32_t g_select_head, g_select_tail;
+uint64_t g_select_dropped;
 
 template <typename T> T load(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template <typename T, typename U> void store(T& v, U to) { __atomic_store_n(&v, static_cast<T>(to), __ATOMIC_RELEASE); }
@@ -359,9 +363,15 @@ void on_peek(NativeCtx* ctx, uint64_t) {
     }
     const bool selected_home = selected_id != 0u && param != kTempExitScreen &&
                                (selected_id == focused ? load(g_last_focus) == focused : true);
-    store(g_select_focus, selected_id ? selected_id : focused);
-    store(g_select_item, param);
-    store(g_select_home, selected_home);
+    const SelectEvent queued{selected_id ? selected_id : focused, param, selected_home};
+    const uint32_t head = __atomic_load_n(&g_select_head, __ATOMIC_RELAXED);
+    const uint32_t tail = __atomic_load_n(&g_select_tail, __ATOMIC_ACQUIRE);
+    if (head - tail < kSelectQueue) {
+        g_select_queue[head % kSelectQueue] = queued;
+        __atomic_store_n(&g_select_head, head + 1, __ATOMIC_RELEASE);
+    } else {
+        __atomic_add_fetch(&g_select_dropped, 1, __ATOMIC_RELAXED);
+    }
     if (selected_home) {
         const Guard guard;
         for (int i = 0; guard.held && i < g_app_count; i++) {
@@ -433,6 +443,10 @@ bool phone_app_remove(uint32_t id) {
         if (g_apps[i].id != id) continue;
         for (int k = i + 1; k < g_app_count; k++) g_apps[k - 1] = g_apps[k];
         g_app_count--;
+        if (load(g_focus) == id) store(g_focus, 0u);
+        if (load(g_last_focus) == id) store(g_last_focus, 0u);
+        if (load(g_home_focus) == id) store(g_home_focus, 0u);
+        __atomic_add_fetch(&g_generation, 1, __ATOMIC_ACQ_REL);
         return true;
     }
     return false;
@@ -508,10 +522,14 @@ void phone_frame() {
     if (open != g_was_open && g_log) g_log(open ? "movil: abierto" : "movil: cerrado");
     if (g_was_open && !open) store(g_home_focus, 0u);
     g_was_open = open;
-    if (!__atomic_exchange_n(&g_select, false, __ATOMIC_ACQ_REL)) return;
+    const uint32_t tail = __atomic_load_n(&g_select_tail, __ATOMIC_RELAXED);
+    const uint32_t head = __atomic_load_n(&g_select_head, __ATOMIC_ACQUIRE);
+    if (tail == head) return;
+    const SelectEvent event = g_select_queue[tail % kSelectQueue];
+    __atomic_store_n(&g_select_tail, tail + 1, __ATOMIC_RELEASE);
     char json[96];
-    snprintf(json, sizeof json, "{\"focused\":%u,\"item\":%u,\"home\":%s}", load(g_select_focus), load(g_select_item),
-             load(g_select_home) ? "true" : "false");
+    snprintf(json, sizeof json, "{\"focused\":%u,\"item\":%u,\"home\":%s}", event.focused, event.item,
+             event.home ? "true" : "false");
     event_emit("phone_select", json);
 }
 
@@ -523,8 +541,11 @@ void phone_reset() {
     g_stats = PhoneStats{};
     g_app_count = g_home_count = 0;
     g_home_signature = 0;
-    g_building = g_said_first = g_said_room = g_active = g_exiting = g_select = g_select_home = g_was_open = false;
-    g_generation = g_focus = g_last_focus = g_home_focus = g_exit_age = g_select_focus = g_select_item = 0;
+    g_building = g_said_first = g_said_room = g_active = g_exiting = g_was_open = false;
+    g_generation = g_focus = g_last_focus = g_home_focus = g_exit_age = 0;
+    memset(g_select_queue, 0, sizeof g_select_queue);
+    g_select_head = g_select_tail = 0;
+    g_select_dropped = 0;
     g_quiet = kPhoneQuiet;
     g_started = false;
 }
