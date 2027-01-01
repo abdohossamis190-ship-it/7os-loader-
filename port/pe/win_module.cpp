@@ -406,6 +406,7 @@ VP_MS uint32_t SevenOS_GetModCount() {
 }
 VP_MS uint32_t SevenOS_GetModId(uint32_t index, char* out, uint32_t capacity) {
     if (!out || !capacity) return 0;
+    out[0] = '\\0';
     for (int i = 0; i < g_module_count; i++) {
         char id[kPathMax];
         if (!mod_id_of(g_modules[i], id) || prior_mod_id(i, id)) continue;
