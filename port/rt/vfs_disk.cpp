@@ -47,21 +47,27 @@ struct Patience {
     }
 };
 
+void let_go(int slot) { __atomic_store_n(&g_busy[slot], false, __ATOMIC_RELEASE); }
+int free_slot() {
+    for (int i = 0; i < VP_READS; i++) {
+        if (__atomic_exchange_n(&g_busy[i], true, __ATOMIC_ACQUIRE)) continue;
+        if (state_of(i) == VP_READ_WANTED) { let_go(i); continue; }
+        if (!g_rooms[i]) {
+            char* const block = static_cast<char*>(malloc(VP_READ_MAX + kPage));
+            if (!block) return let_go(i), tell(kNoMemory), -2;
+            g_rooms[i] = reinterpret_cast<char*>((reinterpret_cast<uint64_t>(block) + kPage - 1) & ~uint64_t{kPage - 1});
+            memset(g_rooms[i], 0, VP_READ_MAX);
+        }
+        return i;
+    }
+    return -1;
+}
 int take_slot() {
     for (Patience patience;;) {
         for (int i = 0; g_silent && i < VP_READS; i++)
             if (!g_busy[i] && state_of(i) == VP_READ_WANTED) return -1;
-        for (int i = 0; i < VP_READS; i++) {
-            if (g_busy[i] || state_of(i) == VP_READ_WANTED) continue;
-            if (!g_rooms[i]) {
-                char* const block = static_cast<char*>(malloc(VP_READ_MAX + kPage));
-                if (!block) return tell(kNoMemory), -1;
-                g_rooms[i] = reinterpret_cast<char*>((reinterpret_cast<uint64_t>(block) + kPage - 1) & ~uint64_t{kPage - 1});
-                memset(g_rooms[i], 0, VP_READ_MAX);
-            }
-            g_busy[i] = true;
-            return i;
-        }
+        const int slot = free_slot();
+        if (slot != -1) return slot < 0 ? -1 : slot;
         if (!patience.once()) return -1;
     }
 }
@@ -75,7 +81,7 @@ bool answered(int slot) {
     for (Patience patience; state_of(slot) == VP_READ_WANTED;) {
         if (patience.once()) continue;
         g_silent = true;
-        g_busy[slot] = false;
+        let_go(slot);
         tell(kNoLoader);
         return false;
     }
@@ -178,7 +184,7 @@ int64_t disk_read(int file, uint64_t at, void* out, size_t n) {
             const bool whole = state_of(asked[i].slot) == VP_READ_DONE && r.got == asked[i].size;
             if (whole) memcpy(static_cast<char*>(out) + asked[i].to, g_rooms[asked[i].slot], asked[i].size), done += asked[i].size;
             __atomic_store_n(&r.state, static_cast<uint32_t>(VP_READ_FREE), __ATOMIC_RELEASE);
-            g_busy[asked[i].slot] = false;
+            let_go(asked[i].slot);
             good = good && whole;
         }
         if (count > 0 && heard && !good) tell(kNoFile);
@@ -187,10 +193,36 @@ int64_t disk_read(int file, uint64_t at, void* out, size_t n) {
     return static_cast<int64_t>(n);
 }
 
+int disk_ask(int file, uint64_t at, uint32_t n, const void* note, size_t note_size) {
+    if (!disk_at(file) || n > VP_READ_MAX || note_size > n) return -1;
+    const int slot = free_slot();
+    if (slot < 0) return -1;
+    if (note && note_size) memcpy(g_rooms[slot], note, note_size);
+    ask(slot, file, at, n);
+    return slot;
+}
+int disk_look(int ticket, const void** out) {
+    if (ticket < 0 || ticket >= VP_READS || !out) return -1;
+    const uint32_t state = state_of(ticket);
+    if (state == VP_READ_WANTED) return 0;
+    if (state != VP_READ_DONE || g_reads[ticket].got != g_reads[ticket].size) return -1;
+    *out = g_rooms[ticket];
+    return 1;
+}
+void disk_drop(int ticket) {
+    if (ticket < 0 || ticket >= VP_READS) return;
+    __atomic_store_n(&g_reads[ticket].state, static_cast<uint32_t>(VP_READ_FREE), __ATOMIC_RELEASE);
+    let_go(ticket);
+}
+int disk_wait(int ticket, const void** out) {
+    if (ticket < 0 || ticket >= VP_READS || !out) return -1;
+    return answered(ticket) ? disk_look(ticket, out) : 0;
+}
+
 void disk_reset() {
     g_files = nullptr, g_names = nullptr, g_count = 0, g_silent = false, g_pause = &give_way;
     for (bool& told : g_told) told = false;
-    for (int i = 0; i < VP_READS; i++) g_reads[i] = {}, g_busy[i] = false;
+    for (int i = 0; i < VP_READS; i++) g_reads[i] = {}, let_go(i);
 }
 
 }
