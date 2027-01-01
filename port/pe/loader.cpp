@@ -6,6 +6,7 @@
 
 #include "except.h"
 #include "folders.h"
+#include "guard.h"
 #include "pc_code.h"
 #include "pc_script.h"
 #include "pcimage.h"
@@ -70,14 +71,23 @@ bool load(const Candidate& c) {
     if (!threads_add_image(&image)) return logf("[pe][error] stage=thread_registry module=%s reason=capacity", name), false;
     if (!module_add({name, path, image.base, image.size, &image, nullptr, false}))
         return logf("[pe][error] stage=module_registry module=%s reason=capacity", name), false;
+    const uint32_t culprit = guard_add(name, &image);
     g_count++;
-    if (!thread_enter(thread_game())) return logf("[pe][error] stage=thread_attach module=%s reason=game_thread_unavailable", name), false;
+    if (!thread_enter(thread_game())) {
+        guard_state(culprit, VP_MOD_FAILED, "game thread unavailable");
+        return logf("[pe][error] stage=thread_attach module=%s reason=game_thread_unavailable", name), false;
+    }
     int callbacks = 0;
     for (void* const* call = image.tls_callbacks; call && *call; call++, callbacks++)
         reinterpret_cast<MsFn<void, void*, uint32_t, void*>>(*call)(image.base, kProcessAttach, nullptr);
     const int ok = !image.entry || reinterpret_cast<MsFn<int, void*, uint32_t, void*>>(image.entry)(image.base, kProcessAttach, nullptr);
-    if (!ok) logf("[pe][error] stage=dll_entry module=%s reason=DllMain_rejected_attach", name);
-    else logf("[pe][load] stage=complete module=%s image_bytes=%u tls_callbacks=%d entrypoint=%s", name, image.size, callbacks, image.entry ? "present" : "none");
+    if (!ok) {
+        guard_state(culprit, VP_MOD_FAILED, "DllMain rejected attach");
+        logf("[pe][error] stage=dll_entry module=%s reason=DllMain_rejected_attach", name);
+    } else {
+        guard_state(culprit, VP_MOD_LOADED, "");
+        logf("[pe][load] stage=complete module=%s image_bytes=%u tls_callbacks=%d entrypoint=%s", name, image.size, callbacks, image.entry ? "present" : "none");
+    }
     return ok != 0;
 }
 
