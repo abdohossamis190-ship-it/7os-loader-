@@ -293,7 +293,6 @@ void vise_menu_frame() {
     while (MenuRow* const r = next_due()) {
         r->due--;
         const MenuRow now = *r;
-        const Inside in(guard_at(reinterpret_cast<uint64_t>(now.fn)), VP_DOES_EVENT);
         tell(now);
     }
 }
