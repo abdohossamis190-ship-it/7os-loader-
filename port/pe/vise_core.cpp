@@ -1,4 +1,5 @@
 #include "vise_core.h"
+#include "vise_menu.h"
 #include "../../sdk/7osvisephone.h"
 
 #include <stddef.h>
@@ -484,6 +485,7 @@ bool init(Plugin& p) {
     return true;
 }
 void stop_plugin(Plugin& p) {
+    vise_menu_forget(p.image ? p.image->base : nullptr);
     p.state = State::Stopped;
     Queued** link = &g_queue;
     g_queue_end = &g_queue;
@@ -541,6 +543,7 @@ void run() {
     }
     for (;; thread_yield(0), g_frames++) {
         deliver_queued();
+        vise_menu_frame();
         ticks();
         hud(luau_ui);
     }

@@ -12,6 +12,7 @@
 #include "vfs.h"
 #include "vfs_disk.h"
 #include "vise_core.h"
+#include "vise_menu.h"
 #include "win.h"
 
 namespace vp {
@@ -35,6 +36,7 @@ uint8_t g_bases[1 + kWindowsCount];
 int g_count;
 int g_root_vise[16], g_root_vise_count;
 uint8_t g_vise_core_base;
+uint8_t g_vise_menu_base;
 
 bool ends_with(const char* s, const char* end) {
     const size_t n = strlen(s), m = strlen(end);
@@ -109,6 +111,8 @@ int load_mods(uint8_t* room, size_t size) {
     /* Register VISE before mapping mods so static imports resolve to its host API. */
     if (!module_add({"vise_core.dll", "vise_core.dll", &g_vise_core_base, 1, nullptr, vise_core_table(), false}))
         logf("[pe][error] stage=vise_host_registry reason=capacity");
+    if (!module_add({"vise-menu.asi", "plugins\\\\vise-menu.asi", &g_vise_menu_base, 1, nullptr, vise_menu_table(), false}))
+        logf("[pe][error] stage=vise_menu_registry reason=capacity");
     for (int i = 0; i < kWindowsCount; i++)
         module_add({kWindows[i], kWindows[i], &g_bases[1 + i], 1, nullptr, nullptr, true});
     files_open_game();
