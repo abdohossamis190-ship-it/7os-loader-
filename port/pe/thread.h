@@ -10,8 +10,11 @@ namespace vp {
 namespace pe {
 
 constexpr int kThreads = 32, kFlsSlots = 128, kTlsModules = 16;
-constexpr int kTlsSlots = 17;
+constexpr int kTlsSlots = 18;
+constexpr int tls_slot(int module) { return module < 15 ? module + 1 : module + 2; }
+static_assert(tls_slot(0) == 1 && tls_slot(14) == 15 && tls_slot(kTlsModules - 1) == kTlsSlots - 1, "Windows TLS slots reserve the game slot");
 constexpr uint32_t kForever = 0xffffffffu;
+constexpr uint32_t kProcessId = 0x1A2C;
 
 struct Teb {
     uint64_t seh, stack_base, stack_limit, sub_system, fiber, user, self;
@@ -31,6 +34,7 @@ struct Thread {
     bool used, done, closed;
     bool waits;
     bool limited;
+    bool held;
     uint32_t until;
     Nap nap;
     MsFn<uint32_t, void*> start;
@@ -41,11 +45,13 @@ using Sysarch = int (*)(int what, void* arg);
 void threads_install(Sysarch sysarch);
 
 bool threads_add_image(const Image* image);
+bool threads_image_changed(const Image* image);
 
 Thread* thread_now();
 Thread* thread_game();
 bool thread_enter(Thread* t);
-Thread* thread_create(MsFn<uint32_t, void*> start, void* arg);
+Thread* thread_create(MsFn<uint32_t, void*> start, void* arg, bool held = false);
+bool thread_stack(uint64_t* low, uint64_t* high);
 
 constexpr uint32_t kSkipMost = 10 * 60 * 1000;
 uint32_t clock_ms();
