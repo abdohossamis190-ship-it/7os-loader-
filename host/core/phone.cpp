@@ -539,7 +539,16 @@ void phone_frame() {
     const uint32_t head = __atomic_load_n(&g_select_head, __ATOMIC_ACQUIRE);
     if (tail == head) return;
     const SelectEvent event = g_select_queue[tail % kSelectQueue];
+    // A queued selection can outlive its app if the plugin unregisters it
+    // before this frame consumes the event. Do not dispatch that stale launch.
+    bool stale_app_event = false;
+    if (event.home) {
+        const Guard guard;
+        if (!guard.held) return;
+        stale_app_event = !is_app(event.focused);
+    }
     __atomic_store_n(&g_select_tail, tail + 1, __ATOMIC_RELEASE);
+    if (stale_app_event) return;
     char json[96];
     snprintf(json, sizeof json, "{\"focused\":%u,\"item\":%u,\"home\":%s}", event.focused, event.item,
              event.home ? "true" : "false");
