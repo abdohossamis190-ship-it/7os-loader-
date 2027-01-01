@@ -23,6 +23,17 @@ struct Unit {
     uint32_t id = 0;
 };
 
+// The install planner can recognise a model-only pack from its model-part
+// files even when the converter cannot read its optional index archive.
+// Keep such installed packs manageable instead of classifying them as
+// unrelated files with no On/Off or Delete entry.
+inline void apply_model_plan(Unit* u, const Plan& plan) {
+    if (!u || !plan.models || !u->modules.empty() || u->kind == Kind::Code) return;
+    u->kind = Kind::Models;
+    if (u->target.empty()) u->target = u->name.empty() ? u->key : u->name;
+    if (!u->why && plan.why) u->why = plan.why;
+}
+
 std::vector<Unit> units_in(const std::string& root);
 std::vector<Unit> units_on_drive(const std::string& home, const std::string& mods);
 
