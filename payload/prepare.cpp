@@ -190,6 +190,13 @@ PrepareState look_at(const std::vector<File>& files, bool may_work) {
 }
 
 void prepare_refresh() {
+    // A failed refresh must never leave the previous launch's prepared
+    // inventory eligible for mods_gather(). In particular, a mod moved to
+    // the Off folder must not be loaded from a stale cached Ready entry.
+    g.ready.clear();
+    g.refused.clear();
+    g.last = 0;
+    g.done = 0;
     g.looked = false;
     g.finished = false;
 }
