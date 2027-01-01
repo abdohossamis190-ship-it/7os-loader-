@@ -16,5 +16,12 @@ bool pc_menu_opens(uint64_t at, uint64_t size);
 void pc_menu_frame();
 void pc_menu_row(const RowWords& words, void (*chosen)());
 
+constexpr int kModRows = 5;
+const char* pc_menu_mod_label(int slot);
+void pc_menu_mod_row(int slot, bool on);
+bool pc_menu_mod_listed(int slot);
+uint32_t pc_menu_mod_picked();
+bool pc_menu_on();
+
 }
 }
