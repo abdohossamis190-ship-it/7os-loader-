@@ -65,7 +65,7 @@ bool give_tls(Thread* t, int module) {
     if (!block) return false;
     memcpy(block, m.tls_data, m.tls_size);
     memset(block + m.tls_size, 0, m.tls_zero);
-    t->tls[module] = block;
+    t->tls[tls_slot(module)] = block;
     return true;
 }
 
@@ -122,6 +122,7 @@ Thread* make_thread() {
         t->used = true;
         t->id = 0x1000 + 4 * static_cast<uint32_t>(i);
         t->teb.self = reinterpret_cast<uint64_t>(&t->teb);
+        t->teb.process_id = kProcessId;
         t->teb.thread_id = t->id;
         t->teb.stack_base = ~0ull;
         t->teb.tls = t->tls;
@@ -140,7 +141,7 @@ void tell_images(uint32_t reason) {
 }
 
 void free_tls(Thread* t) {
-    for (int m = 0; m < kTlsModules; m++) free(t->tls[m]), t->tls[m] = nullptr;
+    for (int m = 0; m < kTlsModules; m++) free(t->tls[tls_slot(m)]), t->tls[tls_slot(m)] = nullptr;
 }
 
 void finish(Thread* t) {
@@ -161,6 +162,7 @@ void run_thread() {
     g_waiting_count--;
     if (!thread_enter(t)) return;
     if (!__builtin_setjmp(g_back[slot_of(t)])) {
+        if (t->held) thread_yield(0);
         tell_images(kAttach);
         t->exit_code = t->start(t->arg);
     }
@@ -252,9 +254,25 @@ bool threads_add_image(const Image* image) {
             return false;
         }
     }
-    *image->tls_index = static_cast<uint32_t>(module);
+    *image->tls_index = static_cast<uint32_t>(tls_slot(module));
     g_image_count++;
     return true;
+}
+
+bool threads_image_changed(const Image* image) {
+    if (!image) return false;
+    for (int m = 0; m < g_image_count; m++) {
+        if (g_images[m] != image) continue;
+        if (image->tls_index) *image->tls_index = static_cast<uint32_t>(tls_slot(m));
+        for (Thread* t : g_threads) {
+            if (!t || !t->used) continue;
+            free(t->tls[tls_slot(m)]);
+            t->tls[tls_slot(m)] = nullptr;
+            if (image->base && !give_tls(t, m)) return false;
+        }
+        return true;
+    }
+    return threads_add_image(image);
 }
 
 bool thread_enter(Thread* t) {
@@ -264,13 +282,21 @@ bool thread_enter(Thread* t) {
     return true;
 }
 
-Thread* thread_create(MsFn<uint32_t, void*> start, void* arg) {
+bool thread_stack(uint64_t* low, uint64_t* high) {
+    if (!low || !high || !visiting()) return false;
+    *low = reinterpret_cast<uint64_t>(g_visit_stack);
+    *high = *low + kVisitStack;
+    return true;
+}
+
+Thread* thread_create(MsFn<uint32_t, void*> start, void* arg, bool held) {
     if (g_waiting_count == kThreads) return nullptr;
     thread_game();
     Thread* const t = make_thread();
     if (!t) return nullptr;
     t->start = start;
     t->arg = arg;
+    t->held = held;
     g_waiting[(g_first + g_waiting_count++) % kThreads] = t;
     if (host_start_script(&run_thread, true)) return t;
     g_waiting_count--;
