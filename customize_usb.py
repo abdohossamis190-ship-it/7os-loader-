@@ -154,15 +154,7 @@ static int backup_saves(const char* saves, const char* root) {
 """
 with open("payload/usbsync.h", "a", encoding="utf-8") as f:
     f.write(SAFETY)
-PATH = "payload/loader.c"
-s = open(PATH, encoding="utf-8").read()
-swap("static int mod_roots(const char* out[1]) {\\n    out[0] = MODS_HOME;\\n    return 1;\\n}\\n",
-     "static int mod_roots(const char* out[1]) {\\n"
-     "    if (approve_gate(MODS_HOME, MODS_OFF, \\"/data/7osloader-approved.txt\\"))\\n"
-     "        notice(\\"7OSML: new mod turned off. Turn it on in the menu to approve it.\\");\\n"
-     "    out[0] = MODS_HOME;\\n"
-     "    return 1;\\n"
-     "}\\n")
+# Runtime roots are already restricted to MODS_HOME in payload/loader.c.
 # No automatic USB sync or copy: USB remains catalogue-only.
 
 open(PATH, "w", encoding="utf-8").write(s)
