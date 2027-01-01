@@ -63,6 +63,11 @@ uint32_t g_missing;
 int32_t g_diag_target = -1;
 bool g_diag_pass = false, g_diag_render = false;
 int g_diag_layer = -1;
+struct PhoneRenderStats {
+    uint64_t paints, target_found, target_missing, render_success, render_failure, fallback_frames;
+};
+PhoneRenderStats g_render_stats;
+uint32_t g_stats_report_age;
 
 template <typename T> T at(uint64_t p) {
     T v;
@@ -225,6 +230,7 @@ uint64_t phone_screen_view(int32_t id) {
 PhoneTarget phone_screen_last() { return g_last; }
 
 void phone_screen_paint() {
+    ++g_render_stats.paints;
     const bool open = vp::phone_open();
     const bool page = open && page_sheet_sync();
     const bool layer = g_shown && layer_exists(g_shown);
@@ -246,11 +252,15 @@ void phone_screen_paint() {
     // falling back to the desktop-side diagnostic panel.
     const bool repeat_pass = ui_pass_ready() && !vp_phone_view.panel;
     PhoneTarget t = phone_screen_find();
+    if (t.id) ++g_render_stats.target_found;
+    else ++g_render_stats.target_missing;
     report(t);
     g_last = t;
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
     const bool phone_target = t.id && !vp_phone_view.panel && set_target(t.id);
+    if (phone_target) ++g_render_stats.render_success;
+    else if (t.id && !vp_phone_view.panel) ++g_render_stats.render_failure;
     // Count failed render-target attempts, not just missing target IDs. A
     // target can be discovered but still reject SetRenderTarget; in that
     // case keep the app visible in the diagnostic panel instead of silently
@@ -275,10 +285,25 @@ void phone_screen_paint() {
         if (layer) layer_each(g_shown, static_cast<float>(t.w) / static_cast<float>(t.h), emit_phone, &t);
         set_target(kDefaultRenderTarget);
     } else if (layer && (!repeat_pass || g_missing > kPanelAfter)) {
+        ++g_render_stats.fallback_frames;
         const PhoneView v = vp_phone_view;
         const float w = panel_width(v, screen_size());
         if (page) draw_page(v.right - w, v.top, w, v.height);
         if (layer) layer_each(g_shown, kPhoneAspect, emit_panel, nullptr);
+    }
+    if (++g_stats_report_age >= 300) {
+        g_stats_report_age = 0;
+        if (g_log && (g_render_stats.target_missing || g_render_stats.render_failure)) {
+            char line[192];
+            snprintf(line, sizeof line,
+                     "diag: phone render totals paints=%llu targets=%llu missing=%llu render_fail=%llu fallback=%llu",
+                     static_cast<unsigned long long>(g_render_stats.paints),
+                     static_cast<unsigned long long>(g_render_stats.target_found),
+                     static_cast<unsigned long long>(g_render_stats.target_missing),
+                     static_cast<unsigned long long>(g_render_stats.render_failure),
+                     static_cast<unsigned long long>(g_render_stats.fallback_frames));
+            g_log(line);
+        }
     }
 }
 
@@ -292,6 +317,8 @@ void phone_screen_reset() {
     g_diag_target = -1;
     g_diag_pass = g_diag_render = false;
     g_diag_layer = -1;
+    g_render_stats = PhoneRenderStats{};
+    g_stats_report_age = 0;
 }
 
 }
