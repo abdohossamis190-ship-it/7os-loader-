@@ -59,6 +59,35 @@ int main() {
     assert(found->tail_files.size() == 2);
     assert(convert::print_of(*found, 1) != 0);
 
+    // Match VIModLoader's documented Real Vehicles Pack layout: one named
+    // folder containing the index and the split tail files side by side.
+    // This is the real-world USB shape, not just the synthetic hidden-folder
+    // layout covered above.
+    const fs::path vehicle_pack = root / "Real Vehicles Pack";
+    fs::create_directories(vehicle_pack);
+    write_file(vehicle_pack / "opensix-lite.txt", "real-vehicles-pack-index\\n");
+    write_file(vehicle_pack / "levels.o6tail.part1", "vehicle-tail-part-one");
+    write_file(vehicle_pack / "levels.o6tail.part2", "vehicle-tail-part-two");
+    write_file(vehicle_pack / "pack-extras.zip", "not-a-valid-zip-yet");
+
+    const std::vector<convert::File> vehicle_files = convert::look({root.string()});
+    bool saw_vehicle_index = false, saw_vehicle_part1 = false, saw_vehicle_part2 = false;
+    for (const convert::File& file : vehicle_files) {
+        if (file.top != vehicle_pack.string()) continue;
+        saw_vehicle_index |= file.path == (vehicle_pack / "opensix-lite.txt").string();
+        saw_vehicle_part1 |= file.path == (vehicle_pack / "levels.o6tail.part1").string();
+        saw_vehicle_part2 |= file.path == (vehicle_pack / "levels.o6tail.part2").string();
+    }
+    assert(saw_vehicle_index && saw_vehicle_part1 && saw_vehicle_part2);
+    const std::vector<convert::Source> vehicle_sources = convert::sources_of(vehicle_files);
+    const auto vehicle = std::find_if(vehicle_sources.begin(), vehicle_sources.end(), [](const convert::Source& source) {
+        return source.index == "real-vehicles-pack-index\\n";
+    });
+    assert(vehicle != vehicle_sources.end());
+    assert(vehicle->tails.size() == 1 && vehicle->tails[0].size() == 2);
+    assert(vehicle->tail_files.size() == 2);
+    assert(convert::print_of(*vehicle, 1) != 0);
+
     fs::remove_all(root);
     return 0;
 }
