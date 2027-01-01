@@ -205,11 +205,16 @@ Why install(const Unit& u, bool replace, std::string* what) {
     stage_is("run");
     const unsigned n = free_number(g->folders);
     if (Why why = stage(u, plan, g->folders, n, &g->meter)) return why;
+    // Staging is cancellable; once finalization starts, do not interrupt the commit.
+    if (g->meter.stop) return "stopped";
     sync();
     return with_mods(true, [&]() -> Why {
+        if (g->meter.stop) return "stopped";
         look_at_mods();
         const std::vector<Unit> now = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
-        return !now.empty() && !replace ? "exists" : place(plan, inside, now, g->folders, n);
+        if (!now.empty() && !replace) return "exists";
+        stage_is("finalizing");
+        return place(plan, inside, now, g->folders, n);
     });
 }
 
@@ -324,7 +329,12 @@ bool start_worker() {
 }
 
 Why accept(const Order& order) {
-    if (order.verb == Verb::Stop) { g->meter.stop = true; return nullptr; }
+    if (order.verb == Verb::Stop) {
+        // Cancellation is accepted only while staging can still be safely abandoned.
+        if (g->board.op.verb != "install" || (g->board.op.stage != "run" && g->board.op.stage != "wait")) return "late";
+        g->meter.stop = true;
+        return nullptr;
+    }
     if (g->has_order) return order.verb == Verb::Look ? nullptr : "working";
     if (order.verb == Verb::Keys || order.verb == Verb::AllKeys) {
         if (busy()) return "busy";
