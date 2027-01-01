@@ -20,7 +20,7 @@ enum { kStored = 0, kDeflated = 8 };
 
 struct Fd {
     int fd;
-    explicit Fd(const std::string& path) : fd(open(path.c_str(), O_RDONLY)) {}
+    explicit Fd(const std::string& path) : fd(open(path.c_str(), O_RDONLY | O_NOFOLLOW)) {}
     ~Fd() { if (fd >= 0) close(fd); }
     Fd(const Fd&) = delete;
     Fd& operator=(const Fd&) = delete;
@@ -40,7 +40,7 @@ template <class T> T at(const uint8_t* p) { T v; memcpy(&v, p, sizeof v); return
 std::vector<Zipped> zip_list(const std::string& path) {
     const Fd f(path);
     struct stat st;
-    if (f.fd < 0 || fstat(f.fd, &st) || static_cast<uint64_t>(st.st_size) < kEndSize) return {};
+    if (f.fd < 0 || fstat(f.fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0 || static_cast<uint64_t>(st.st_size) < kEndSize) return {};
     const uint64_t size = static_cast<uint64_t>(st.st_size);
     Bytes tail(static_cast<size_t>(std::min<uint64_t>(size, kEndSize + kComment)));
     if (!f.read(size - tail.size(), tail.data(), tail.size())) return {};
@@ -55,7 +55,7 @@ std::vector<Zipped> zip_list(const std::string& path) {
     for (size_t i = 0; i + kCentralSize <= dir.size() && at<uint32_t>(&dir[i]) == kCentral;) {
         const uint8_t* const e = &dir[i];
         const size_t name = at<uint16_t>(e + 28), more = size_t{at<uint16_t>(e + 30)} + at<uint16_t>(e + 32);
-        if (i + kCentralSize + name > dir.size()) break;
+        if (name > dir.size() - i - kCentralSize || more > dir.size() - i - kCentralSize - name) break;
         out.push_back({std::string(reinterpret_cast<const char*>(e) + kCentralSize, name), at<uint16_t>(e + 10), at<uint32_t>(e + 20), at<uint32_t>(e + 24), at<uint32_t>(e + 42)});
         i += kCentralSize + name + more;
     }
