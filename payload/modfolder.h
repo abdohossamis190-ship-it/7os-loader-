@@ -287,16 +287,18 @@ static int holds(const uint8_t* at, size_t len, const char* text, size_t want) {
     }
     return 0;
 }
-static int file_says(const char* path, const char* text) {
+static int file_wants_images(const char* path) {
     static uint8_t part[1 << 16];
-    const size_t want = strlen(text);
+    static const char* const needles[] = {"createTexture", "vise.ui.draw_image"};
+    static const size_t lengths[] = {12, 18};
     const int fd = open(path, O_RDONLY);
     size_t have = 0;
     int found = 0;
     for (ssize_t r; fd >= 0 && !found && (r = read(fd, part + have, sizeof part - have)) > 0;) {
         have += (size_t)r;
-        found = holds(part, have, text, want);
-        const size_t tail = have < want ? have : want - 1;
+        for (size_t i = 0; i < sizeof needles / sizeof needles[0] && !found; i++)
+            found = holds(part, have, needles[i], lengths[i]);
+        const size_t tail = have < 17 ? have : 17;
         memmove(part, part + have - tail, tail), have = tail;
     }
     if (fd >= 0) close(fd);
@@ -411,7 +413,7 @@ static void mods_share(struct ModSet* s) {
     mods_choose(s);
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
-        if (is_mod_file(f->name) && f->where != MOD_OUT) f->asks = file_says(f->path, "createTexture") || file_says(f->path, "vise.ui.draw_image"), s->wants_images |= f->asks;
+        if (is_mod_file(f->name) && f->where != MOD_OUT) f->asks = file_wants_images(f->path), s->wants_images |= f->asks;
     }
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
