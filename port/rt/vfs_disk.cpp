@@ -101,7 +101,7 @@ bool disk_mount(void* index, size_t size) {
     for (uint32_t i = 0; i < h->count; i++) {
         if (files[i].name >= h->names) return false;
         const size_t left = h->names - files[i].name;
-        const char* const end = static_cast<const char*>(memchr(names + files[i].name, '\\0', left));
+        const char* const end = static_cast<const char*>(memchr(names + files[i].name, '\0', left));
         if (!end || static_cast<size_t>(end - (names + files[i].name)) >= VP_DISK_NAME ||
             (i && vp_disk_compare(names + files[i - 1].name, names + files[i].name) >= 0)) return false;
     }
