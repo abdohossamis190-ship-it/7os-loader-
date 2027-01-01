@@ -139,7 +139,32 @@ void write() {
 
 }
 
-void app_icons_install(const PictureGame& game, SpriteTex sheet, void (*log)(const char*)) { g_game = game, g_tex = sheet, g_log = log; }
+void app_icons_install(const PictureGame& game, SpriteTex sheet, void (*log)(const char*)) {
+    const bool changed = g_tex.dict != sheet.dict || g_tex.tex != sheet.tex;
+    if (changed && g_shown) give_back();
+
+    g_game = game, g_tex = sheet, g_log = log;
+    if (!changed || !g_count) return;
+
+    // use_sheets() runs once with the game's textures and can run again when
+    // own_sheets() replaces them with loader-owned textures. Existing phone
+    // icon entries must follow that replacement or the game keeps looking up
+    // the old atlas while app_icons_frame() writes into the new one.
+    int rebound = 0;
+    for (int i = 0; i < g_count; ++i) {
+        const uint64_t name = kNameTag + static_cast<uint64_t>(i);
+        if (picture_set(name, {g_tex, picture_cell(i)})) ++rebound;
+    }
+    g_changed = true;
+    __atomic_store_n(&g_usable, false, __ATOMIC_RELEASE);
+    g_sheet_reported = false;
+    if (g_log) {
+        char line[112];
+        snprintf(line, sizeof line, "iconos: atlas cambiado; %d de %d iconos reasignados", rebound, g_count);
+        g_log(line);
+    }
+    (void)app_icons_ready();
+}
 void app_icons_memory(void* (*take)(size_t), void (*give)(void*)) { g_take = take, g_give = give; }
 
 uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
