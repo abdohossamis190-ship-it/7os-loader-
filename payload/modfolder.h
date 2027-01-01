@@ -246,7 +246,7 @@ static int mod_source_same(const struct stat* a, const struct stat* b) {
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
     static uint8_t head[PE_HEAD_MAX];
     struct stat before, after;
-    const int fd = open(f->path, O_RDONLY);
+    const int fd = open(f->path, O_RDONLY | O_NOFOLLOW);
     const size_t want = f->size < sizeof head ? (size_t)f->size : sizeof head;
     size_t got = 0;
     int stable = fd >= 0 && !mod_source_stat(fd, f, &before);
@@ -297,18 +297,27 @@ static int file_wants_images(const char* path) {
     static uint8_t part[1 << 16];
     static const char* const needles[] = {"createTexture", "vise.ui.draw_image"};
     static const size_t lengths[] = {13, 18};
-    const int fd = open(path, O_RDONLY);
+    struct stat before, after;
+    const int fd = open(path, O_RDONLY | O_NOFOLLOW);
     size_t have = 0;
-    int found = 0;
-    for (ssize_t r; fd >= 0 && !found && (r = read(fd, part + have, sizeof part - have)) > 0;) {
+    int found = 0, stable = fd >= 0 && !fstat(fd, &before) &&
+        S_ISREG(before.st_mode) && before.st_size >= 0;
+    while (stable && !found) {
+        ssize_t r = read(fd, part + have, sizeof part - have);
+        if (r < 0 && errno == EINTR) continue;
+        if (r < 0) { stable = 0; break; }
+        if (!r) break;
         have += (size_t)r;
         for (size_t i = 0; i < sizeof needles / sizeof needles[0] && !found; i++)
             found = holds(part, have, needles[i], lengths[i]);
         const size_t tail = have < 17 ? have : 17;
         memmove(part, part + have - tail, tail), have = tail;
     }
+    if (stable) stable = !fstat(fd, &after) && before.st_dev == after.st_dev &&
+        before.st_ino == after.st_ino && before.st_size == after.st_size &&
+        before.st_mtime == after.st_mtime;
     if (fd >= 0) close(fd);
-    return found;
+    return stable && found;
 }
 
 static int mods_pack(struct ModSet* s, const struct ModFile* f) {
@@ -435,18 +444,23 @@ static void mods_share(struct ModSet* s) {
 }
 
 static uint8_t* read_whole(const char* path, size_t* len) {
-    struct stat st;
-    const int fd = open(path, O_RDONLY);
-    uint8_t* const p = fd >= 0 && !fstat(fd, &st) && st.st_size > 0 && st.st_size <= MOD_BYTES ? malloc((size_t)st.st_size) : 0;
+    struct stat before, after;
+    const int fd = open(path, O_RDONLY | O_NOFOLLOW);
+    const int valid = fd >= 0 && !fstat(fd, &before) && S_ISREG(before.st_mode) &&
+        before.st_size > 0 && before.st_size <= MOD_BYTES;
+    uint8_t* const p = valid ? malloc((size_t)before.st_size) : 0;
     size_t got = 0;
-    while (p && got < (size_t)st.st_size) {
-        const ssize_t r = read(fd, p + got, (size_t)st.st_size - got);
+    while (p && got < (size_t)before.st_size) {
+        const ssize_t r = read(fd, p + got, (size_t)before.st_size - got);
         if (r < 0 && errno == EINTR) continue;
         if (r <= 0) break;
         got += (size_t)r;
     }
+    const int stable = p && got == (size_t)before.st_size && !fstat(fd, &after) &&
+        before.st_dev == after.st_dev && before.st_ino == after.st_ino &&
+        before.st_size == after.st_size && before.st_mtime == after.st_mtime;
     if (fd >= 0) close(fd);
-    if (p && got == (size_t)st.st_size) { *len = got; return p; }
+    if (stable) { *len = got; return p; }
     free(p);
     return 0;
 }
