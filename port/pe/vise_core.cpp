@@ -23,6 +23,9 @@ constexpr size_t kTabNameMost = 128;
 constexpr double kWaitMost = 60000;
 constexpr int kQueueMost = 256;
 constexpr size_t kQueueBytesMost = 1u << 20;
+constexpr int kPluginSlotsMost = 32;
+constexpr int kPluginQueueMost = 32;
+constexpr size_t kPluginQueueBytesMost = 1u << 18;
 
 enum class State : uint8_t { Starting, Running, Stopped };
 struct Plugin {
@@ -30,6 +33,8 @@ struct Plugin {
     const Image* image;
     const char* name;
     State state;
+    uint32_t queued_events;
+    size_t queued_bytes;
 };
 enum class Use : uint8_t { None, Tick, Ui, Event, Script, Hud, Key, Hook };
 struct Slot {
@@ -44,6 +49,7 @@ struct Slot {
 };
 struct Queued {
     Queued* next;
+    Plugin* owner;
     const Plugin* skip;
     size_t name_size, payload_size;
     char text[1];
@@ -112,6 +118,10 @@ VISE_CALL vise_status_t read_log(void* ctx, uint64_t after, vise_log_line_fn fn,
 }
 
 vise_status_t add(void* ctx, Use use, void* fn, void* user, vise_handle_t* out, Slot** made = nullptr) {
+    if (!ctx || !fn || !out || !alive(static_cast<Plugin*>(ctx))) return VISE_ERR_UNAVAILABLE;
+    int owned = 0;
+    for (const Slot& slot : g_slots) if (slot.use != Use::None && slot.owner == ctx) ++owned;
+    if (owned >= kPluginSlotsMost) return VISE_ERR_OUT_OF_MEMORY;
     for (Slot& s : g_slots) {
         if (s.use != Use::None) continue;
         const uint32_t generation = s.generation + 1;
@@ -258,23 +268,30 @@ VISE_CALL vise_status_t emit_event(void* ctx, vise_str_view_t name, vise_str_vie
     if (payload.len && memchr(payload.data, 0, payload.len)) return VISE_ERR_INVALID_ARG;
     const Plugin* const skip = flags & VISE_EVENT_EMIT_EXCLUDE_SELF ? static_cast<Plugin*>(ctx) : nullptr;
     if (g_in_turn && !g_natives_off && !(flags & VISE_EVENT_EMIT_DEFERRED)) return deliver(name, payload, skip), VISE_OK;
+    Plugin* const owner = static_cast<Plugin*>(ctx);
     const size_t bytes = sizeof(Queued) + name.len + payload.len;
-    if (g_queued >= kQueueMost || bytes > kQueueBytesMost - g_queue_bytes) return VISE_ERR_OUT_OF_MEMORY;
+    if (g_queued >= kQueueMost || bytes > kQueueBytesMost - g_queue_bytes ||
+        owner->queued_events >= kPluginQueueMost || bytes > kPluginQueueBytesMost - owner->queued_bytes)
+        return VISE_ERR_OUT_OF_MEMORY;
     Queued* const q = static_cast<Queued*>(malloc(bytes));
     if (!q) return VISE_ERR_OUT_OF_MEMORY;
-    q->next = nullptr, q->skip = skip, q->name_size = name.len, q->payload_size = payload.len;
+    q->next = nullptr, q->owner = owner, q->skip = skip, q->name_size = name.len, q->payload_size = payload.len;
     memcpy(q->text, name.data, name.len);
     if (payload.len) memcpy(q->text + name.len, payload.data, payload.len);
     *g_queue_end = q, g_queue_end = &q->next, g_queued++, g_queue_bytes += bytes;
+    owner->queued_events++, owner->queued_bytes += bytes;
     return VISE_OK;
 }
 void deliver_queued() {
     for (int left = g_queued; left > 0; left--) {
         Queued* const q = g_queue;
         g_queue = q->next, g_queued--;
-        g_queue_bytes -= sizeof(Queued) + q->name_size + q->payload_size;
+        const size_t bytes = sizeof(Queued) + q->name_size + q->payload_size;
+        g_queue_bytes -= bytes;
+        if (q->owner->queued_events) q->owner->queued_events--;
+        if (q->owner->queued_bytes >= bytes) q->owner->queued_bytes -= bytes;
         if (!g_queue) g_queue_end = &g_queue;
-        deliver({q->text, q->name_size}, {q->payload_size ? q->text + q->name_size : nullptr, q->payload_size}, q->skip);
+        if (alive(q->owner)) deliver({q->text, q->name_size}, {q->payload_size ? q->text + q->name_size : nullptr, q->payload_size}, q->skip);
         free(q);
     }
 }
@@ -437,6 +454,32 @@ bool init(Plugin& p) {
          slots[static_cast<unsigned>(Use::Hook)]);
     return true;
 }
+void stop_plugin(Plugin& p) {
+    p.state = State::Stopped;
+    Queued** link = &g_queue;
+    g_queue_end = &g_queue;
+    while (*link) {
+        Queued* q = *link;
+        if (q->owner != &p) {
+            g_queue_end = &q->next;
+            link = &q->next;
+            continue;
+        }
+        *link = q->next;
+        const size_t bytes = sizeof(Queued) + q->name_size + q->payload_size;
+        if (g_queued) --g_queued;
+        if (g_queue_bytes >= bytes) g_queue_bytes -= bytes;
+        if (p.queued_events) --p.queued_events;
+        if (p.queued_bytes >= bytes) p.queued_bytes -= bytes;
+        free(q);
+    }
+    for (Slot& s : g_slots) {
+        if (s.owner != &p || s.use == Use::None) continue;
+        if (s.use == Use::Hook) unhook(&s);
+        else s.use = Use::None;
+    }
+}
+
 void run() {
     if (!thread_enter(thread_game())) {
         g_start_requested = false;
@@ -445,10 +488,11 @@ void run() {
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
     for (int i = 0; i < g_plugin_count; i++) {
         Plugin& p = g_plugins[i];
-        p.state = init(p) ? State::Running : State::Stopped;
-        if (p.state == State::Stopped)
-            for (Slot& s : g_slots)
-                if (s.owner == &p) s.use == Use::Hook ? unhook(&s) : void(s.use = Use::None);
+        if (init(p)) p.state = State::Running;
+        else {
+            logf("[vise] plugin cleanup: %s: initialization failed; releasing owned resources", p.name ? p.name : "(unnamed)");
+            stop_plugin(p);
+        }
     }
     const auto luau_ui = luau_export<MsFn<vise_status_t, int>>("vise_luau_dispatch_ui");
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_ui_bridge")) bridge(vise_luau_bridge());
