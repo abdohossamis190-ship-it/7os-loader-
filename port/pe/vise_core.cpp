@@ -482,8 +482,15 @@ void stop_plugin(Plugin& p) {
 
 void run() {
     if (!thread_enter(thread_game())) {
+        for (int i = 0; i < g_plugin_count; i++) {
+            Plugin& p = g_plugins[i];
+            if (p.state != State::Stopped) {
+                logf("[vise] plugin cleanup: %s: runner thread unavailable", p.name ? p.name : "(unnamed)");
+                stop_plugin(p);
+            }
+        }
         g_start_requested = false;
-        return logf("[vise] no arranca: no se puede poner gs:");
+        return logf("[vise] startup failed: game-thread context unavailable; plugin resources released");
     }
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
     for (int i = 0; i < g_plugin_count; i++) {
