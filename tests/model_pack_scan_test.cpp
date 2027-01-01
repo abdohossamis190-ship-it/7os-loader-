@@ -113,13 +113,15 @@ int main() {
     write_file(vehicle_pack / "levels.o6tail.part2", "vehicle-tail-part-two");
     // Current VIModLoader Real Vehicles Pack layout stores the index inside
     // pack-extras.zip, alongside split .o6tail files kept outside the archive.
+    // The filesystem scanner reports the ZIP as a file; sources_of extracts
+    // the index metadata from it without inventing a loose file path.
     write_index_zip(vehicle_pack / "pack-extras.zip", "real-vehicles-pack-index\\n");
 
     const std::vector<convert::File> vehicle_files = convert::look({root.string()});
     bool saw_vehicle_index = false, saw_vehicle_part1 = false, saw_vehicle_part2 = false;
     for (const convert::File& file : vehicle_files) {
         if (file.top != vehicle_pack.string()) continue;
-        saw_vehicle_index |= file.path == (vehicle_pack / "opensix-lite.txt").string();
+        saw_vehicle_index |= file.path == (vehicle_pack / "pack-extras.zip").string();
         saw_vehicle_part1 |= file.path == (vehicle_pack / "levels.o6tail.part1").string();
         saw_vehicle_part2 |= file.path == (vehicle_pack / "levels.o6tail.part2").string();
     }
