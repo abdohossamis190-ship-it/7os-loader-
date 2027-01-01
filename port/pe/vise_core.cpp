@@ -593,6 +593,10 @@ static_assert(sizeof(vise_gameui_api_v1) >= 632, "VISE Game UI ABI prefix is tru
 const vise_gameui_api_v1 kGameUiApi = {
     sizeof(vise_gameui_api_v1), VISE_GAMEUI_API_VERSION, 0, 0, nullptr, &gameui_status
 };
+int core_ui_bridge(void* out, uint32_t room) {
+    return vise_give_table(out, room, vise_luau_bridge(), sizeof(vise_luau_ui_bridge_v1));
+}
+
 int core_gameui(void* out_api, uint32_t api_size) {
     if (!out_api || api_size < 2u * sizeof(uint32_t)) return 0;
     const uint32_t written = api_size < sizeof(kGameUiApi)
@@ -609,7 +613,7 @@ const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_set_input_capture", core_nothing), VP_ROW_AS("vise_core_set_game_image", core_nothing), VP_ROW_AS("vise_core_notify_phase2_v1", core_no_startup),
     VP_ROW_AS("vise_core_get_native_tracer_bridge", core_no_table),
     VP_ROW_AS("vise_core_get_reloadable_plugin_count", core_no_reloadable), VP_ROW_AS("vise_core_get_gameui_api", core_gameui),
-    VP_ROW_AS("vise_core_get_ui_bridge", core_no_table), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
+    VP_ROW_AS("vise_core_get_ui_bridge", core_ui_bridge), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_vehicle_durability_api_v1", core_no_table), VP_ROW_AS("vise_core_get_timecycle_api_v1", core_no_table),
     VP_ROW_AS("vise_core_get_story_script_api_v1", core_no_table), VP_ROW_AS("vise_core_get_modshop_api_v1", core_no_table),
 };
