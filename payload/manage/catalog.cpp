@@ -61,16 +61,21 @@ void group(const std::string& root, const std::string& inner, std::vector<Unit>*
     const std::string folder = join(root, inner);
     std::map<std::string, Group> groups;
     const std::vector<std::string> names = names_in(folder);
-    std::vector<std::string> left;
+    struct Entry { std::string name; bool folder; };
+    std::vector<Entry> left;
     for (const std::string& name : names) {
-        const bool is_folder = is_real_folder(join(folder, name));
+        // One lstat per directory entry. USB packs can contain hundreds of
+        // model-part folders, so avoid probing the same entry twice.
         struct stat st;
-        if (!is_folder && (lstat(join(folder, name).c_str(), &st) || !S_ISREG(st.st_mode))) continue;
+        if (lstat(join(folder, name).c_str(), &st)) continue;
+        const bool is_folder = S_ISDIR(st.st_mode);
+        if (!is_folder && !S_ISREG(st.st_mode)) continue;
         if (!is_folder && rules_is_code(name.c_str())) groups[lower(stem_of(name))].code.push_back(name);
-        else left.push_back(name);
+        else left.push_back({name, is_folder});
     }
-    for (const std::string& name : left) {
-        const bool is_folder = is_real_folder(join(folder, name));
+    for (const Entry& entry : left) {
+        const std::string& name = entry.name;
+        const bool is_folder = entry.folder;
         if (is_folder && inner.empty() && !strcasecmp(name.c_str(), "mods")) { group(root, name, out); continue; }
         const std::string owner = is_archive(name) ? std::string() : is_folder ? owner_of_folder(name, groups) : owner_of(name, groups);
         if (!owner.empty()) { groups[owner].others.push_back(name); continue; }
