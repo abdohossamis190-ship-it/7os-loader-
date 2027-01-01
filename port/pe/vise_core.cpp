@@ -702,15 +702,18 @@ bool phone_valid_utf8(const char* text) {
             continue;
         }
         if (a >= 0xe0 && a <= 0xef) {
-            const uint8_t b = p[0], d = p[1];
-            if ((b & 0xc0) != 0x80 || (d & 0xc0) != 0x80 ||
+            if (!p[0] || (p[0] & 0xc0) != 0x80) return false;
+            const uint8_t b = p[0];
+            if (!p[1] || (p[1] & 0xc0) != 0x80 ||
                 (a == 0xe0 && b < 0xa0) || (a == 0xed && b >= 0xa0)) return false;
             p += 2;
             continue;
         }
         if (a >= 0xf0 && a <= 0xf4) {
-            const uint8_t b = p[0], d = p[1], e = p[2];
-            if ((b & 0xc0) != 0x80 || (d & 0xc0) != 0x80 || (e & 0xc0) != 0x80 ||
+            if (!p[0] || (p[0] & 0xc0) != 0x80) return false;
+            const uint8_t b = p[0];
+            if (!p[1] || (p[1] & 0xc0) != 0x80) return false;
+            if (!p[2] || (p[2] & 0xc0) != 0x80 ||
                 (a == 0xf0 && b < 0x90) || (a == 0xf4 && b >= 0x90)) return false;
             p += 3;
             continue;
