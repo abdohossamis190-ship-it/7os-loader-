@@ -95,6 +95,7 @@ VP_HIDDEN uint64_t vp_blob_measure(uint64_t to, uint64_t image, float* size, uin
 VP_HIDDEN int vp_blob_pad(int handle, void* data);
 VP_HIDDEN extern uint8_t vp_turn_due;
 VP_HIDDEN extern uint64_t g_watches;
+VP_HIDDEN VpGuard vp_guard;
 VP_HIDDEN void vp_watch_stub_0();
 VP_HIDDEN void vp_watch_stub_1();
 VP_HIDDEN void vp_watch_stub_2();
@@ -360,6 +361,7 @@ static void start_all() {
     vp::spawn_install(VP_SCRIPT_ROOTS, g_head.thread_base ? &simulated_thread_base : nullptr);
     if (g_head.assets) vp::assets_mount((const void*)g_head.assets, g_head.assets_size);
     g_head.fetches = (uint64_t)vp::fetch_table();
+    g_head.guard = (uint64_t)&vp_guard;
     if (!start_clock()) return;
     install_phone();
     vp::ui::mark_install({VP_LOGO_FN, VP_LOGO_MAKE, VP_LOGO_ADD, VP_LOGO_COUNT, VP_LOGO_BUCKETS, VP_LOGO_ENTRIES, VP_LOGO_STRIDE, VP_LOGO_POOL, VP_LOGO_DICT, VP_LOGO_NAME,
