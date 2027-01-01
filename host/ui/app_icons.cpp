@@ -40,6 +40,8 @@ int g_count;
 bool g_changed, g_shown;
 bool g_usable;
 uint32_t g_frame;
+uint8_t g_pending[kAppIconMost][kAppIconBytes];
+bool g_committed[kAppIconMost];
 Note g_notes[kNotes];
 uint32_t g_noted, g_told;
 AppIconStats g_stats;
@@ -139,22 +141,55 @@ void write() {
 
 }
 
+bool ensure_sheet() {
+    if (g_sheet) return true;
+    if (!g_take) return false;
+    uint8_t* const both = static_cast<uint8_t*>(g_take(2 * kSheetBytes));
+    if (!both) return false;
+    memset(both, 0, kSheetBytes);
+    g_kept = both + kSheetBytes;
+    __atomic_store_n(&g_sheet, both, __ATOMIC_RELEASE);
+    return true;
+}
+
+bool commit_icon(int index) {
+    if (index < 0 || index >= g_count || g_committed[index] ||
+        !g_game.store || !g_game.txd || !ensure_sheet()) return g_committed[index];
+    const PictureCrop at = picture_cell(index);
+    for (uint32_t y = 0; y < kIconBlocks; ++y)
+        memcpy(g_sheet + block16_offset(at.x / 4u, at.y / 4u + y, kSheetSide),
+               g_pending[index] + y * kIconBlocks * kBlock, kIconBlocks * kBlock);
+    const uint64_t name = kNameTag + static_cast<uint64_t>(index);
+    if (!picture_set(name, {g_tex, at})) return false;
+    g_committed[index] = true;
+    g_changed = true;
+    return true;
+}
+
+void commit_pending() {
+    for (int i = 0; i < g_count; ++i) (void)commit_icon(i);
+}
+
 void app_icons_install(const PictureGame& game, SpriteTex sheet, void (*log)(const char*)) {
     const bool changed = g_tex.dict != sheet.dict || g_tex.tex != sheet.tex;
     if (changed && g_shown) give_back();
 
     g_game = game, g_tex = sheet, g_log = log;
-    if (!changed || !g_count) return;
+    if (!g_count) return;
 
-    // use_sheets() runs once with the game's textures and can run again when
-    // own_sheets() replaces them with loader-owned textures. Existing phone
-    // icon entries must follow that replacement or the game keeps looking up
-    // the old atlas while app_icons_frame() writes into the new one.
+    // App registration can happen before the game's picture dictionary is
+    // discovered. Commit queued icons now, and rebind committed entries when
+    // the game replaces its atlas.
     int rebound = 0;
-    for (int i = 0; i < g_count; ++i) {
-        const uint64_t name = kNameTag + static_cast<uint64_t>(i);
-        if (picture_set(name, {g_tex, picture_cell(i)})) ++rebound;
+    if (changed) {
+        for (int i = 0; i < g_count; ++i) {
+            if (!g_committed[i]) continue;
+            const uint64_t name = kNameTag + static_cast<uint64_t>(i);
+            if (picture_set(name, {g_tex, picture_cell(i)})) ++rebound;
+            else g_committed[i] = false;
+        }
     }
+    commit_pending();
     g_changed = true;
     __atomic_store_n(&g_usable, false, __ATOMIC_RELEASE);
     g_sheet_reported = false;
@@ -168,28 +203,15 @@ void app_icons_install(const PictureGame& game, SpriteTex sheet, void (*log)(con
 void app_icons_memory(void* (*take)(size_t), void (*give)(void*)) { g_take = take, g_give = give; }
 
 uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
-    if (!blocks || !g_game.store || !g_game.txd || !g_take || g_count == kAppIconMost) return 0;
-    if (!g_sheet) {
-        uint8_t* const both = static_cast<uint8_t*>(g_take(2 * kSheetBytes));
-        if (!both) return 0;
-        memset(both, 0, kSheetBytes);
-        g_kept = both + kSheetBytes;
-        __atomic_store_n(&g_sheet, both, __ATOMIC_RELEASE);
-    }
-    const PictureCrop at = picture_cell(g_count);
-    // host_app_icon has already encoded this 128x128 image into BC7 blocks.
-    // Copy the compressed blocks directly into the matching atlas cell.
-    for (uint32_t y = 0; y < kIconBlocks; ++y)
-        memcpy(g_sheet + block16_offset(at.x / 4u, at.y / 4u + y, kSheetSide),
-               blocks + y * kIconBlocks * kBlock, kIconBlocks * kBlock);
-    const uint64_t name = kNameTag + static_cast<uint64_t>(g_count);
-    if (!picture_set(name, {g_tex, at})) return 0;
-    g_count++;
-    // A plugin registering its first icon opts into the phone icon atlas.
-    // Also request the picture-store hook here; otherwise the atlas can be
-    // populated without the game ever consulting our replacement callback.
+    if (!blocks || g_count == kAppIconMost) return 0;
+    const int index = g_count++;
+    memcpy(g_pending[index], blocks, kAppIconBytes);
+    const uint64_t name = kNameTag + static_cast<uint64_t>(index);
+    // Defer picture registration if the game's texture dictionary is not
+    // ready yet. The stable icon name is returned immediately and the frame
+    // loop retries the queued image once the game exposes its atlas.
+    (void)commit_icon(index);
     __atomic_store_n(&vp_app_icons, 1u, __ATOMIC_RELEASE);
-    __atomic_store_n(&g_changed, true, __ATOMIC_RELEASE);
     (void)app_icons_ready();
     return name;
 }
@@ -199,6 +221,7 @@ bool app_icons_ready() { return g_count && watch_function(g_game.store, reinterp
 
 void app_icons_frame(bool phone_out) {
     if (!g_count) return;
+    commit_pending();
     tell();
     // The loader services kWatchWanted asynchronously. Calling
     // watch_function again does not re-arm kWatchFailed, so keep the actual
@@ -238,6 +261,8 @@ void app_icons_reset() {
     g_count = 0;
     g_changed = g_shown = g_usable = false;
     g_frame = 0;
+    memset(g_pending, 0, sizeof g_pending);
+    memset(g_committed, 0, sizeof g_committed);
     memset(g_notes, 0, sizeof g_notes);
     g_noted = g_told = 0;
     g_stats = AppIconStats{};
