@@ -247,8 +247,8 @@ bool threads_add_image(const Image* image) {
         if (t && t->used && !give_tls(t, module)) {
             for (Thread* rollback : g_threads) {
                 if (!rollback) continue;
-                free(rollback->tls[module]);
-                rollback->tls[module] = nullptr;
+                free(rollback->tls[tls_slot(module)]);
+                rollback->tls[tls_slot(module)] = nullptr;
             }
             g_images[module] = nullptr;
             return false;
