@@ -72,11 +72,19 @@ bool drive_there(int i, std::string* home) {
     *home = path;
     return !lstat(path, &in) && S_ISDIR(in.st_mode) && ((!stat((*home + "/..").c_str(), &over) && in.st_dev != over.st_dev) || !names_in(*home).empty());
 }
-unsigned drives_now() {
+struct DriveSnapshot {
     unsigned bits = 0;
+    std::vector<std::string> homes;
+};
+DriveSnapshot drives_now() {
+    DriveSnapshot found;
     std::string home;
-    for (int i = 0; i < g->drives; i++) bits |= static_cast<unsigned>(drive_there(i, &home)) << i;
-    return bits;
+    for (int i = 0; i < g->drives; i++) {
+        if (!drive_there(i, &home)) continue;
+        found.bits |= static_cast<unsigned>(1) << i;
+        found.homes.push_back(home);
+    }
+    return found;
 }
 uint64_t stamp_of(uint64_t sum, const std::vector<std::string>& roots) {
     for (const std::string& root : roots) {
@@ -94,12 +102,11 @@ uint32_t id_of(const Unit& u) {
     if (u.home.empty() && !lstat(path.c_str(), &st)) who = "mod " + std::to_string(st.st_dev) + " " + std::to_string(st.st_ino) + " " + u.key;
     return g->ids.emplace(who, static_cast<uint32_t>(g->ids.size() + 1)).first->second;
 }
-void look_at_mods() {
+void look_at_mods(const DriveSnapshot& drives) {
     g->stamp = stamp_now();
     std::vector<Unit> all = units_in(g->folders.mods), off = units_in(g->folders.off);
     std::vector<std::string> used = {g->folders.mods};
-    std::string home;
-    for (int i = 0; i < g->drives; i++) if (drive_there(i, &home)) used.push_back(home + "/" + base_of(g->folders.mods));
+    for (const std::string& home : drives.homes) used.push_back(home + "/" + base_of(g->folders.mods));
     mark_needs(&all, used);
     used.push_back(g->folders.off);
     mark_needs(&off, used);
@@ -109,14 +116,13 @@ void look_at_mods() {
     for (Unit& u : all) u.id = id_of(u), u.saved = u.kind != Kind::Archive && !saved_by(u, saved).empty();
     g->mods = std::move(all);
 }
-void look_at_usb() {
+void look_at_mods() { look_at_mods(drives_now()); }
+void look_at_usb(const DriveSnapshot& drives) {
     const Clock::time_point began = Clock::now();
-    g->drives_seen = drives_now();
+    g->drives_seen = drives.bits;
     g->on_usb.clear();
     size_t found = 0;
-    std::string home;
-    for (int i = 0; i < g->drives; i++) {
-        if (!drive_there(i, &home)) continue;
+    for (const std::string& home : drives.homes) {
         for (Unit& u : units_on_drive(home, base_of(g->folders.mods))) {
             u.id = id_of(u);
             g->on_usb.push_back(std::move(u));
@@ -168,8 +174,9 @@ void publish() {
     changed();
 }
 void look_at_all() {
-    look_at_mods();
-    look_at_usb();
+    const DriveSnapshot drives = drives_now();
+    look_at_mods(drives);
+    look_at_usb(drives);
     publish();
 }
 
@@ -292,9 +299,10 @@ void run() {
         } else if (has && tidied) work_on(order);
         if (Clock::now() < next || busy() || !screen_watched()) continue;
         next = Clock::now() + kLookEvery;
-        const bool usb = drives_now() != g->drives_seen, mods = stamp_now() != g->stamp;
-        if (usb) look_at_usb();
-        if (mods || usb) look_at_mods();
+        const DriveSnapshot drives = drives_now();
+        const bool usb = drives.bits != g->drives_seen, mods = stamp_now() != g->stamp;
+        if (usb) look_at_usb(drives);
+        if (mods || usb) look_at_mods(drives);
         if (mods || usb) publish();
     }
 }

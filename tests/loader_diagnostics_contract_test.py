@@ -60,10 +60,17 @@ run_end = manager.index("\n\n", manager.index("if (mods || usb) publish();", run
 polling = manager[run_start:run_end]
 assert "look_at_all();" in polling, "initial automatic inventory scan must remain enabled"
 assert "next = Clock::now() + kLookEvery;" in polling, "automatic scan interval must remain intact"
-assert "drives_now() != g->drives_seen" in polling, "automatic USB change detection must remain enabled"
+assert "const DriveSnapshot drives = drives_now();" in polling, "automatic USB change detection must remain enabled"
+assert "drives.bits != g->drives_seen" in polling, "USB mount-state comparison must remain enabled"
 assert "stamp_now() != g->stamp" in polling, "automatic console-mod change detection must remain enabled"
-assert "if (usb) look_at_usb();" in polling, "USB inventory refresh must remain enabled"
-assert "if (mods || usb) look_at_mods();" in polling, "console inventory refresh must remain enabled"
+assert "if (usb) look_at_usb(drives);" in polling, "USB inventory refresh must remain enabled"
+assert "if (mods || usb) look_at_mods(drives);" in polling, "console inventory refresh must remain enabled"
 assert "if (mods || usb) publish();" in polling, "updated inventory must continue reaching the UI"
+
+# One poll snapshot is shared by the USB inventory and dependency checks.
+assert "struct DriveSnapshot" in manager and "std::vector<std::string> homes;" in manager
+assert "g->drives_seen = drives.bits;" in manager
+assert "for (const std::string& home : drives.homes)" in manager
+assert "look_at_mods(drives);" in manager and "look_at_usb(drives);" in manager
 
 print("Loader diagnostics and metadata contracts passed")
