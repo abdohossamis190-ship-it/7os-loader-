@@ -171,6 +171,50 @@ std::string from_notes(const Unit& u, const std::vector<Leaf>& leaves, bool mani
     return found;
 }
 
+
+bool read_json_string(const std::string& text, size_t* at, std::string* out) {
+    if (*at >= text.size() || text[*at] != '"') return false;
+    ++*at;
+    out->clear();
+    while (*at < text.size()) {
+        const unsigned char c = static_cast<unsigned char>(text[(*at)++]);
+        if (c == '"') return true;
+        if (c < 0x20) return false;
+        if (c == '\\') {
+            if (*at >= text.size()) return false;
+            const char escaped = text[(*at)++];
+            if (escaped == '"' || escaped == '\\' || escaped == '/') out->push_back(escaped);
+            else if (escaped == 'n' || escaped == 'r' || escaped == 't') out->push_back(' ');
+            else return false;
+        } else out->push_back(static_cast<char>(c));
+        if (out->size() > 512) return false;
+    }
+    return false;
+}
+
+std::string description_in(const std::string& text) {
+    for (size_t at = 0; at < text.size();) {
+        if (text[at] != '"') { ++at; continue; }
+        std::string key;
+        size_t after = at;
+        if (!read_json_string(text, &after, &key)) { ++at; continue; }
+        size_t value = after;
+        while (value < text.size() && isspace(static_cast<unsigned char>(text[value]))) ++value;
+        if (key == "description" && value < text.size() && text[value] == ':') {
+            ++value;
+            while (value < text.size() && isspace(static_cast<unsigned char>(text[value]))) ++value;
+            std::string result;
+            if (!read_json_string(text, &value, &result)) return {};
+            size_t first = result.find_first_not_of(" \t\r\n");
+            if (first == std::string::npos) return {};
+            size_t last = result.find_last_not_of(" \t\r\n");
+            return result.substr(first, last - first + 1);
+        }
+        at = after;
+    }
+    return {};
+}
+
 }
 
 std::string plain_name(const std::string& name) {
@@ -195,6 +239,27 @@ std::string version_of(const Unit& u, const std::vector<Leaf>& leaves) {
         all = v;
     }
     return all;
+}
+
+
+ModDescription description_of(const Unit& u, const std::vector<Leaf>& leaves) {
+    std::vector<std::string> paths;
+    for (const Leaf& leaf : leaves) {
+        const std::string name = lower(base_name(leaf.name));
+        if (!leaf.folder && std::count(leaf.name.begin(), leaf.name.end(), '/') <= kDeepestNote && is_manifest(name))
+            paths.push_back(leaf.name);
+    }
+    std::stable_sort(paths.begin(), paths.end(), [](const std::string& a, const std::string& b) {
+        return std::count(a.begin(), a.end(), '/') < std::count(b.begin(), b.end(), '/');
+    });
+    ModDescription found;
+    for (const std::string& path : paths) {
+        const std::string text = description_in(start_of(join(u.folder, path)));
+        if (text.empty()) continue;
+        if (!found.text.empty() && found.text != text) return {};
+        if (found.text.empty()) found = {text, path};
+    }
+    return found;
 }
 
 }

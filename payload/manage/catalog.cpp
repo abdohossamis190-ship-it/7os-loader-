@@ -144,6 +144,8 @@ void judge(Unit* u, const std::vector<Running>& running, const std::vector<conve
     if (u->key == kLooseKey) u->kind = Kind::Models, u->name.clear();
     look_at_models(u, models);
     u->version = version_of(*u, leaves);
+    const ModDescription description = description_of(*u, leaves);
+    u->description = description.text, u->description_source = description.source;
     if (u->kind == Kind::Other && !u->why && !any_code)
         for (const Leaf& l : leaves)
             if (!l.folder && rules_ends(l.name.c_str(), ".vilang")) u->kind = Kind::Language, u->modules.push_back(lower(base_of(l.name)));
@@ -173,6 +175,8 @@ bool judge_on_drive(Unit* u) {
     u->why = p.why, u->size = p.size, u->modules = p.modules, u->target = p.name;
     if (!p.why) u->name = p.name, u->kind = p.models ? Kind::Models : Kind::Code;
     u->version = version_of(*u, leaves);
+    const ModDescription description = description_of(*u, leaves);
+    u->description = description.text, u->description_source = description.source;
     return true;
 }
 

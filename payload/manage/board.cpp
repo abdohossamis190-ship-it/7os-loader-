@@ -32,7 +32,7 @@ std::string modules_json(const Unit& u) {
 std::string row_json(const Row& r) {
     const Unit& u = r.unit;
     return "{\"id\":" + std::to_string(u.id) + ",\"name\":" + quoted(u.name) + ",\"kind\":\"" + kind_name(u.kind) + "\",\"size\":" + std::to_string(u.size) + ",\"version\":" + quoted(u.version) +
-           ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") +
+           ",\"description\":" + quoted(u.description) + ",\"descriptionSource\":" + quoted(u.description_source) + ",\"descriptionVerified\":" + (u.description.empty() ? "0" : "1") + ",\"on\":" + (u.on ? "1" : "0") + ",\"live\":" + (u.live ? "1" : "0") + ",\"unzip\":" + (u.zip.empty() ? "0" : "1") + ",\"saved\":" + (u.saved ? "1" : "0") +
            ",\"have\":" + quoted(r.have) + ",\"target\":" + quoted(u.target) + ",\"folder\":" + quoted(u.folder) + ",\"files\":" + pieces_json(u) + ",\"modules\":" + modules_json(u) + ",\"moduleCount\":" + std::to_string(u.modules.size()) + ",\"origin\":" + quoted(u.home.empty() ? "console" : "usb") +
            ",\"why\":" + quoted(u.why ? u.why : "") + ",\"what\":" + quoted(u.what) +
            ",\"keysId\":" + quoted(r.keys_id) + ",\"keys\":" + quoted(r.keys) + ",\"asked\":" + quoted(r.asked) + "}";

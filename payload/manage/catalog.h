@@ -13,6 +13,7 @@ struct Unit {
     std::vector<std::string> modules;
     uint64_t size = 0;
     std::string version;
+    std::string description, description_source;
     Why why = nullptr;
     std::string what;
     std::string zip;
