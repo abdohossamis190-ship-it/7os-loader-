@@ -586,8 +586,8 @@ PATH = "payload/loader.c"
 s = open(PATH, encoding="utf-8").read()
 swap("static int mod_roots(const char* out[1]) {\\n    out[0] = MODS_HOME;\\n    return 1;\\n}\\n",
      "static int mod_roots(const char* out[1]) {\\n"
-     "    if (approve_gate(MODS_HOME, MODS_OFF, \\"/data/7osloader-approved.txt\\"))\\n"
-     "        notice(\\"7OSML: new mod turned off. Turn it on in the menu to approve it.\\");\\n"
+      "    if (approve_gate(MODS_HOME, MODS_OFF, \"/data/7osloader-approved.txt\"))\n"
+      "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
      "    out[0] = MODS_HOME;\\n"
      "    return 1;\\n"
      "}\\n")
