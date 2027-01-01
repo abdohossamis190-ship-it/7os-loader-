@@ -26,7 +26,7 @@ enum { PE_MACHINE = 4, PE_X64 = 0x8664, PE_AT = 0x3c };
 
 void rules_look(const char* folder, void* who, RulesFile told) {
     struct ModSet s = {0};
-    mods_add(&s, folder, 0, 0);
+    mods_add(&s, folder, 0);
     for (int i = 0; i < s.count; i++) {
         const char* const name = s.list[i].name;
         told(who, s.list[i].path, is_mod_file(name) ? RULES_CODE : need_machine(name) >= 0 ? RULES_SCRIPT : 0);
@@ -35,7 +35,7 @@ void rules_look(const char* folder, void* who, RulesFile told) {
 }
 void rules_needs(const char* const* folders, int count, void* who, RulesNeed told) {
     struct ModSet s = {0};
-    for (int i = 0; i < count; i++) mods_add(&s, folders[i], 0, 0);
+    for (int i = 0; i < count; i++) mods_add(&s, folders[i], 0);
     mods_needs(&s, who, told);
     mods_free(&s);
 }
