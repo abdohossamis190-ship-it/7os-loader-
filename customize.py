@@ -703,7 +703,7 @@ swap("    mods_gather(&s, roots, count);\n",
 open(PATH, "w", encoding="utf-8").write(s)
 print("Timings, import log and last working setup ready")
 
-# Diagnostics screen only. The searchable Mod Library duplicated the main catalogue.
+# Lightweight diagnostics screen only; mod discovery remains in the main catalogue.
 PAGE = "payload/screen/page.html"
 html = open(PAGE, encoding="utf-8").read()
 
