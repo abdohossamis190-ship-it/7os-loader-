@@ -16,7 +16,7 @@ constexpr uint32_t kPadUp = 0x1000, kPadRight = 0x2000, kPadDown = 0x4000, kPadL
 constexpr uint32_t kPadCircle = 0x20, kPadCross = 0x40, kPadL1 = 0x4, kPadR1 = 0x8;
 constexpr uint32_t kPadUse = kPadUp | kPadRight | kPadDown | kPadLeft | kPadCircle | kPadCross | kPadL1 | kPadR1;
 constexpr int kVisible = 8;
-constexpr uint32_t kBg = 0x0A101DFF, kPanel = 0x111B2BEE, kLine = 0x2A3C55FF;
+constexpr uint32_t kBg = 0x0A101DFF, kPanel = 0x111B2BEE;
 constexpr uint32_t kText = 0xF2F6FFFF, kQuiet = 0x9BAEC8FF, kAccent = 0x64DDF7FF, kSelected = 0x1D3850FF;
 
 struct PageRef { const char* id; const char* title; const char* about; const void* owner; bool general; };
