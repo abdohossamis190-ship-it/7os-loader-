@@ -286,7 +286,7 @@ void phone_screen_paint() {
     g_last = t;
     ui_pass_repeat(repeat_pass ? t.id : 0);
     ui_paint_begin();
-    const bool phone_target = repeat_pass && t.id && set_target(t.id);
+    const bool phone_target = t.id && set_target(t.id);
     if (phone_target) ++g_render_stats.render_success;
     else if (t.id && !vp_phone_view.panel) ++g_render_stats.render_failure;
     // Count failed render-target attempts, not just missing target IDs. A
