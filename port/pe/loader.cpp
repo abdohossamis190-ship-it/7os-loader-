@@ -142,7 +142,7 @@ static bool safe_package_plugin(const char* path, size_t size) {
             (part == 2 && path[start] == '.' && path[start + 1] == '.')) return false;
         start = i + 1;
     }
-    return ends_with(path, ".dll") || ends_with(path, ".asi");
+    return size >= 4 && (!strncasecmp(path + size - 4, ".dll", 4) || !strncasecmp(path + size - 4, ".asi", 4));
 }
 
 static void load_package(const char* folder) {
