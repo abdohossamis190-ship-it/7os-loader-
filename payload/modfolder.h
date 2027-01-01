@@ -261,10 +261,6 @@ static const char* mod_file_base(const char* path) {
     return slash ? slash + 1 : path;
 }
 
-static int mod_source_stat(int fd, const struct ModFile* f, struct stat* st) {
-    return fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_size < 0 ||
-        (uint64_t)st->st_size != f->size || !mod_source_same(&f->source_was, st);
-}
 static int mod_source_same(const struct stat* a, const struct stat* b) {
     /* Seconds-only timestamps can miss rapid USB edits. Compare sub-second mtime
        and ctime too, alongside identity and size, before accepting a read. */
@@ -274,6 +270,10 @@ static int mod_source_same(const struct stat* a, const struct stat* b) {
         a->st_mtim.tv_nsec == b->st_mtim.tv_nsec &&
         a->st_ctim.tv_sec == b->st_ctim.tv_sec &&
         a->st_ctim.tv_nsec == b->st_ctim.tv_nsec;
+}
+static int mod_source_stat(int fd, const struct ModFile* f, struct stat* st) {
+    return fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_size < 0 ||
+        (uint64_t)st->st_size != f->size || !mod_source_same(&f->source_was, st);
 }
 
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
