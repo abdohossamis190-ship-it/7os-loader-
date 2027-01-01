@@ -158,6 +158,14 @@ void judge(Unit* u, const std::vector<Running>& running, const std::vector<conve
     }
     if (u->key == kLooseKey) u->kind = Kind::Models, u->name.clear();
     look_at_models(u, models);
+    // Mirror VIModLoader's planner-first model recognition for installed packs.
+    // The converter is still used for actual model preparation and diagnostics,
+    // but an unreadable/missing optional index archive must not make an already
+    // installed model-only pack disappear from the manager.
+    if (u->kind != Kind::Code && u->modules.empty()) {
+        const Plan model_plan = plan_of(leaves, u->name.empty() ? "Modelos" : u->name);
+        apply_model_plan(u, model_plan);
+    }
     // Model-only packs have no executable module names. Give them a stable
     // installed target so the manager can match the USB entry to its installed
     // folder and expose the same On/Off control as code mods.
