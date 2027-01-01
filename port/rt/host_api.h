@@ -36,6 +36,7 @@ bool host_image(const char* path, float x, float y, float w, float h, uint32_t r
 int host_image_make(int id, const uint32_t* px, int w, int h);
 bool host_start_script(void (*main)(), bool runs_paused = false);
 void host_allow_pause();
+void host_own_page(bool open);
 void host_runs_paused();
 bool host_in_pause();
 bool host_borrow_turn(uint32_t (*real_ms)(), uint32_t ms, void (*work)(void*), void* user);
