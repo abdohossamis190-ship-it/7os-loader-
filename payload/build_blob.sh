@@ -14,12 +14,14 @@ rm -rf "$OUT"; mkdir -p "$OUT"; [ -n "${VP_GAME_DIR:-}" ] || rm -f "$VP/payload/
 
 FLAGS="--target=x86_64-unknown-freebsd -std=c++17 -O2 -fPIC -fvisibility=hidden -ffreestanding -fno-omit-frame-pointer \
  -ffile-prefix-map=$VP/= -fno-exceptions -fno-rtti -fno-stack-protector -fno-threadsafe-statics -fdeclspec -DVP_PS5 -Wno-ignored-attributes \
- -DVP_MOD_SOURCE=\"$MOD\" -I$VP/payload/blob/inc -I$VP/payload/blob -I$VP/port/rt -I$VP/host/core -I$VP/host/ui -I$GAME/template/ps5 -I$GAME -I$VP/game/common -I$VP/mods/template/SDK/inc -I$VP/tools/shim"
+ -I$VP/payload/blob/inc -I$VP/payload/blob -I$VP/port/rt -I$VP/host/core -I$VP/host/ui -I$GAME/template/ps5 -I$GAME -I$VP/game/common -I$VP/mods/template/SDK/inc -I$VP/tools/shim"
 
 [ -z "${PORT:-}" ] || FLAGS="$FLAGS -DVP_STACKS_OUTSIDE -DVP_HAS_WIN32"
+[ "${PORT:-}" != dll ] || FLAGS="$FLAGS -DVP_HAS_PE"
 for f in "$VP"/host/core/*.cpp "$VP"/host/ui/*.cpp "$VP"/payload/blob/*.cpp; do
   case "$f" in *test*|*lock_scan*) continue;; esac
-  $CLANG $FLAGS -c "$f" -o "$OUT/$(basename "${f%.cpp}").o"
+  mod=; case "$f" in */payload/blob/blob.cpp) mod="-DVP_MOD_SOURCE=\"$MOD\"";; esac
+  $CLANG $FLAGS ${mod:+"$mod"} -c "$f" -o "$OUT/$(basename "${f%.cpp}").o"
 done
 $CLANG --target=x86_64-unknown-freebsd -c "$VP/host/core/native_call_x64.S" -o "$OUT/native_call_x64.o"
 $CLANG --target=x86_64-unknown-freebsd -c "$VP/host/core/fiber_x64.S" -o "$OUT/fiber_x64.o"
