@@ -10,6 +10,7 @@
 #include "vectored.h"
 #include "vise_core.h"
 #include "win.h"
+#include "win_missing.h"
 #include "win_crt.h"
 #include "win_gdi.h"
 #include "win_sound.h"
@@ -33,7 +34,6 @@ Missing g_missing[kMissing];
 int g_missing_count;
 alignas(16) uint8_t g_stubs[kMissing][kStubSize];
 
-struct Failure { uint64_t value; uint32_t error; };
 constexpr uint64_t kNotImpl = 0x80004001u, kNtNotImpl = 0xc0000002u, kNoSecurity = 0x80090029u, kMinusOne = ~0ull;
 constexpr uint32_t kErrNotImpl = 120, kNoSocketCall = 10045, kNoWave = 8, kNoErrno = 40;
 bool begins(const char* s, const char* with) { return s && with && !strncasecmp(s, with, strlen(with)); }
@@ -501,7 +501,7 @@ void* find_row(const Table& t, const char* name) {
 
 template <typename Fn>
 void* each_windows(Fn fn) {
-    static const Table* const kTables[] = {undname_table(), ansi_table(), format_table(), resource_table(), small_table(), once_table(), fiber_table(), sync_table(), file_table(), module_table(), kernel_table(),
+    static const Table* const kTables[] = {missing_table(), undname_table(), ansi_table(), format_table(), resource_table(), small_table(), once_table(), fiber_table(), sync_table(), file_table(), module_table(), kernel_table(),
                                            except_table(), vectored_table(), crt_table(), misc_table(), text_table(),
                                            window_table(), input_table(), gdi_table(), gdiplus_table(), gdiplus_text_table(),
                                            path_table(), shell_table(), stdio_table(), crt_text_table(), crt_file_table(), crt_time_table(), locale_table(), ini_table(), map_table(), hash_table(), sound_table(), xaudio_table(), com_table(), audio_table(), env_table(), outside_table(), absent_table()};
