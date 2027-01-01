@@ -412,7 +412,10 @@ bool init(Plugin& p) {
     return true;
 }
 void run() {
-    if (!thread_enter(thread_game())) return logf("[vise] no arranca: no se puede poner gs:");
+    if (!thread_enter(thread_game())) {
+        g_start_requested = false;
+        return logf("[vise] no arranca: no se puede poner gs:");
+    }
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
     for (int i = 0; i < g_plugin_count; i++) {
         Plugin& p = g_plugins[i];
@@ -443,7 +446,10 @@ constexpr uint32_t kFirstStatus = 24;
 int core_status(CoreStatus* out) {
     if (!out || out->size < kFirstStatus) return 0;
     CoreStatus now{out->size < sizeof now ? out->size : static_cast<uint32_t>(sizeof now), kActive, 0, 0, pc_base(), g_frames, g_watching, 0};
-    for (int i = 0; i < g_plugin_count; i++) (alive(&g_plugins[i]) ? now.loaded : now.failed)++;
+    for (int i = 0; i < g_plugin_count; i++) {
+        if (g_plugins[i].state == State::Running) now.loaded++;
+        else if (g_plugins[i].state == State::Stopped) now.failed++;
+    }
     memcpy(out, &now, now.size);
     return 1;
 }
