@@ -262,7 +262,7 @@ static void mods_dll(struct ModSet* s, struct ModFile* f) {
     if (stable) stable = !mod_source_stat(fd, f, &after) && mod_source_same(&before, &after);
     if (fd >= 0) close(fd);
     const uint32_t room = stable && got == want ? dll_size(head, got) : 0;
-    if (!room) { printf("mods: %s changed or is not a readable 64-bit PE mod\\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
+    if (!room) { printf("mods: %s changed or is not a readable 64-bit PE mod\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
     f->where = room > VP_DLL_APART ? MOD_BIG_DLL : MOD_KEEP;
     if (f->where == MOD_KEEP) s->dll_room += room;
     s->mods++;
