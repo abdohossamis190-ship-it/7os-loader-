@@ -214,6 +214,8 @@ Why install(const Unit& u, bool replace, std::string* what) {
         const std::vector<Unit> now = inside.empty() ? rivals(plan.name, plan.modules) : std::vector<Unit>();
         if (!now.empty() && !replace) return "exists";
         stage_is("finalizing");
+        // Close the race with a stop request arriving just before the boundary above.
+        if (g->meter.stop) return "stopped";
         return place(plan, inside, now, g->folders, n);
     });
 }
