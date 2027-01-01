@@ -5,7 +5,7 @@ loader = (root / "port/pe/loader.cpp").read_text(encoding="utf-8")
 board = (root / "payload/manage/board.cpp").read_text(encoding="utf-8")
 
 start = loader.index("static void inventory_folder(")
-end = loader.index("\nvoid load_vise()", start)
+end = loader.index("\\nvoid load_vise()", start)
 inventory = loader[start:end]
 
 assert 'inventory_folder("plugins", &count, &bytes);' in inventory
@@ -19,13 +19,14 @@ for forbidden in ("load(", "load_plugin(", "load_package(", "module_add(", "fold
     assert forbidden not in inventory, f"inventory must remain read-only: found {forbidden}"
 
 vise = loader[end:]
-assert vise.index("log_plugin_inventory();") < vise.index('next_dll("plugins/"'), (
+assert vise.index("log_plugin_inventory();") < vise.index('next_dll("plugins/'), (
     "inventory should run before the existing VISE plugin loading pass"
 )
 assert 'start(), load_plugin(c);' in vise, "existing plugin loading must remain enabled"
 assert 'start(), load_package(folder);' in vise, "existing package plugin loading must remain enabled"
 
-for field in ('"description"', '"descriptionSource"', '"descriptionVerified"', '"modules"', '"moduleCount"'):
+# board.cpp emits JSON keys inside escaped C++ string literals.
+for field in (r'\"description\"', r'\"descriptionSource\"', r'\"descriptionVerified\"', r'\"modules\"', r'\"moduleCount\"'):
     assert field in board, f"mod inventory API field missing: {field}"
 
 print("Loader diagnostics and metadata contracts passed")
