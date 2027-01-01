@@ -73,4 +73,12 @@ assert "g->drives_seen = drives.bits;" in manager
 assert "for (const std::string& home : drives.homes)" in manager
 assert "look_at_mods(drives);" in manager and "look_at_usb(drives);" in manager
 
+# Catalog grouping should classify each directory entry with one lstat call.
+catalog = (root / "payload/manage/catalog.cpp").read_text(encoding="utf-8")
+group_start = catalog.index("void group(")
+group_end = catalog.index("\nbool in_unit(", group_start)
+grouping = catalog[group_start:group_end]
+assert grouping.count("lstat(path.c_str(), &st)") == 1, "catalog grouping should stat each entry once"
+assert "is_real_folder(path)" not in grouping, "catalog grouping must not repeat the directory-entry stat"
+
 print("Loader diagnostics and metadata contracts passed")

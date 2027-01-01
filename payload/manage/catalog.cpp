@@ -65,9 +65,10 @@ void group(const std::string& root, const std::string& inner, std::vector<Unit>*
     std::vector<Entry> left;
     for (const std::string& name : names) {
         const std::string path = join(folder, name);
-        const bool is_folder = is_real_folder(path);
         struct stat st;
-        if (!is_folder && (lstat(path.c_str(), &st) || !S_ISREG(st.st_mode))) continue;
+        if (lstat(path.c_str(), &st)) continue;
+        const bool is_folder = S_ISDIR(st.st_mode);
+        if (!is_folder && !S_ISREG(st.st_mode)) continue;
         if (!is_folder && rules_is_code(name.c_str())) groups[lower(stem_of(name))].code.push_back(name);
         else left.push_back({name, is_folder});
     }
