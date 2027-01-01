@@ -89,6 +89,7 @@ const Table* outside_table();
 const Table* ansi_table();
 bool ansi_same(const char* name, char wide[64]);
 const Table* format_table();
+const Table* resource_table();
 const Table* small_table();
 const Table* crt_table();
 const Table* misc_table();
