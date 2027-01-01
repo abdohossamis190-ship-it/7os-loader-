@@ -67,6 +67,8 @@ void thread_paints();
 bool thread_pause(bool (*ready)(void*), void* user, uint32_t ms);
 bool thread_visit(uint32_t wait_ms, void (*work)(void*), void* user);
 bool thread_wait(bool (*ready)(void*), void* user, uint32_t ms);
+void threads_clear_slot(uint32_t slot);
+void fls_thread_ends(Thread* t);
 
 }
 }
