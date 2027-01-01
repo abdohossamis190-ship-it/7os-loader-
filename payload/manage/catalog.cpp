@@ -261,9 +261,8 @@ void mark_needs(std::vector<Unit>* units, const std::vector<std::string>& folder
 }
 
 std::vector<Unit> units_on_drive(const std::string& home, const std::string& mods) {
-    // The USB catalogue is intentionally restricted to:
-    // <USB> / 7osloader / mods
-    // Never inspect the USB root or sibling folders.
+    // Match VIModLoader's USB layout: <USB>/GTAVI-MODS is the catalogue root.
+    // The group walker handles its root files and the nested mods/ directory.
     std::vector<Unit> out;
     const std::string root = join(home, mods);
     std::vector<Unit> found;
