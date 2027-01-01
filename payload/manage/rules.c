@@ -47,13 +47,24 @@ int rules_ends(const char* name, const char* end) { return name_ends(name, end);
 
 int rules_runs_here(const char* path) {
     uint8_t head[4096];
+    struct stat st;
     const int fd = open(path, O_RDONLY | O_NOFOLLOW);
-    const ssize_t n = fd >= 0 ? read(fd, head, sizeof head) : -1;
+    if (fd < 0) return 0;
+    int bad = fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size < 0;
+    size_t got = 0;
+    while (!bad && got < sizeof head) {
+        const ssize_t n = read(fd, head + got, sizeof head - got);
+        if (n < 0 && errno == EINTR) continue;
+        if (n < 0) bad = 1;
+        else if (!n) break;
+        else got += (size_t)n;
+    }
+    close(fd);
     uint32_t at = 0;
     uint16_t machine = 0;
-    if (fd >= 0) close(fd);
-    if (n <= 0 || !dll_size(head, (size_t)n)) return 0;
+    if (bad || !got || !dll_size(head, got, (uint64_t)st.st_size)) return 0;
     memcpy(&at, head + PE_AT, sizeof at);
+    if ((uint64_t)at + PE_MACHINE + sizeof machine > got) return 0;
     memcpy(&machine, head + at + PE_MACHINE, sizeof machine);
     return machine == PE_X64;
 }
