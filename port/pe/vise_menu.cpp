@@ -28,7 +28,6 @@ uint32_t g_version;
 bool g_open;
 bool g_row_registered;
 bool g_page_running;
-bool g_page_requested;
 
 bool plain(unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '-' || c == '.'; }
 bool clean_id(const char* from, char (&out)[kMenuId]) {
@@ -294,7 +293,16 @@ bool menu_put(Handle h, double value) {
 }
 void menu_shown(bool open) { g_open = open; }
 
-void open_settings_page() { __atomic_store_n(&g_page_requested, true, __ATOMIC_RELEASE); }
+void open_settings_page() {
+    // The selection callback runs while the game's pause menu is active.
+    // The regular VISE runner is suspended during pause, so deferring this
+    // request to vise_menu_frame() means it can never launch the page.
+    if (__atomic_exchange_n(&g_page_running, true, __ATOMIC_ACQ_REL)) return;
+    if (!host_start_script(&vise_settings_page_run, true)) {
+        __atomic_store_n(&g_page_running, false, __ATOMIC_RELEASE);
+        logf("[vise] settings page could not start in pause context");
+    }
+}
 constexpr RowWords kSettingsRow = {"PREFAB_List_Item_7OSVise", "PM_INDX_SET", "7OS_VISE_Settings_Open"};
 
 const Table* vise_menu_table() { return &kTable; }
@@ -304,13 +312,6 @@ void vise_menu_frame() {
         g_row_registered = true;
     }
     pc_menu_frame();
-    if (__atomic_exchange_n(&g_page_requested, false, __ATOMIC_ACQ_REL) && !__atomic_load_n(&g_page_running, __ATOMIC_ACQUIRE)) {
-        __atomic_store_n(&g_page_running, true, __ATOMIC_RELEASE);
-        if (!host_start_script(&vise_settings_page_run)) {
-            __atomic_store_n(&g_page_running, false, __ATOMIC_RELEASE);
-            logf("[vise] settings page could not start");
-        }
-    }
     while (MenuRow* const r = next_due()) {
         r->due--;
         const MenuRow now = *r;
