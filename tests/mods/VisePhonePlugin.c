@@ -12,13 +12,17 @@ void* memset(void* destination, int value, size_t size) {
 }
 
 
-#define PHONE_APP_ID 0x70000021u
+#define PHONE_APP_ID_A 0x70000021u
+#define PHONE_APP_ID_B 0x70000022u
 
 static SevenOSVisePhoneApiV1 g_phone;
 static uint8_t g_icon[128u * 128u * 4u];
+static uint8_t g_icon_b[128u * 128u * 4u];
 static uint64_t g_icon_key;
+static uint64_t g_icon_key_b;
 static uint32_t g_layer;
 static int g_registered;
+static int g_registered_b;
 static int g_app_active;
 static int g_left_home;
 
@@ -40,18 +44,37 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
                 g_icon[at + 3u] = 255u;
             }
         }
-        // Keep the first successfully-created icon key. If app registration
-        // temporarily fails, retry app_add with the same key instead of
-        // consuming another slot in the fixed phone icon atlas every tick.
         if (!g_icon_key &&
             (g_phone.icon_add(g_icon, &g_icon_key) != VISE_OK || !g_icon_key))
             return;
-        if (g_phone.app_add(PHONE_APP_ID, g_icon_key) != VISE_OK) return;
+        if (g_phone.app_add(PHONE_APP_ID_A, g_icon_key) != VISE_OK) return;
         g_registered = 1;
+    }
+    if (!g_registered_b) {
+        for (uint32_t y = 0; y < 128u; ++y) {
+            for (uint32_t x = 0; x < 128u; ++x) {
+                const uint32_t at = (y * 128u + x) * 4u;
+                g_icon_b[at + 0u] = 220u;
+                g_icon_b[at + 1u] = (uint8_t)(32u + y);
+                g_icon_b[at + 2u] = (uint8_t)(48u + x);
+                g_icon_b[at + 3u] = 255u;
+            }
+        }
+        if (!g_icon_key_b &&
+            (g_phone.icon_add(g_icon_b, &g_icon_key_b) != VISE_OK || !g_icon_key_b))
+            return;
+        if (g_phone.app_add(PHONE_APP_ID_B, g_icon_key_b) != VISE_OK) return;
+        g_registered_b = 1;
     }
 
     int32_t launched = 0;
-    if (g_phone.app_poll(PHONE_APP_ID, &launched) == VISE_OK && launched) {
+    const char* app_title = 0;
+    if (g_phone.app_poll(PHONE_APP_ID_A, &launched) == VISE_OK && launched) {
+        app_title = "VISE APP A";
+    } else if (g_phone.app_poll(PHONE_APP_ID_B, &launched) == VISE_OK && launched) {
+        app_title = "VISE APP B";
+    }
+    if (app_title) {
         int32_t layer = 0;
         if (g_phone.layer_begin((int32_t)g_layer, &layer) == VISE_OK) {
             const int32_t layer_id = layer;
@@ -61,9 +84,9 @@ static void VISE_CALL phone_tick(void* user, double dt_seconds) {
                 drawn = 0;
             if (drawn && g_phone.draw_rect(0.08f, 0.12f, 0.84f, 0.20f, 0xFF2464DCu) != VISE_OK)
                 drawn = 0;
-            if (drawn && g_phone.draw_text("VISE API is running", 0.50f, 0.19f, 0.055f, 0xFFFFFFFFu, 1) != VISE_OK)
+            if (drawn && g_phone.draw_text(app_title, 0.50f, 0.19f, 0.055f, 0xFFFFFFFFu, 1) != VISE_OK)
                 drawn = 0;
-            if (drawn && g_phone.draw_text("PS5 phone bridge test", 0.50f, 0.52f, 0.040f, 0xFFE6EDF3u, 1) != VISE_OK)
+            if (drawn && g_phone.draw_text("Independent app launch test", 0.50f, 0.52f, 0.040f, 0xFFE6EDF3u, 1) != VISE_OK)
                 drawn = 0;
             g_phone.layer_end();
             if (drawn && g_phone.screen_show(layer_id) == VISE_OK) {
