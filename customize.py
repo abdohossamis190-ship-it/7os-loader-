@@ -584,11 +584,13 @@ with open("payload/usbsync.h", "a", encoding="utf-8") as f:
     f.write(SAFETY)
 PATH = "payload/loader.c"
 s = open(PATH, encoding="utf-8").read()
-swap("    int n = 0;\n    out[n++] = MODS_HOME;\n",
-     "    int n = 0;\n"
-     "    if (approve_gate(MODS_HOME, MODS_OFF, \"/data/7osloader-approved.txt\"))\n"
-     "        notice(\"7OSML: new mod turned off. Turn it on in the menu to approve it.\");\n"
-     "    out[n++] = MODS_HOME;\n")
+swap("static int mod_roots(const char* out[1]) {\\n    out[0] = MODS_HOME;\\n    return 1;\\n}\\n",
+     "static int mod_roots(const char* out[1]) {\\n"
+     "    if (approve_gate(MODS_HOME, MODS_OFF, \\"/data/7osloader-approved.txt\\"))\\n"
+     "        notice(\\"7OSML: new mod turned off. Turn it on in the menu to approve it.\\");\\n"
+     "    out[0] = MODS_HOME;\\n"
+     "    return 1;\\n"
+     "}\\n")
 # USB discovery no longer copies files; no sync_usb hook is installed here.
 open(PATH, "w", encoding="utf-8").write(s)
 print("Approval and backup ready")
