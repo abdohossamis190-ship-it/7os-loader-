@@ -395,7 +395,6 @@ void on_peek(NativeCtx* ctx, uint64_t) {
         snprintf(line, sizeof line, "movil: selection not mapped focus=%u item=%u event=%u", focused, param, event);
         g_log(line);
     }
-    store(g_select, true);
 }
 
 bool start() {
