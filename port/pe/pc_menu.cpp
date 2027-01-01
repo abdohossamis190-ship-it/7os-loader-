@@ -52,6 +52,14 @@ uint64_t mark_of(const uint8_t* p, uint32_t n) {
 
 uint32_t rows_wanted() { return __atomic_load_n(&g_mod_rows, __ATOMIC_ACQUIRE) | (g_chosen ? kOwnRow : 0); }
 
+void tell_text(const char* field, const char* value) {
+    static int told;
+    if (told < 40) {
+        ++told;
+        logf("[menu] layout field %s = %s", field, value);
+    }
+}
+
 uint8_t* rows_put(const void* data, uint32_t size, uint32_t rows, uint32_t* made) {
     uint8_t* last = nullptr;
     for (int i = 0; i <= kModRows; i++) {
@@ -60,7 +68,7 @@ uint8_t* rows_put(const void* data, uint32_t size, uint32_t rows, uint32_t* made
         const size_t room = row_room(size);
         uint8_t* const out = static_cast<uint8_t*>(malloc(room));
         const RowWords& words = slot == kModRows ? g_row : kModWords[slot];
-        const RowAdd result = out ? row_add(data, size, words, out, room, made) : RowAdd::NoRoom;
+        const RowAdd result = out ? row_add(data, size, words, out, room, made, &tell_text) : RowAdd::NoRoom;
         free(last);
         last = nullptr;
         if (result != RowAdd::Done) return free(out), nullptr;
@@ -130,7 +138,17 @@ void mod_layout(void* p) {
     g_given = a.data;
     a.result = reinterpret_cast<PcLayout>(g_image + kPcLayout)(a.reader, 0, a.data, a.size, a.name, a.extra);
 }
+void tell_layout(const void* data, uint32_t size) {
+    constexpr int kFirst = 12, kMost = 80;
+    static int seen, told;
+    const uint32_t kind = first_word(data);
+    if ((__atomic_fetch_add(&seen, 1, __ATOMIC_RELAXED) >= kFirst && kind != kBinary) ||
+        __atomic_fetch_add(&told, 1, __ATOMIC_RELAXED) >= kMost) return;
+    logf("[menu] layout observed: type=%08x bytes=%u", kind, size);
+}
+
 uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* name, uint64_t extra) {
+    if (data && size > sizeof kBinary) tell_layout(data, size);
     if (data && size > sizeof kBinary && changed(kPcLayout) && first_word(data) == kBinary) {
         Layout a = {reader, data, size, name, extra, 0};
         if (thread_visit(kLongMs, &mod_layout, &a)) return a.result;
@@ -191,6 +209,10 @@ void pc_menu_install(uint64_t image) {
     g_image = image;
     g_asked = g_on = false;
     g_given = nullptr;
+    g_row = {};
+    g_chosen = nullptr;
+    g_row_event = 0;
+    g_row_busy = false;
     g_listed = 0;
     g_mod_rows = 0;
     g_picked = 0;
