@@ -242,7 +242,7 @@ Why obey(const Order& order, std::string* what) {
     }
     if (order.verb == Verb::Reset) return with_mods(false, [&] { return set_aside(u, g->saves, g->aside); });
     if (u.kind == Kind::Archive || u.on == (order.verb == Verb::On)) return u.kind == Kind::Archive ? "gone" : nullptr;
-    return with_mods(false, [&] { return switch_unit(u, g->folders); });
+    return with_mods(false, [&] { return switch_unit(u, g->folders, what); });
 }
 
 void work_on(const Order& order) {
