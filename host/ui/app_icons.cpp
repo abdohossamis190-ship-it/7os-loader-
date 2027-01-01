@@ -112,6 +112,20 @@ void write() {
     if (!g_usable) return g_shown ? give_back() : void();
     surface_without(g_tex, true);
     uint8_t* const now = find_pixels();
+    // Texture lookup can become invalid between the frame-level availability
+    // check and this write (for example while the game rebuilds its atlas).
+    // Never dereference a missing texture; release our surface suppression
+    // and retry on a later frame instead.
+    if (!now) {
+        __atomic_store_n(&g_usable, false, __ATOMIC_RELEASE);
+        if (g_shown) give_back();
+        else surface_without(g_tex, false);
+        if (!g_sheet_reported) {
+            if (g_log) g_log("iconos: atlas desaparecio durante la escritura; reintentando");
+            g_sheet_reported = true;
+        }
+        return;
+    }
     const bool kept = now == g_pixels && !memcmp(now, g_sheet, kBlock);
     if (kept && !g_changed) return;
     if (!kept) memcpy(g_kept, now, kSheetBytes);
@@ -129,7 +143,7 @@ void app_icons_install(const PictureGame& game, SpriteTex sheet, void (*log)(con
 void app_icons_memory(void* (*take)(size_t), void (*give)(void*)) { g_take = take, g_give = give; }
 
 uint64_t app_icon_add(const uint8_t blocks[kAppIconBytes]) {
-    if (!g_game.store || !g_game.txd || !g_take || g_count == kAppIconMost) return 0;
+    if (!blocks || !g_game.store || !g_game.txd || !g_take || g_count == kAppIconMost) return 0;
     if (!g_sheet) {
         uint8_t* const both = static_cast<uint8_t*>(g_take(2 * kSheetBytes));
         if (!both) return 0;
@@ -189,6 +203,10 @@ void app_icons_frame(bool phone_out) {
 AppIconStats app_icons_stats() { return g_stats; }
 
 void app_icons_reset() {
+    // Restore the game's atlas before releasing our saved original pixels.
+    // give_back() only writes them when the live texture still matches the
+    // buffer we replaced, so a game-owned replacement is left untouched.
+    if (g_shown) give_back();
     if (g_sheet && g_give) g_give(g_sheet);
     g_sheet = g_kept = g_pixels = nullptr;
     g_game = PictureGame{};
