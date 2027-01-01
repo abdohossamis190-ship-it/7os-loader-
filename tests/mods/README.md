@@ -3,7 +3,7 @@
 This test pack contains two Windows PE DLLs that must be installed together:
 
 ```text
-/data/7osloader/mods/
+/data/GTAVI-MODS/mods/
   TestModA/
     TestModA.dll
   TestModB/
