@@ -91,6 +91,7 @@ bool ansi_same(const char* name, char wide[64]);
 const Table* format_table();
 const Table* fiber_table();
 const Table* once_table();
+const Table* undname_table();
 const Table* resource_table();
 const Table* small_table();
 const Table* crt_table();
