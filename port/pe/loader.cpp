@@ -34,7 +34,6 @@ const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
-bool g_loose_vise;
 uint8_t g_vise_core_base;
 uint8_t g_vise_menu_base;
 
@@ -115,7 +114,6 @@ static bool load_mod(const Candidate& c) {
     const int at = g_count;
     if (!load(c)) return false;
     if (image_export(g_images[at], "vise_plugin_init") && !also_plugin(c.name)) {
-        g_loose_vise = true;
         const char* const name = strrchr(g_paths[at], '\\');
         vise_add(&g_images[at], name ? name + 1 : g_paths[at]);
     }
