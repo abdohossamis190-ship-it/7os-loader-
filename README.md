@@ -1,7 +1,11 @@
 # 7OS Loader
 
-<p align="center">Runs PC mods for GTA VI on PS5, <b>as they are</b>.<br>
-<a href="release/7OSLoader-beta-0.36.2.elf">Download beta 0.36.2</a> · <a href="README.es.md">Español</a> · <a href="#buttons">Buttons</a> · <a href="../../issues/new?template=log.yml">Send your log</a> · <a href="#your-feedback-matters">Give feedback</a> · <a href="https://ko-fi.com/flashierpeak">Ko-fi</a></p>
+**A 7OS-branded PS5 loader built on the VIModLoader beta 0.36.2 foundation.**
+
+This branch uses VIModLoader as its loader and VISE compatibility foundation. 7OS-specific interface and management features are being ported selectively on top of it. The port is in progress: a successful source change or CI build does not by itself establish that a mod works on-console.
+
+> [!WARNING]
+> This project is experimental. Back up saves before testing, use mods offline, and do not use this project with GTA Online. Features must be verified on the target game and firmware versions before being described as supported.
 
 **The goal of this project is to run every PC mod for GTA VI on PS5**, using the original `.asi` and `.dll` files, without rewriting or recompiling them. We are not there yet: this is a beta, and not all mods work. The ones we support today are [listed below](#supported-mods).
 
