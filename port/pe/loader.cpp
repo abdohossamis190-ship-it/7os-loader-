@@ -19,7 +19,7 @@ namespace vp {
 namespace pe {
 namespace {
 
-constexpr int kDlls = 16;
+constexpr int kDlls = 32;
 constexpr uint32_t kProcessAttach = 1, kPage = 0x1000;
 #ifndef VP_DLL_ROOM
 #define VP_DLL_ROOM 0x180000
@@ -32,6 +32,7 @@ char g_paths[kDlls][kVfsName + 8];
 const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "gdiplus.dll", "winmm.dll", "ucrtbase.dll", "xinput1_4.dll", "bcrypt.dll",
                                  "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll", "ole32.dll", "mmdevapi.dll", "7osmodapi.dll"};
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
+static_assert(kDlls + kWindowsCount + 4 <= kModules, "module registry must fit the game, host, Windows shims, and all mods");
 uint8_t g_bases[1 + kWindowsCount];
 int g_count;
 uint8_t g_vise_core_base;
