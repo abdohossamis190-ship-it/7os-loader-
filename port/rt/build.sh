@@ -22,7 +22,7 @@ far_cc() {
 
 port_finish() {
   port_cc "$VP/port/rt/rt.cpp" p_rt -fno-builtin
-  for f in vfs vfs_disk folders gamestore libc libc_files; do port_cc "$VP/port/rt/$f.cpp" "p_$f" -fno-builtin; done
+  for f in vfs vfs_disk fresh folders gamestore libc libc_files; do port_cc "$VP/port/rt/$f.cpp" "p_$f" -fno-builtin; done
   port_cc "$VP/port/rt/bigmem.cpp" p_bigmem -fno-builtin -I"$GAME"
   for f in cxx cxx_threads; do port_cc "$VP/port/rt/$f.cpp" "p_$f"; done
   port_cc "$VP/port/rt/pause_row.cpp" p_pause_row
