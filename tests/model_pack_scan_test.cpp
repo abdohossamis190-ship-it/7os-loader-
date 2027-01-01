@@ -1,5 +1,6 @@
 #include "payload/convert/find.h"
 #include "payload/manage/catalog.h"
+#include "payload/modloose.h"
 
 #include <algorithm>
 #include <cassert>
@@ -63,10 +64,30 @@ static void write_index_zip(const fs::path& path, const std::string& index) {
 }
 
 int main() {
+    assert(loose_prepared_model_name("vehicle.pft"));
+    assert(loose_prepared_model_name("vehicle.PFT"));
+    assert(!loose_prepared_model_name("vehicle.pftx"));
+    assert(!loose_prepared_model_name(nullptr));
+
     char temp[] = "/tmp/7os-model-pack-XXXXXX";
     char* made = mkdtemp(temp);
     assert(made);
     const fs::path root(made);
+    const fs::path prepared_resource = root / "vehicle.pft";
+    {
+        std::ofstream out(prepared_resource, std::ios::binary);
+        const uint32_t header[4] = {0x38435352u, 0x1F62u, 16u, 0u};
+        const char body[16] = {};
+        out.write(reinterpret_cast<const char*>(header), sizeof header);
+        out.write(body, sizeof body);
+        out.close();
+        assert(out.good());
+    }
+    const uint64_t prepared_size = fs::file_size(prepared_resource);
+    assert(loose_prepared_model_file("vehicle.pft", prepared_resource.c_str(), prepared_size));
+    assert(!loose_prepared_model_file("vehicle.pftx", prepared_resource.c_str(), prepared_size));
+    assert(!loose_prepared_model_file("vehicle.pft", prepared_resource.c_str(), prepared_size - 1));
+
     const fs::path outside = root / "outside";
     fs::create_directories(root / ".part1");
     fs::create_directories(root / ".part2");

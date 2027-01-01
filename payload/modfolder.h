@@ -213,7 +213,7 @@ static int is_mod_folder(const char* path) {
     return found;
 }
 
-static void mods_add(struct ModSet* s, const char* folder) {
+static void mods_add(struct ModSet* s, const char* folder, int prepared) {
     int n = 0;
     char** const names = folder_names(folder, &n);
     if (n < 0) { s->skipped++; return; }
@@ -233,9 +233,16 @@ static void mods_add(struct ModSet* s, const char* folder) {
         } else if (is_picture(names[i]) || is_useless(names[i])) {
             if (name_ends(names[i], ".zip") || name_ends(names[i], ".rar") || name_ends(names[i], ".7z")) printf("mods: %s hay que descomprimirlo\n", names[i]);
             if (is_pc_tool(names[i])) printf("mods: %s es del PC, aqui sobra: no se carga\n", names[i]);
-        } else if (S_ISREG(st.st_mode) && is_dll_name(names[i])) {
-            /* A loose root-level file is accepted only when it is a mod DLL/ASI. */
-            snprintf(name, sizeof name, "mods/%s", names[i]);
+        } else if (S_ISREG(st.st_mode) &&
+                   (is_dll_name(names[i]) ||
+                    (prepared && loose_prepared_model_file(names[i], path, (uint64_t)st.st_size)))) {
+            /* Ordinary mods may expose only root-level DLL/ASI files. The
+               converter's private output folder is different: validated
+               RSC8 .pft resources must reach mods_loose() for game mounting. */
+            if (prepared && loose_prepared_model_name(names[i]))
+                snprintf(name, sizeof name, "%s", names[i]);
+            else
+                snprintf(name, sizeof name, "mods/%s", names[i]);
             mods_note(s, path, name, &st);
         } else {
             /* Ignore unrelated root files; put a mod's data/config files inside its own folder. */
@@ -457,7 +464,7 @@ static void mods_loose(struct ModSet* s) {
 
 static void mods_add_ours(struct ModSet* s, const char* folder) {
     const int before = s->count;
-    mods_add(s, folder);
+    mods_add(s, folder, 1);
     for (int i = before; i < s->count; i++) s->list[i].ours = 1;
 }
 

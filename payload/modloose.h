@@ -1,4 +1,10 @@
 #pragma once
+#include <fcntl.h>
+#include <stdint.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+
 #include "../port/rt/loose_list.h"
 
 #ifndef LOOSE_FILE
@@ -14,5 +20,14 @@ static int loose_head(const char* path, uint64_t size, struct LooseHead* h) {
     const int whole = fd >= 0 && read(fd, h, sizeof *h) == (ssize_t)sizeof *h;
     if (fd >= 0) close(fd);
     return whole && !memcmp(&h->magic, "RSC8", 4) && size == sizeof *h + (uint64_t)(h->system & 0x7ffffff0u) + (h->graphics & ~0xfu);
+}
+static int loose_prepared_model_name(const char* name) {
+    if (!name) return 0;
+    const char* const dot = strrchr(name, '.');
+    return dot && !strcasecmp(dot, ".pft");
+}
+static int loose_prepared_model_file(const char* name, const char* path, uint64_t size) {
+    struct LooseHead h;
+    return loose_prepared_model_name(name) && path && loose_head(path, size, &h);
 }
 static const char* loose_base(const char* path) { const char* const at = strrchr(path, '/'); return at ? at + 1 : path; }

@@ -23,7 +23,7 @@ static void mods_gather(struct ModSet* s, const char* const* roots, int count) {
     add_converted(s, 0);
     for (int i = 0; i < count; i++) {
         if (i) printf("mods: tambien en %s\n", roots[i]);
-        mods_add(s, roots[i]);
+        mods_add(s, roots[i], 0);
     }
     add_converted(s, 1);
     mods_share(s);
