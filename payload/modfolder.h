@@ -383,9 +383,20 @@ static void mods_index(struct ModSet* s) {
         struct ModFile* const f = &s->list[i];
         if (f->where != MOD_DISK && f->where != MOD_BIG_DLL) continue;
         disk_rows()[row] = (struct VpDiskFile){.size = f->size, .time = f->time, .name = at, .flags = (f->where == MOD_BIG_DLL ? VP_DISK_DLL : 0) | (f->game ? VP_DISK_GAME : 0)};
-        struct DiskSource* const from = &g_disk.from[row++];
-        from->path = strdup(f->path), from->view = f->view, f->view = (struct DiskView){0};
-        memcpy(names + at, f->name, strlen(f->name) + 1), at += (uint32_t)strlen(f->name) + 1;
+        struct DiskSource* const from = &g_disk.from[row];
+        from->path = strdup(f->path);
+        if (!from->path) {
+            /* Never leave a NULL path in the index: disk_read treats NULL as a
+               packed-file source. Roll back the whole index on allocation failure. */
+            printf("mods: sin memoria para la ruta de %s\\n", f->name);
+            disk_clear();
+            s->skipped += (int)count;
+            return;
+        }
+        from->view = f->view, f->view = (struct DiskView){0};
+        row++;
+        const size_t name_len = strlen(f->name) + 1;
+        memcpy(names + at, f->name, name_len), at += (uint32_t)name_len;
     }
     s->on_disk = (int)count;
 }
