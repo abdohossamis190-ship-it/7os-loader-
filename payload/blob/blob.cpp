@@ -355,7 +355,7 @@ bool picture_there(uint64_t name) {
 void lend_pictures() {
     if (!VP_PICTURE_ASK_0) return;
     static const vp::ui::PictureGame pictures = {{VP_PICTURE_ASK_0, VP_PICTURE_ASK_1}, VP_PICTURE_SLOTS,
-        {{VP_LOGO_COUNT, VP_LOGO_BUCKETS, VP_LOGO_ENTRIES, VP_LOGO_STRIDE, VP_LOGO_POOL}, *(void* (**)(size_t))VP_SLOT_malloc, &can_write}, &vp::phone_icon_used, &picture_there};
+        {{VP_LOGO_COUNT, VP_LOGO_BUCKETS, VP_LOGO_ENTRIES, VP_LOGO_STRIDE, VP_LOGO_POOL}, *(void* (**)(size_t))VP_SLOT_malloc, &can_write}, nullptr, &picture_there};
     vp::ui::app_icons_install(pictures, &logLine);
     g_head.picture_ask[0] = (uint64_t)&vp_picture_ask_0, g_head.picture_ask[1] = (uint64_t)&vp_picture_ask_1;
 }
@@ -408,7 +408,7 @@ void start_ui() {
     vp::pad_set_state({(const volatile uint32_t*)VP_PAD_BUTTONS, (const volatile uint8_t*)VP_PAD_CONNECTED});
     vp::keys_set_touch((const volatile uint8_t*)VP_PAD_TOUCH);
     vp::queue_push(keys_cb, nullptr);
-    vp::queue_push(events_cb, nullptr)
+    vp::queue_push(events_cb, nullptr);
     vp::queue_push(ahead_cb, nullptr);
     if (g_head.frame_hook) {
         vp::ui::extra_install({VP_DRAW_ONE_FN, VP_DRAW_BLOCKS, VP_DRAW_ACTIVE, VP_DRAW_STRIDE, VP_DRAW_COUNT_OFF});
