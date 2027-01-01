@@ -594,7 +594,12 @@ const vise_gameui_api_v1 kGameUiApi = {
     sizeof(vise_gameui_api_v1), VISE_GAMEUI_API_VERSION, 0, 0, nullptr, &gameui_status
 };
 int core_ui_bridge(void* out, uint32_t room) {
-    return vise_give_table(out, room, vise_luau_bridge(), sizeof(vise_luau_ui_bridge_v1));
+    const uint32_t size = sizeof(vise_luau_ui_bridge_v1);
+    if (!out || room < sizeof size) return 0;
+    const uint32_t given = room < size ? room : size;
+    memcpy(out, vise_luau_bridge(), given);
+    memcpy(out, &given, sizeof given);
+    return 1;
 }
 
 int core_gameui(void* out_api, uint32_t api_size) {
