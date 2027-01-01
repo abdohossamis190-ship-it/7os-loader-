@@ -272,10 +272,7 @@ static void mods_choose(struct ModSet* s) {
     int n = 0, kept = 0;
     for (int i = 0; i < s->count; i++) {
         struct ModFile* const f = &s->list[i];
-        if (is_mod_file(f->name)) {
-            const char* const dll = mod_file_base(f->name);
-            mods_dll(s, f);
-        }
+        if (is_mod_file(f->name)) mods_dll(s, f);
         else if (f->view.front || f->loose || is_picture(f->name) || f->size > VP_KEEP_FILE || !line) f->where = MOD_DISK;
         else line[n++] = f;
         if (is_mod_file(f->name) && f->where == MOD_KEEP) bytes += f->size, kept++;
