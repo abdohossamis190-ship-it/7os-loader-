@@ -237,26 +237,38 @@ static const char* mod_file_base(const char* path) {
     return slash ? slash + 1 : path;
 }
 
+static int mod_source_stat(int fd, const struct ModFile* f, struct stat* st) {
+    return fstat(fd, st) || !S_ISREG(st->st_mode) || st->st_size < 0 ||
+        (uint64_t)st->st_size != f->size;
+}
+static int mod_source_same(const struct stat* a, const struct stat* b) {
+    return a->st_dev == b->st_dev && a->st_ino == b->st_ino &&
+        a->st_size == b->st_size && a->st_mtime == b->st_mtime;
+}
+
 static void mods_dll(struct ModSet* s, struct ModFile* f) {
     static uint8_t head[PE_HEAD_MAX];
+    struct stat before, after;
     const int fd = open(f->path, O_RDONLY);
+    const size_t want = f->size < sizeof head ? (size_t)f->size : sizeof head;
     size_t got = 0;
-    while (fd >= 0 && got < sizeof head) {
-        const ssize_t n = read(fd, head + got, sizeof head - got);
+    int stable = fd >= 0 && !mod_source_stat(fd, f, &before);
+    while (stable && got < want) {
+        const ssize_t n = read(fd, head + got, want - got);
         if (n < 0 && errno == EINTR) continue;
-        if (n <= 0) break;
+        if (n <= 0) { stable = 0; break; }
         got += (size_t)n;
     }
+    if (stable) stable = !mod_source_stat(fd, f, &after) && mod_source_same(&before, &after);
     if (fd >= 0) close(fd);
-    const uint32_t room = got ? dll_size(head, got) : 0;
-    if (!room) { printf("mods: %s no es un mod de Windows de 64 bits\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
+    const uint32_t room = stable && got == want ? dll_size(head, got) : 0;
+    if (!room) { printf("mods: %s changed or is not a readable 64-bit PE mod\\n", f->name); f->where = MOD_OUT, s->skipped++; return; }
     f->where = room > VP_DLL_APART ? MOD_BIG_DLL : MOD_KEEP;
     if (f->where == MOD_KEEP) s->dll_room += room;
     s->mods++;
     const size_t used = strlen(s->names);
     snprintf(s->names + used, sizeof s->names - used, "%s%s", used ? ", " : "", mod_file_base(f->name));
 }
-
 static void mods_choose(struct ModSet* s) {
     struct ModFile** const line = malloc(sizeof *line * (size_t)(s->count + 1));
     uint64_t bytes = 0;
@@ -316,8 +328,11 @@ static int mods_pack(struct ModSet* s, const struct ModFile* f) {
         s->pack = p, s->room = room;
     }
     uint8_t* const at = s->pack + s->size;
+    struct stat first, last;
     const int fd = open(f->path, O_RDONLY);
-    const int bad = fd < 0 || read_at(fd, at + before, f->size, 0);
+    int bad = fd < 0 || mod_source_stat(fd, f, &first);
+    if (!bad) bad = read_at(fd, at + before, (size_t)f->size, 0);
+    if (!bad) bad = mod_source_stat(fd, f, &last) || !mod_source_same(&first, &last);
     if (fd >= 0) close(fd);
     if (bad) return -1;
     memcpy(at, head, sizeof head), memcpy(at + sizeof head, &f->time, sizeof f->time), memcpy(at + sizeof head + sizeof f->time, f->name, letters);
