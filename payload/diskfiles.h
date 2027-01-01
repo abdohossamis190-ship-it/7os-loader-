@@ -96,6 +96,7 @@ static int disk_open_pak(const char* path, uint64_t stamp) {
         const struct VpDiskFile* const file = &disk_rows()[i];
         g_disk.from[i].offset = offsets[i];
         if (file->name >= h.names || !memchr(names + file->name, 0, h.names - file->name) ||
+            file->placed || file->placed_size || file->reserved || (file->flags & ~VP_DISK_DLL) ||
             offsets[i] < previous_end || (offsets[i] & 15u) || offsets[i] > h.total ||
             file->size > h.total - offsets[i]) wrong = "tiene el indice mal";
         else previous_end = offsets[i] + file->size;
