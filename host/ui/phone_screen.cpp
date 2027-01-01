@@ -57,6 +57,7 @@ struct TableHead { uint32_t groups, used; uint64_t data; };
 ScreenTables g_tables;
 void (*g_log)(const char*);
 int g_shown;
+uint32_t g_shown_app;
 PhoneTarget g_last;
 bool g_listed;
 uint32_t g_missing;
@@ -212,7 +213,15 @@ bool phone_screen_show(int layer) {
     if (layer != 0 && !layer_exists(layer)) return false;
     vp::phone_open();
     g_shown = layer;
+    g_shown_app = layer ? vp::phone_current_app() : 0;
     return true;
+}
+
+void phone_screen_remove_app(uint32_t app_id) {
+    if (!app_id || g_shown_app != app_id) return;
+    if (g_shown > 0 && layer_exists(g_shown)) layer_free(g_shown);
+    g_shown = 0;
+    g_shown_app = 0;
 }
 
 PhoneTarget phone_screen_find() {
@@ -312,6 +321,7 @@ void phone_screen_reset() {
     g_missing = 0;
     g_log = nullptr;
     g_shown = 0;
+    g_shown_app = 0;
     g_last = PhoneTarget{};
     g_listed = false;
     g_diag_target = -1;
