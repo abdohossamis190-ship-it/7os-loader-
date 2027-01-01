@@ -83,10 +83,12 @@ assert "is_real_folder(path)" not in grouping, "catalog grouping must not repeat
 
 # Version metadata must reuse PE reads already performed during the matching-code pass.
 version_source = (root / "payload/manage/version.cpp").read_text(encoding="utf-8")
-version_start = version_source.index("std::string version_of(")
-version_end = version_source.index("ModDescription description_of(", version_start)
-version_body = version_source[version_start:version_end]
-assert "cards.emplace(path, v)" in version_body, "matching PE version reads should be cached"
-assert "cards.find(path)" in version_body, "fallback PE version pass should reuse cached reads"
+metadata_start = version_source.index("ModMetadata metadata_of(")
+metadata_end = version_source.index("std::string version_of(", metadata_start)
+metadata_body = version_source[metadata_start:metadata_end]
+assert "cards.emplace(path, v)" in metadata_body, "matching PE version reads should be cached"
+assert "cards.find(path)" in metadata_body, "fallback PE version pass should reuse cached reads"
+assert "manifest_text(u, path, &manifest_cache)" in metadata_body, "manifest reads should be shared by version and description parsing"
+assert catalog.count("metadata_of(*u, leaves)") == 2, "catalog paths should compute version and description metadata together"
 
 print("Loader diagnostics and metadata contracts passed")

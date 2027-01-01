@@ -153,7 +153,15 @@ std::string folder_name(const std::string& path) {
     return cut == std::string::npos ? std::string() : base_name(path.substr(0, cut));
 }
 
-std::string from_notes(const Unit& u, const std::vector<Leaf>& leaves, bool manifests) {
+std::string manifest_text(const Unit& u, const std::string& path, std::map<std::string, std::string>* cache) {
+    const auto found = cache->find(path);
+    if (found != cache->end()) return found->second;
+    const std::string text = start_of(join(u.folder, path));
+    cache->emplace(path, text);
+    return text;
+}
+
+std::string from_notes(const Unit& u, const std::vector<Leaf>& leaves, bool manifests, std::map<std::string, std::string>* manifest_cache) {
     std::vector<std::string> paths;
     for (const Leaf& l : leaves) {
         const std::string name = lower(base_name(l.name));
@@ -162,7 +170,7 @@ std::string from_notes(const Unit& u, const std::vector<Leaf>& leaves, bool mani
     std::stable_sort(paths.begin(), paths.end(), [](const std::string& a, const std::string& b) { return std::count(a.begin(), a.end(), '/') < std::count(b.begin(), b.end(), '/'); });
     std::string found;
     for (const std::string& path : paths) {
-        const std::string text = start_of(join(u.folder, path));
+        const std::string text = manifests ? manifest_text(u, path, manifest_cache) : start_of(join(u.folder, path));
         std::string v = manifests ? from_key(text) : std::string();
         if (v.empty()) v = from_title(text, {plain_name(u.name), plain_name(folder_name(path))});
         if (v.empty()) continue;
@@ -362,31 +370,38 @@ std::string plain_name(const std::string& name) {
     return out;
 }
 
-std::string version_of(const Unit& u, const std::vector<Leaf>& leaves) {
-    if (u.kind == Kind::Archive || u.name.empty()) return {};
-    std::vector<std::string> code;
-    for (const Leaf& l : leaves) if (!l.folder && rules_is_code(l.name.c_str())) code.push_back(l.name);
-    std::map<std::string, std::string> cards;
-    for (const std::string& path : code)
-        if (code.size() == 1 || plain_name(stem_of(base_name(path))) == plain_name(u.name)) {
-            const std::string v = from_card(join(u.folder, path));
-            cards.emplace(path, v);
-            if (!v.empty()) return v;
+ModMetadata metadata_of(const Unit& u, const std::vector<Leaf>& leaves) {
+    ModMetadata result;
+    std::map<std::string, std::string> manifest_cache;
+    if (u.kind != Kind::Archive && !u.name.empty()) {
+        std::vector<std::string> code;
+        for (const Leaf& l : leaves) if (!l.folder && rules_is_code(l.name.c_str())) code.push_back(l.name);
+        std::map<std::string, std::string> cards;
+        bool version_found = false;
+        for (const std::string& path : code)
+            if (code.size() == 1 || plain_name(stem_of(base_name(path))) == plain_name(u.name)) {
+                const std::string v = from_card(join(u.folder, path));
+                cards.emplace(path, v);
+                if (!v.empty()) { result.version = v; version_found = true; break; }
+            }
+        if (!version_found) {
+            for (const bool manifests : {true, false}) {
+                const std::string v = from_notes(u, leaves, manifests, &manifest_cache);
+                if (!v.empty()) { result.version = v; break; }
+            }
+            if (result.version.empty()) {
+                std::string all;
+                for (const std::string& path : code) {
+                    const auto found = cards.find(path);
+                    const std::string v = found == cards.end() ? from_card(join(u.folder, path)) : found->second;
+                    if (v.empty() || (!all.empty() && v != all)) { all.clear(); break; }
+                    all = v;
+                }
+                result.version = all;
+            }
         }
-    for (const bool manifests : {true, false})
-        if (const std::string v = from_notes(u, leaves, manifests); !v.empty()) return v;
-    std::string all;
-    for (const std::string& path : code) {
-        const auto found = cards.find(path);
-        const std::string v = found == cards.end() ? from_card(join(u.folder, path)) : found->second;
-        if (v.empty() || (!all.empty() && v != all)) return {};
-        all = v;
     }
-    return all;
-}
 
-
-ModDescription description_of(const Unit& u, const std::vector<Leaf>& leaves) {
     std::vector<std::string> paths;
     for (const Leaf& leaf : leaves) {
         const std::string name = lower(base_name(leaf.name));
@@ -396,14 +411,25 @@ ModDescription description_of(const Unit& u, const std::vector<Leaf>& leaves) {
     std::stable_sort(paths.begin(), paths.end(), [](const std::string& a, const std::string& b) {
         return std::count(a.begin(), a.end(), '/') < std::count(b.begin(), b.end(), '/');
     });
-    ModDescription found;
     for (const std::string& path : paths) {
-        const std::string text = description_in(start_of(join(u.folder, path)));
-        if (text.empty()) continue;
-        if (!found.text.empty() && found.text != text) return {};
-        if (found.text.empty()) found = {text, path};
+        const std::string text = manifest_text(u, path, &manifest_cache);
+        const std::string description = description_in(text);
+        if (description.empty()) continue;
+        if (!result.description.text.empty() && result.description.text != description) {
+            result.description = {};
+            break;
+        }
+        if (result.description.text.empty()) result.description = {description, path};
     }
-    return found;
+    return result;
+}
+
+std::string version_of(const Unit& u, const std::vector<Leaf>& leaves) {
+    return metadata_of(u, leaves).version;
+}
+
+ModDescription description_of(const Unit& u, const std::vector<Leaf>& leaves) {
+    return metadata_of(u, leaves).description;
 }
 
 }
