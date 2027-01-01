@@ -6,6 +6,8 @@
 #include "image.h"
 #include "turn.h"
 
+extern "C" void vp_fiber_switch(void** save_sp, void* new_sp);
+
 namespace vp {
 namespace pe {
 
