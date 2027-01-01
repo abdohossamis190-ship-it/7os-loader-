@@ -1,5 +1,6 @@
 #pragma once
 #include <dirent.h>
+#include <errno.h>
 #include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -451,6 +452,18 @@ static int by_hash(const void* a, const void* b) {
     return x->row.name != y->row.name ? (x->row.name < y->row.name ? -1 : 1) : x->order - y->order;
 }
 
+static int write_all(int fd, const void* data, size_t size) {
+    const uint8_t* at = (const uint8_t*)data;
+    while (size) {
+        const ssize_t wrote = write(fd, at, size);
+        if (wrote < 0 && errno == EINTR) continue;
+        if (wrote <= 0) return -1;
+        at += (size_t)wrote;
+        size -= (size_t)wrote;
+    }
+    return 0;
+}
+
 static int mods_images(struct ModSet* s, const char* out) {
     if (!s->wants_images) { unlink(out); return 0; }
     struct PakImage* const list = s->picture_count ? calloc((size_t)s->picture_count, sizeof *list) : 0;
@@ -480,13 +493,13 @@ static int mods_images(struct ModSet* s, const char* out) {
     const uint32_t head[4] = {0x4b415056u, 1u, (uint32_t)kept, 0};
     uint32_t at = (uint32_t)(sizeof head + (size_t)kept * sizeof(struct PakRow));
     const int fd = kept ? open(out, O_WRONLY | O_CREAT | O_TRUNC, 0666) : -1;
-    int ok = fd >= 0 && write(fd, head, sizeof head) == (ssize_t)sizeof head;
+    int ok = fd >= 0 && !write_all(fd, head, sizeof head);
     for (int i = 0; i < kept; at += list[i++].row.size) {
         list[i].row.offset = at;
-        ok = ok && write(fd, &list[i].row, sizeof list[i].row) == (ssize_t)sizeof list[i].row;
+        ok = ok && !write_all(fd, &list[i].row, sizeof list[i].row);
     }
     for (int i = 0; i < kept; i++) {
-        ok = ok && write(fd, list[i].body, list[i].row.size) == (ssize_t)list[i].row.size;
+        ok = ok && !write_all(fd, list[i].body, list[i].row.size);
         free(list[i].body);
     }
     if (fd >= 0) close(fd);
