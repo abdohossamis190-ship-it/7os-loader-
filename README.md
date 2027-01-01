@@ -12,7 +12,7 @@
 ## What it currently provides
 
 - Discovers DLL and ASI mod files under the console mods directory, including nested mod folders.
-- Supports USB-based mod discovery from `7osloader/mods/`; USB scanning is read-only, and installation is performed manually.
+- Supports USB-based mod discovery from `GTAVI-MODS/mods/`; USB scanning is read-only, and installation is performed manually.
 - Copies new or changed USB mod files to the console during manual installation.
 - Provides per-mod enable/disable controls and mod-to-mod exports through the 7OS Mod API.
 - Includes a partial VISE host implementation for plugin entry points, script ticks, events, keyboard callbacks, script fibers, selected native calls, and limited drawing APIs.
@@ -34,13 +34,13 @@ A green Actions run confirms that the automated build and included checks passed
 For the VISE phone bridge test package:
 
 1. Extract the package.
-2. Copy the included `7osloader` folder to the root of a USB drive. Keep the test plugin at `7osloader/mods/VisePhonePlugin.dll`.
+2. Copy the included `GTAVI-MODS` folder to the root of a USB drive. Keep the test plugin at `GTAVI-MODS/mods/VisePhonePlugin.dll`.
 3. Enable your PS5 jailbreak and start the payload listener.
 4. Send `7OSML.elf` to the PS5 payload listener on port `9021`.
 5. Launch GTA VI, open the in-game phone, and check for the VISE test tile.
 6. Select the tile and check whether the test screen appears. A loaded-plugin message alone does not confirm that the UI rendered correctly.
 
-For normal USB mod discovery, place mod files under `7osloader/mods/`. The loader scans this directory without modifying the USB contents. Use the loader's manual install controls to copy mods to the console.
+For normal USB mod discovery, place mod files under `GTAVI-MODS/mods/`. The loader scans this directory without modifying the USB contents. Use the loader's manual install controls to copy mods to the console.
 
 ## Diagnostics and bug reports
 
