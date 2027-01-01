@@ -50,4 +50,20 @@ assert '"7osmodapi.dll"' in module_loader, "7OS API module name must remain regi
 assert "module_table()" in module_api, "7OS API export table must remain part of Windows module resolution"
 assert "mod_id_of" in module_api and "prior_mod_id" in module_api, "mod IDs must remain grouped and deduplicated"
 
+
+# Keep VIModLoader's existing automatic inventory polling and USB discovery.
+manager = (root / "payload/manage/manage.cpp").read_text(encoding="utf-8")
+assert "constexpr milliseconds kTurn{50}, kLookEvery{2000}, kPatience{3000};" in manager
+assert 'constexpr ManagePaths kConsole = {"/data/GTAVI-MODS", "/data/GTAVI-MODS-apagados", "/mnt/usb%d"' in manager
+run_start = manager.index("void run()")
+run_end = manager.index("\\n\\n", manager.index("if (mods || usb) publish();", run_start))
+polling = manager[run_start:run_end]
+assert "look_at_all();" in polling, "initial automatic inventory scan must remain enabled"
+assert "next = Clock::now() + kLookEvery;" in polling, "automatic scan interval must remain intact"
+assert "drives_now() != g->drives_seen" in polling, "automatic USB change detection must remain enabled"
+assert "stamp_now() != g->stamp" in polling, "automatic console-mod change detection must remain enabled"
+assert "if (usb) look_at_usb();" in polling, "USB inventory refresh must remain enabled"
+assert "if (mods || usb) look_at_mods();" in polling, "console inventory refresh must remain enabled"
+assert "if (mods || usb) publish();" in polling, "updated inventory must continue reaching the UI"
+
 print("Loader diagnostics and metadata contracts passed")
