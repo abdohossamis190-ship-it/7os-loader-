@@ -39,6 +39,11 @@ jobs:
       - name: Build the loader
         run: |
           sh ./dependencies.sh
+          clang++-18 -std=c++17 -Wall -Wextra -Werror -I. \
+            tests/model_pack_scan_test.cpp payload/convert/find.cpp \
+            payload/convert/zip.cpp payload/convert/inflate.cpp \
+            -o /tmp/7os-model-pack-scan-test
+          /tmp/7os-model-pack-scan-test
           python3 -m py_compile customize.py
           python3 customize.py
           python3 theme.py
