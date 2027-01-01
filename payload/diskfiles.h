@@ -90,12 +90,14 @@ static int disk_open_pak(const char* path, uint64_t stamp) {
     const uint64_t names_at = sizeof h + (uint64_t)rows + (uint64_t)h.count * sizeof *offsets;
     const uint64_t data_at = (names_at + h.names + 15u) & ~(uint64_t)15u;
     const char* const names = wrong ? 0 : (const char*)((uint8_t*)disk_rows() + rows + (size_t)h.count * sizeof *offsets);
+    uint64_t previous_end = data_at;
     for (uint32_t i = 0; !wrong && i < h.count; i++) {
         const struct VpDiskFile* const file = &disk_rows()[i];
         g_disk.from[i].offset = offsets[i];
         if (file->name >= h.names || !memchr(names + file->name, 0, h.names - file->name) ||
-            offsets[i] < data_at || (offsets[i] & 15u) || offsets[i] > h.total ||
+            offsets[i] < previous_end || (offsets[i] & 15u) || offsets[i] > h.total ||
             file->size > h.total - offsets[i]) wrong = "tiene el indice mal";
+        else previous_end = offsets[i] + file->size;
     }
     free(offsets);
     if (wrong) {
