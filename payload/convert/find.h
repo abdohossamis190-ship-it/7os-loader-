@@ -14,6 +14,8 @@ struct Source {
     std::vector<std::vector<std::string>> tails;
     std::vector<File> tail_files, loose;
     std::string zip;
+    File index_archive = {};
+    bool has_index_archive = false;
 };
 
 std::vector<File> look(const std::vector<std::string>& roots);

@@ -133,21 +133,29 @@ bool has_tail(const Source& s, const std::string& name) {
 }
 
 void add_packs(const std::string& top, const std::vector<const File*>& files, std::vector<Source>* out) {
-    std::set<std::string> texts;
+    // Keep the index tied to the exact archive that supplied it. The Real
+    // Vehicles Pack is a three-file bundle: two loose split tails plus
+    // pack-extras.zip, whose opensix-lite.txt index describes those tails.
+    // A plain set<string> loses that relationship and makes the archive
+    // invisible to the prepared-pack cache.
+    std::map<std::string, const File*> texts;
     std::vector<std::pair<std::string, std::string>> zipped;
     for (const File* const f : files) {
         std::string text;
-        if (!strcasecmp(base_name(f->path).c_str(), kIndex) && read_text(*f, &text)) texts.insert(std::move(text));
+        if (!strcasecmp(base_name(f->path).c_str(), kIndex) && read_text(*f, &text))
+            texts.emplace(std::move(text), nullptr);
         if (!ends_with(f->path, ".zip")) continue;
         const std::vector<Zipped> inside = zip_list(f->path);
         const auto list = std::find_if(inside.begin(), inside.end(), [](const Zipped& z) { return !strcasecmp(base_name(z.name).c_str(), kIndex); });
         if (list == inside.end() || !zip_read(f->path, *list, &text)) continue;
-        texts.insert(std::move(text));
+        // Prefer the archive-backed index if the same index is also loose.
+        texts[text] = f;
         for (const Zipped& z : inside) if (ends_with(z.name, kTail)) zipped.emplace_back(base_name(z.name), base_name(f->path));
     }
-    for (const std::string& text : texts) {
+    for (const auto& entry : texts) {
         Source s;
-        s.name = base_name(top), s.index = text;
+        s.name = base_name(top), s.index = entry.first;
+        if (entry.second) s.index_archive = *entry.second, s.has_index_archive = true;
         add_tails(files, &s);
         for (const auto& z : zipped) if (!has_tail(s, z.first)) s.zip = z.second;
         out->push_back(std::move(s));
@@ -190,6 +198,12 @@ std::vector<Source> sources_of(const std::vector<File>& files) {
 uint64_t print_of(const Source& s, uint32_t rules) {
     Hash h;
     h.add(uint64_t{rules}), h.add(s.index);
+    if (s.has_index_archive) {
+        // The ZIP is part of the pack identity even though its index is read
+        // in-place and the archive must not be extracted on the console.
+        h.add(s.index_archive.path), h.add(s.index_archive.size);
+        h.add(static_cast<uint64_t>(s.index_archive.time));
+    }
     for (const File& f : s.loose) h.add(f.path), h.add(f.size), h.add(static_cast<uint64_t>(f.time));
     std::vector<uint8_t> room(kSample);
     for (const File& f : s.tail_files) {

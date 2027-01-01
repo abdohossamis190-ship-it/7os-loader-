@@ -30,4 +30,3 @@ static int loose_prepared_model_file(const char* name, const char* path, uint64_
     struct LooseHead h;
     return loose_prepared_model_name(name) && path && loose_head(path, size, &h);
 }
-static const char* loose_base(const char* path) { const char* const at = strrchr(path, '/'); return at ? at + 1 : path; }

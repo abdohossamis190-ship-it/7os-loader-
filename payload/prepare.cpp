@@ -105,7 +105,10 @@ std::string open_task(Task* t) {
     const Source& s = t->source;
     for (const File& f : s.loose) t->items.push_back({nullptr, nullptr, f.path, f.size});
     if (s.index.empty()) return {};
-    const std::string hint = s.zip.empty() ? "Check that it was copied completely." : "Extract " + s.zip + " in that folder.";
+    const std::string hint = s.has_index_archive
+        ? "Keep " + base_name(s.index_archive.path) + " beside all matching .o6tail parts. Do not extract the ZIP."
+        : s.zip.empty() ? "Check that the pack files were copied completely and kept together."
+                        : "Check that " + s.zip + " and the matching .o6tail files are together.";
     if (s.tails.empty()) return s.name + " is missing the file with the models (.o6tail). " + hint;
     if (Why why = open_pack(s.index, s.tails, &t->pack)) return "Could not read the mod " + s.name + ": " + why + ". " + hint;
     t->items = models_of(t->pack);

@@ -3,6 +3,7 @@
 #include "payload/modloose.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cassert>
 #include <cstdlib>
 #include <filesystem>
@@ -152,9 +153,24 @@ int main() {
         return source.name == "Real Vehicles Pack" && source.index == "real-vehicles-pack-index\\n";
     });
     assert(vehicle != vehicle_sources.end());
+    assert(vehicle->has_index_archive);
+    assert(vehicle->index_archive.path == (vehicle_pack / "pack-extras.zip").string());
     assert(vehicle->tails.size() == 1 && vehicle->tails[0].size() == 2);
     assert(vehicle->tail_files.size() == 2);
-    assert(convert::print_of(*vehicle, 1) != 0);
+    const uint64_t vehicle_stamp = convert::print_of(*vehicle, 1);
+    assert(vehicle_stamp != 0);
+    // The ZIP is a required member of this bundle. Changing the archive
+    // metadata must invalidate the cached conversion even when the loose
+    // split model files remain untouched.
+    fs::last_write_time(vehicle_pack / "pack-extras.zip",
+        fs::last_write_time(vehicle_pack / "pack-extras.zip") + std::chrono::seconds(5));
+    const std::vector<convert::File> changed_vehicle_files = convert::look({root.string()});
+    const std::vector<convert::Source> changed_vehicle_sources = convert::sources_of(changed_vehicle_files);
+    const auto changed_vehicle = std::find_if(changed_vehicle_sources.begin(), changed_vehicle_sources.end(), [](const convert::Source& source) {
+        return source.name == "Real Vehicles Pack" && source.has_index_archive;
+    });
+    assert(changed_vehicle != changed_vehicle_sources.end());
+    assert(convert::print_of(*changed_vehicle, 1) != vehicle_stamp);
 
     // The installed catalogue must still expose a model-only entry if the
     // planner recognises its model parts but the converter cannot recover the
