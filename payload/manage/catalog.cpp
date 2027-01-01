@@ -18,6 +18,12 @@ namespace {
 
 constexpr char kLooseKey[] = "/modelos";
 
+bool is_part_folder(const std::string& name) {
+    if (name.compare(0, 5, ".part")) return false;
+    const std::string number = name.substr(5);
+    return !number.empty() && number.find_first_not_of("0123456789") == std::string::npos;
+}
+
 bool is_archive(const std::string& name) {
     return rules_ends(name.c_str(), ".zip") || rules_ends(name.c_str(), ".rar") || rules_ends(name.c_str(), ".7z");
 }
@@ -77,6 +83,13 @@ void group(const std::string& root, const std::string& inner, std::vector<Unit>*
         const std::string& name = entry.name;
         const bool is_folder = entry.folder;
         if (is_folder && inner.empty() && !strcasecmp(name.c_str(), "mods")) { group(root, name, out); continue; }
+        // Numbered hidden model-part directories belong to the loose model pack,
+        // not to independent mods. Keep them beside opensix-lite.txt so install
+        // stages the index and every part together.
+        if (is_folder && is_part_folder(name)) {
+            groups[kLooseKey].others.push_back(name);
+            continue;
+        }
         const std::string owner = is_archive(name) ? std::string() : is_folder ? owner_of_folder(name, groups) : owner_of(name, groups);
         if (!owner.empty()) { groups[owner].others.push_back(name); continue; }
         if (!is_folder && rules_is_model(name.c_str())) { groups[kLooseKey].others.push_back(name); continue; }
@@ -160,22 +173,31 @@ bool is_system(const std::string& name) {
     static const char* const kNames[] = {"System Volume Information", "$RECYCLE.BIN", "PS4", "PS5", "FOUND.000"};
     return std::any_of(std::begin(kNames), std::end(kNames), [&](const char* n) { return !strcasecmp(name.c_str(), n); });
 }
-bool judge_on_drive(Unit* u) {
-    std::vector<Leaf> leaves;
+bool judge_on_drive(Unit* u, const std::vector<convert::File>& models) {
+    std::vector<Leaf> leaves = leaves_of(*u, nullptr);
     Why why = nullptr;
-    struct stat st;
-    if (u->kind == Kind::Archive) {
-        look_inside(u);
-        if (!lstat(join(u->folder, u->pieces[0]).c_str(), &st)) u->size = static_cast<uint64_t>(st.st_size);
-        if (u->why && !strcmp(u->why, "zip")) u->why = nullptr;
-        return !u->why || strcmp(u->why, "none");
-    }
     leaves = leaves_of(*u, &why);
     if (why) return false;
+
+    // Use the same model-pack recognizer as the installed-mod catalogue.
+    // The planner alone can mistake loose .o6tail fragments for complete packs.
+    look_at_models(u, models);
+    const Why model_why = u->why;
+    const std::string model_what = u->what;
     const Plan p = plan_of(leaves, u->key == kLooseKey ? "Modelos" : u->name);
     if (p.why && !strcmp(p.why, "none")) return false;
-    u->why = p.why, u->size = p.size, u->modules = p.modules, u->target = p.name;
-    if (!p.why) u->name = p.name, u->kind = p.models ? Kind::Models : Kind::Code;
+    if (p.models && u->kind != Kind::Models && u->kind != Kind::Code) return false;
+
+    u->why = p.why ? p.why : model_why;
+    if (p.why) u->what = p.why ? p.why : model_what;
+    else if (model_why) u->what = model_what;
+    u->size = p.size, u->modules = p.modules;
+    if (!p.why) {
+        u->name = p.name;
+        if (p.models) u->kind = Kind::Models;
+        else if (u->kind != Kind::Models) u->kind = Kind::Code;
+    }
+    u->target = p.name.empty() ? (u->name.empty() ? u->key : u->name) : p.name;
     u->version = version_of(*u, leaves);
     return true;
 }
@@ -229,10 +251,13 @@ std::vector<Unit> units_on_drive(const std::string& home, const std::string& mod
     const std::string root = join(home, mods);
     std::vector<Unit> found;
     group(root, "", &found);
+    // One bounded converter scan per USB mods root, shared by every catalogue
+    // row. This is the same source of truth used for installed model packs.
+    const std::vector<convert::File> models = convert::look({root});
     for (Unit& u : found) {
         u.home = home;
         u.live = u.kind != Kind::Archive;
-        if (judge_on_drive(&u)) out.push_back(std::move(u));
+        if (judge_on_drive(&u, models)) out.push_back(std::move(u));
     }
     std::sort(out.begin(), out.end(), by_name);
     return out;
