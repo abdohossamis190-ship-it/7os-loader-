@@ -98,8 +98,13 @@ bool disk_mount(void* index, size_t size) {
     VpDiskFile* const files = reinterpret_cast<VpDiskFile*>(static_cast<char*>(index) + sizeof *h);
     const char* const names = reinterpret_cast<const char*>(files + h->count);
     if (h->names > size - sizeof *h - h->count * sizeof *files || (h->count && (!h->names || names[h->names - 1]))) return false;
-    for (uint32_t i = 0; i < h->count; i++)
-        if (files[i].name >= h->names || strlen(names + files[i].name) >= VP_DISK_NAME || (i && vp_disk_compare(names + files[i - 1].name, names + files[i].name) >= 0)) return false;
+    for (uint32_t i = 0; i < h->count; i++) {
+        if (files[i].name >= h->names) return false;
+        const size_t left = h->names - files[i].name;
+        const char* const end = static_cast<const char*>(memchr(names + files[i].name, '\\0', left));
+        if (!end || static_cast<size_t>(end - (names + files[i].name)) >= VP_DISK_NAME ||
+            (i && vp_disk_compare(names + files[i - 1].name, names + files[i].name) >= 0)) return false;
+    }
     g_files = files, g_names = names, g_count = static_cast<int>(h->count);
     return true;
 }
