@@ -286,6 +286,13 @@ void ui_after_scripts() {
     if (!g_running || !g_late) return;
     finish_frame();
     if (extra_ready()) paint_screen();
+
+    // In frame-hook mode the regular paint_all callback is replaced by the
+    // light pass. Keep VISE app layers and their custom phone icons advancing
+    // from the after-scripts callback instead of only repainting in fallback
+    // mode, where the handset UI may disappear before the next paint.
+    if (app_icons_any()) app_icons_frame(vp::phone_open());
+    phone_screen_paint();
 }
 
 void ui_set_rect_texture(SpriteTex t) { g_rect_tex = t; }
