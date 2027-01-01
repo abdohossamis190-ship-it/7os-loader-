@@ -40,7 +40,7 @@ struct Room { uint8_t* at; size_t size; } g_rooms[kDlls];
 const Module* g_out[kDlls];
 char g_paths[kDlls][kVfsName + 8];
 const char* const kWindows[] = {"kernel32.dll", "kernelbase.dll", "ntdll.dll", "user32.dll", "gdiplus.dll", "winmm.dll", "ucrtbase.dll", "xinput1_4.dll", "bcrypt.dll",
-                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll"};
+                                 "advapi32.dll", "shell32.dll", "gdi32.dll", "xaudio2_9.dll", "xaudio2_8.dll", "7osmodapi.dll"};
 constexpr int kWindowsCount = sizeof kWindows / sizeof kWindows[0];
 uint8_t g_bases[2 + kWindowsCount];
 static_assert(5 + kWindowsCount + kDlls <= kModules, "sitio para todos los modulos");
