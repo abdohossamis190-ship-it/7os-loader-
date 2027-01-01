@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "pc_money.h"
+#include "../../port/rt/pause_row.h"
 
 namespace vp {
 namespace pe {
@@ -13,6 +14,7 @@ void pc_menu_install(uint64_t image);
 uint64_t pc_menu_call(PcCall which);
 bool pc_menu_opens(uint64_t at, uint64_t size);
 void pc_menu_frame();
+void pc_menu_row(const RowWords& words, void (*chosen)());
 
 }
 }

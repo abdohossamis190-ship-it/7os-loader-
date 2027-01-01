@@ -1,4 +1,7 @@
 #include "vise_menu.h"
+#include "pc_menu.h"
+#include "vise_settings_page.h"
+#include "host_api.h"
 
 #include <math.h>
 #include <stdlib.h>
@@ -23,6 +26,9 @@ int g_page_count, g_row_count;
 Handle g_last;
 uint32_t g_version;
 bool g_open;
+bool g_row_registered;
+bool g_page_running;
+bool g_page_requested;
 
 bool plain(unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '-' || c == '.'; }
 bool clean_id(const char* from, char (&out)[kMenuId]) {
@@ -288,8 +294,23 @@ bool menu_put(Handle h, double value) {
 }
 void menu_shown(bool open) { g_open = open; }
 
+void open_settings_page() { __atomic_store_n(&g_page_requested, true, __ATOMIC_RELEASE); }
+constexpr RowWords kSettingsRow = {"PREFAB_List_Item_7OSVise", "PM_INDX_SET", "7OS_VISE_Settings_Open"};
+
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
+    if (!g_row_registered) {
+        pc_menu_row(kSettingsRow, &open_settings_page);
+        g_row_registered = true;
+    }
+    pc_menu_frame();
+    if (__atomic_exchange_n(&g_page_requested, false, __ATOMIC_ACQ_REL) && !g_page_running) {
+        g_page_running = true;
+        if (!host_start_script(&vise_settings_page_run)) {
+            g_page_running = false;
+            logf("[vise] settings page could not start");
+        }
+    }
     while (MenuRow* const r = next_due()) {
         r->due--;
         const MenuRow now = *r;
