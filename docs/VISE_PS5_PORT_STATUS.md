@@ -28,6 +28,8 @@ The VISE host applies bounded resource budgets and explicit cleanup:
 - Callback dispatch snapshots slot generations so registrations made during a dispatch are not invoked until a later dispatch cycle.
 - Tick, HUD, keyboard, and event callbacks taking 50 ms or longer produce rate-limited slow-callback diagnostics.
 
+The PE thread layer also registers TLS images transactionally: if allocating a thread's TLS block fails, allocations from that attempted registration are rolled back and the image is not published to the TLS module table.
+
 These are resource and lifecycle safeguards, not process-level crash isolation. A native plugin callback that faults or blocks can still affect the game process. The host does not yet provide safe hot-unload, automatic dependency resolution, or per-plugin memory accounting for allocations made inside third-party code.
 
 ## Not yet compatible
