@@ -143,6 +143,9 @@ void draw_rows(const PageRef& page, const int* indices, int count) {
     host_text("O  Back", 0.89f, 0.86f, 0.019f, kAccent, 2);
 }
 void page_run() {
+    // A runs_paused script may also be resumed by the normal tick scheduler.
+    // Do not exit just because the first resume happened before the paused tick.
+    while (!host_in_pause()) host_wait(0);
     g_before = 0;
     g_page_cursor = g_page_top = g_row_cursor = g_row_top = 0;
     g_inside_rows = false;
