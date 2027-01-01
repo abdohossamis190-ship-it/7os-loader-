@@ -823,9 +823,11 @@ void vise_add(const Image* image, const char* name) {
 }
 void vise_start() {
     if (g_start_requested) return logf("[vise] startup skipped: runner already requested");
-    if (!g_plugin_count) return logf("[vise] startup: no plugins discovered");
     g_start_requested = true;
-    logf("[vise] startup: initializing %d plugin(s)", g_plugin_count);
+    if (g_plugin_count)
+        logf("[vise] startup: initializing %d plugin(s)", g_plugin_count);
+    else
+        logf("[vise] startup: no plugins discovered; starting empty VISE settings host");
     if (!host_start_script(&run)) {
         g_start_requested = false;
         logf("[vise] startup failed: could not create plugin runner thread");
