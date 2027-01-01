@@ -1,0 +1,19 @@
+{
+  "name": "VIModLoader",
+  "payloads": [
+    {
+      "id": "vimodloader",
+      "name": "VIModLoader",
+      "filename": "VImodloader-beta-0.36.2.elf",
+      "url": "https://github.com/flashierpeak/VIModLoader/releases/download/beta-0.36.2/VImodloader-beta-0.36.2.elf",
+      "description": "Runs PC mods for GTA VI on PS5, as they are (.asi and .dll). Beta: save first, the game can close. Single player only. To change to another version, restart the console before loading it.",
+      "version": "0.36.2",
+      "last_update": "2027-01-01",
+      "category": "Mods",
+      "checksum": "9135b03522f1319fb97c388929bf99c18083e0bcf8aa1e764b5a7ed93b1e77ad",
+      "author": "flashierpeak",
+      "details_url": "https://raw.githubusercontent.com/flashierpeak/VIModLoader/main/README.md",
+      "source": "https://github.com/flashierpeak/VIModLoader"
+    }
+  ]
+}

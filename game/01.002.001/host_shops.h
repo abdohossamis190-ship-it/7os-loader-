@@ -1,0 +1,4 @@
+#pragma once
+#define VP_SHOPS_CATALOG 235860944ull
+#define VP_SHOPS_LOCK 246116112ull
+#define VP_SHOPS_TAKE 4198480ull

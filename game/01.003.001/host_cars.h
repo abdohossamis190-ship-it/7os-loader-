@@ -1,0 +1,4 @@
+#pragma once
+#define VP_CARS_COLUMNS 234848196ull
+#define VP_CARS_PLACES 234848208ull
+#define VP_CARS_STORES 234848224ull

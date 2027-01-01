@@ -1,0 +1,4 @@
+#pragma once
+#define VP_THREADS_POOL 244605728ull
+#define VP_THREADS_COUNT 244605736ull
+#define VP_THREADS_HEAPS 184297656ull
