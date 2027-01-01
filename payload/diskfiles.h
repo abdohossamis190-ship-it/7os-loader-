@@ -141,9 +141,15 @@ static int disk_read(uint32_t file, uint64_t at, uint32_t n, void* out) {
     }
     if (g_disk.opened < 0 || g_disk.opened_file != file) {
         disk_let_go();
-        g_disk.opened = open(s->path, O_RDONLY), g_disk.opened_file = file;
+        g_disk.opened = open(s->path, O_RDONLY | O_NOFOLLOW);
+        g_disk.opened_file = file;
     }
-    if (g_disk.opened < 0 || fstat(g_disk.opened, &st) || (uint64_t)st.st_size + s->view.front_size != disk_rows()[file].size) return -1;
+    if (g_disk.opened < 0 || fstat(g_disk.opened, &st) || !S_ISREG(st.st_mode) ||
+        st.st_size < 0 || s->view.front_size > disk_rows()[file].size ||
+        (uint64_t)st.st_size != disk_rows()[file].size - s->view.front_size) {
+        disk_let_go();
+        return -1;
+    }
     const struct DiskView* const v = &s->view;
     const uint32_t before = at >= v->front_size ? 0 : n < v->front_size - at ? n : (uint32_t)(v->front_size - at);
     if (before) memcpy(out, v->front + at, before);
