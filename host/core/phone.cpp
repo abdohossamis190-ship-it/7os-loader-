@@ -68,7 +68,7 @@ struct SelectEvent { uint32_t focused, item; bool home; };
 constexpr uint32_t kSelectQueue = 16;
 SelectEvent g_select_queue[kSelectQueue];
 uint32_t g_select_head, g_select_tail;
-uint64_t g_select_dropped;
+uint64_t g_select_dropped, g_select_dropped_reported;
 
 template <typename T> T load(const T& v) { return __atomic_load_n(&v, __ATOMIC_ACQUIRE); }
 template <typename T, typename U> void store(T& v, U to) { __atomic_store_n(&v, static_cast<T>(to), __ATOMIC_RELEASE); }
@@ -526,6 +526,16 @@ void phone_frame() {
     if (open != g_was_open && g_log) g_log(open ? "movil: abierto" : "movil: cerrado");
     if (g_was_open && !open) store(g_home_focus, 0u);
     g_was_open = open;
+    const uint64_t dropped = load(g_select_dropped);
+    if (dropped != g_select_dropped_reported) {
+        if (g_log) {
+            char line[96];
+            snprintf(line, sizeof line, "diag: phone selection event queue overflow total=%llu",
+                     static_cast<unsigned long long>(dropped));
+            g_log(line);
+        }
+        g_select_dropped_reported = dropped;
+    }
     const uint32_t tail = __atomic_load_n(&g_select_tail, __ATOMIC_RELAXED);
     const uint32_t head = __atomic_load_n(&g_select_head, __ATOMIC_ACQUIRE);
     if (tail == head) return;
@@ -549,7 +559,7 @@ void phone_reset() {
     g_generation = g_focus = g_last_focus = g_home_focus = g_current_app = g_exit_age = 0;
     memset(g_select_queue, 0, sizeof g_select_queue);
     g_select_head = g_select_tail = 0;
-    g_select_dropped = 0;
+    g_select_dropped = g_select_dropped_reported = 0;
     g_quiet = kPhoneQuiet;
     g_started = false;
 }
