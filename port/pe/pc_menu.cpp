@@ -141,9 +141,21 @@ uint64_t on_layout(void* reader, const void* data, uint32_t size, const char* na
 }
 
 struct Event { void* manager; uint32_t channel; const UiEvent* event; uint64_t result; };
+void tell_chosen(uint32_t channel, const UiEvent& e, bool kept) {
+    static int told;
+    static uint32_t last_channel, last_who;
+    if (e.what != kChosen || told >= 30 || (channel == last_channel && e.who == last_who)) return;
+    told++;
+    last_channel = channel;
+    last_who = e.who;
+    logf("[menu] selected row: channel=%08x row=%08x%s", channel, e.who, kept ? " (handled by mod)" : "");
+}
+
 void mod_event(void* p) {
     Event& a = *static_cast<Event*>(p);
+    g_passed = false;
     a.result = reinterpret_cast<PcEvent>(g_image + kPcEvent)(a.manager, a.channel, a.event);
+    tell_chosen(a.channel, *a.event, !g_passed);
 }
 bool mod_row_picked(uint32_t event) {
     static const uint32_t events[kModRows] = {
