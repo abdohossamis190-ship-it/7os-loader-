@@ -402,14 +402,18 @@ static int mods_add_vise_scripts(struct ModSet* s, const char* folder) {
 // Only regular data/source files are exposed; symlinks and native PE binaries
 // are deliberately excluded. VISE validates vise.mod.json and package contents.
 static int vise_package_id(const char* id) {
+    if (!id || !*id) return 0;
     size_t n = 0;
     for (const unsigned char* p = (const unsigned char*)id; *p; p++, n++) {
         const unsigned char c = *p;
-        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-              (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'))
+        const int alnum = (c >= 'a' && c <= 'z') ||
+                          (c >= 'A' && c <= 'Z') ||
+                          (c >= '0' && c <= '9');
+        if (n == 0 ? !alnum : !(alnum || c == '_' || c == '-' || c == '.'))
             return 0;
+        if (n >= 64) return 0;
     }
-    return n > 0 && n <= 48 && strcmp(id, ".") && strcmp(id, "..");
+    return n > 0;
 }
 
 static void vise_package_walk(struct ModSet* s, const char* disk, const char* virt,
