@@ -473,7 +473,6 @@ void vise_add(const Image* image, const char* name) {
 }
 void vise_start() {
     if (g_started) return logf("[vise] inicio duplicado ignorado");
-    if (!g_plugin_count) return logf("[vise] no se inicia: no hay complementos VISE cargados");
     if (!host_start_script(&run)) return logf("[vise] no arranca: no caben mas guiones");
     g_started = true;
 }
