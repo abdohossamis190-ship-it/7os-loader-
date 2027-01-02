@@ -7,6 +7,7 @@
 
 #include "host_api.h"
 #include "pc_code.h"
+#include "pc_menu.h"
 #include "pcimage.h"
 #include "vise_natives.h"
 #include "win.h"
@@ -389,7 +390,9 @@ bool init(Plugin& p) {
          static_cast<int>(info.version.data ? info.version.len : 0), info.version.data ? info.version.data : "");
     return true;
 }
+void open_vise_from_pause_menu() { menu_shown(true); }
 void run() {
+    pc_menu_row({"PREFAB_List_Item_VISE", "VISE", "VISE_Open"}, &open_vise_from_pause_menu);
     if (!thread_enter(thread_game())) return logf("[vise] no arranca: no se puede poner gs:");
     vise_log_start();
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
@@ -413,6 +416,7 @@ void run() {
     }
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
+        pc_menu_frame();
         vise_menu_frame();
         deliver_queued();
         ticks();
