@@ -1,5 +1,7 @@
 #include <stdint.h>
 
+#include "addresses_gen.h"
+
 #include "assets.h"
 #include "compat.h"
 #include "controls.h"
