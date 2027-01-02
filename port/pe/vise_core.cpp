@@ -2,6 +2,7 @@
 #include "vise_log.h"
 #include "vise_menu.h"
 
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -442,9 +443,21 @@ void run() {
     static constexpr char kScripts[] = "/data/viceport/scripts";
     int watch_state = -1;
     const char* watch_result = "watch export missing";
+    char fs_result[96] = {};
+    struct stat scripts_stat {};
+    errno = 0;
+    const int fs_status = stat(kScripts, &scripts_stat);
+    const int fs_error = errno;
+    if (fs_status == 0 && S_ISDIR(scripts_stat.st_mode))
+        snprintf(fs_result, sizeof fs_result, "directory visible to loader");
+    else if (fs_status == 0)
+        snprintf(fs_result, sizeof fs_result, "path exists, not a directory");
+    else
+        snprintf(fs_result, sizeof fs_result, "stat failed (errno %d)", fs_error);
+    logf("[vise] scripts filesystem check: %s", fs_result);
     if (watch) {
-        // VISE's Luau watcher uses the target filesystem directly on PS5.
-        // Keep scripts beside the existing VicePort saves/convertidos data.
+        // VISE performs its own filesystem checks. Record the host-side result
+        // too, so an invalid_arg can be separated from a missing PS5 path.
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
         watch_state = g_watching ? 1 : 0;
@@ -481,7 +494,7 @@ void run() {
             alive(&p) ? "Loaded" : "Failed", total);
         plugin_detail_views[i] = plugin_details[i];
     }
-    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, watch_result, kScripts);
+    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, watch_result, kScripts, fs_result);
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
