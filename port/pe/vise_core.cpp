@@ -390,6 +390,7 @@ bool init(Plugin& p) {
 }
 void run() {
     if (!thread_enter(thread_game())) return logf("[vise] no arranca: no se puede poner gs:");
+    vise_log_start();
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
     for (int i = 0; i < g_plugin_count; i++) {
         Plugin& p = g_plugins[i];
@@ -407,7 +408,6 @@ void run() {
         g_watching = s == VISE_OK;
         logf("[vise] guiones de scripts/: %s", vise_status_name(s));
     }
-    vise_log_start();
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
         vise_menu_frame();
