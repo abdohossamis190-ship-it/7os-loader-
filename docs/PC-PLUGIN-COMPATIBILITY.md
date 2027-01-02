@@ -25,3 +25,15 @@ CXX=clang++ tests/run-pe-image-tests.sh
 ```
 
 The test covers a valid RVA-based delay-import descriptor and rejection of a legacy VA-based descriptor.
+
+## Runtime diagnostics
+
+- Unsupported named imports are logged when the PE image is mapped, before the plugin entry point runs. The log identifies the importing DLL and symbol and states that a diagnostic stub was installed; a stub is not a Windows API implementation.
+- Unsupported ordinal imports are tracked separately by DLL and ordinal, rather than being collapsed into one generic placeholder.
+- If a plugin later calls a diagnostic stub, the first call is logged separately. This distinguishes an unresolved import from an import that the plugin actually exercised.
+
+## Current loader path
+
+- The loader scans PE plugins under `mods/` and VISE plugin locations under `plugins/` and package plugin manifests.
+- A loaded PE image receives TLS process-attach callbacks and its DLL entry point when present.
+- The loader has a bounded module/image budget. Passing PE mapping and import binding does not prove that a plugin's Windows API or PC-game assumptions are compatible.
