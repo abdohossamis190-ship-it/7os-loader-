@@ -514,7 +514,7 @@ void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, int
 
 void vise_menu_execution(uint64_t started, uint64_t completed, uint64_t tick_calls) {
     static constexpr char kId[] = "7osml_diagnostics";
-    static constexpr char* const labels[] = {"Luau scripts started", "Luau scripts completed", "Luau tick callbacks"};
+    static constexpr const char* labels[] = {"VISE script callbacks started", "VISE script callbacks completed", "VISE tick callbacks"};
     char values[3][96];
     snprintf(values[0], sizeof values[0], "%llu", static_cast<unsigned long long>(started));
     snprintf(values[1], sizeof values[1], "%llu", static_cast<unsigned long long>(completed));
