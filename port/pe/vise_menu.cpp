@@ -91,7 +91,10 @@ VISE_CALL vise_status_t register_submenu(const char* id, const char* title, cons
     const Module* const m = module_at(__builtin_return_address(0));
     made.owner = m ? m->base : nullptr;
     MenuPage** at = page_named(made.id);
-    if (at) drop_rows([&](const MenuRow& r) { return !strcmp(r.page, made.id); });
+    if (at) {
+        if (g_view_page == (*at)->handle) g_view_page = 0, g_cursor = g_top = 0;
+        drop_rows([&](const MenuRow& r) { return !strcmp(r.page, made.id); });
+    }
     else if (g_page_count < kMenuPages && (g_pages[g_page_count] = static_cast<MenuPage*>(malloc(sizeof made)))) at = &g_pages[g_page_count++];
     if (!at) return VISE_ERR_OUT_OF_MEMORY;
     *out = made.handle = ++g_last;
@@ -349,7 +352,7 @@ void draw_menu() {
     const float body_h = kRowH * static_cast<float>(shown > 0 ? shown : 1);
     host_rect(kMenuX, kMenuY, kMenuW, kTitleH, kTitleBg);
     host_rect(kMenuX, kMenuY + kTitleH, kMenuW, body_h, kBg);
-    draw_border();
+    draw_border(body_h);
     char counter[24];
     snprintf(counter, sizeof counter, "%d/%d", rows ? g_cursor + 1 : 0, rows);
     const int at = page_index(g_view_page);
