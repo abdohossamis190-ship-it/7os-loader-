@@ -31,10 +31,11 @@ Handle g_view_page;
 int g_cursor, g_top;
 uint32_t g_last_pad;
 
-constexpr float kMenuX = 0.045f, kMenuY = 0.085f, kMenuW = 0.36f;
-constexpr float kTitleH = 0.052f, kRowH = 0.041f, kTextScale = 0.37f;
+constexpr float kMenuX = 0.045f, kMenuY = 0.085f, kMenuW = 0.315f;
+constexpr float kTitleH = 0.047f, kRowH = 0.0365f, kTextScale = 0.345f;
 constexpr int kVisibleRows = 8;
 constexpr uint32_t kBg = 0x090D19F0, kTitleBg = 0xB91E68F2;
+constexpr uint32_t kCounterBg = 0x7A1248E8;
 constexpr uint32_t kSelected = 0xF2F4FFFF, kText = 0xF4F6FFFF;
 constexpr uint32_t kSelectedText = 0x111827FF, kBorder = 0xE34B91FF;
 
@@ -355,8 +356,15 @@ void draw_menu() {
     snprintf(counter, sizeof counter, "%d/%d", rows ? g_cursor + 1 : 0, rows);
     const int at = page_index(g_view_page);
     const char* title = at < 0 ? "VISE" : g_pages[at]->title;
-    ui::text(title, kMenuX + 0.01f, kMenuY + 0.005f, kTextScale, menu_colour(kText), 2);
-    ui::text(counter, kMenuX + kMenuW - 0.01f, kMenuY + 0.005f, kTextScale, menu_colour(kText), 2);
+    // Keep the page position inside a compact badge in the title bar.
+    // The text API supports centred positioning, avoiding the old right-edge overflow.
+    const float badge_w = 0.038f;
+    const float badge_h = 0.027f;
+    const float badge_x = kMenuX + kMenuW - badge_w - 0.008f;
+    const float badge_y = kMenuY + (kTitleH - badge_h) * 0.5f;
+    ui::text(title, kMenuX + 0.012f, kMenuY + 0.006f, kTextScale, menu_colour(kText), 2);
+    ui::rect(badge_x, badge_y, badge_w, badge_h, menu_colour(kCounterBg), 2);
+    ui::text(counter, badge_x + badge_w * 0.5f, badge_y + 0.004f, 0.30f, menu_colour(kText), 3, 0, true);
     for (int i = 0; i < shown; i++) {
         const int ordinal = g_top + i;
         const float y = kMenuY + kTitleH + kRowH * static_cast<float>(i);
