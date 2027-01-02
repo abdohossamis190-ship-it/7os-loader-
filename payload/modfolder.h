@@ -437,10 +437,9 @@ static void vise_package_walk(struct ModSet* s, const char* disk, const char* vi
             if (s->count > before) ++*files;
         }
         free(names[i]);
+        names[i] = 0;
     }
-    for (int i = 0; i < n; i++) {
-        // Entries already released above are nulled to keep cleanup single-pass.
-    }
+    for (int i = 0; i < n; i++) free(names[i]);
     free(names);
 }
 
@@ -470,10 +469,9 @@ static int mods_add_vise_packages(struct ModSet* s, const char* folder) {
             printf("vise: paquete %s preparado (%d archivos)\n", names[i], files - before);
         }
         free(names[i]);
+        names[i] = 0;
     }
-    for (int i = 0; i < n; i++) {
-        // Package names are released in the loop; see the null-safe cleanup below.
-    }
+    for (int i = 0; i < n; i++) free(names[i]);
     free(names);
     if (packages) printf("vise: %d paquetes Luau, %d archivos preparados desde %s\n", packages, files, folder);
     return packages;
