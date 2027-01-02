@@ -454,13 +454,9 @@ static int mods_add_vise_packages(struct ModSet* s, const char* folder) {
         struct stat package_st, manifest_st;
         const int long_path = snprintf(package, sizeof package, "%s/%s", folder, names[i]) >= (int)sizeof package;
         const int long_manifest = snprintf(manifest, sizeof manifest, "%s/vise.mod.json", package) >= (int)sizeof manifest;
-        char disabled[896];
-        struct stat disabled_st;
-        const int long_disabled = snprintf(disabled, sizeof disabled, "%s/.7os-disabled", package) >= (int)sizeof disabled;
-        const int is_disabled = !long_disabled && !lstat(disabled, &disabled_st);
         const int long_virt = snprintf(virt, sizeof virt, "packages/%s", names[i]) >= (int)sizeof virt;
-        if (!vise_package_id(names[i]) || long_path || long_manifest || long_disabled || long_virt ||
-            lstat(package, &package_st) || !S_ISDIR(package_st.st_mode) || is_disabled ||
+        if (!vise_package_id(names[i]) || long_path || long_manifest || long_virt ||
+            lstat(package, &package_st) || !S_ISDIR(package_st.st_mode) ||
             lstat(manifest, &manifest_st) || !S_ISREG(manifest_st.st_mode) ||
             manifest_st.st_size <= 0 || manifest_st.st_size > (64 << 10)) {
             free(names[i]);
