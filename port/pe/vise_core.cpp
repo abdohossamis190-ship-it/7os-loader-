@@ -445,7 +445,8 @@ void run() {
     int watch_state = -1;
     const char* watch_result = "watch export missing";
     char fs_result[96] = {};
-    const uint32_t fs_attributes = attributes_of(kScripts);
+    static constexpr char kScriptsVfs[] = "scripts";
+    const uint32_t fs_attributes = attributes_of(kScriptsVfs);
     if (fs_attributes != kNoAttributes && (fs_attributes & kAttrDir))
         snprintf(fs_result, sizeof fs_result, "directory visible to VFS");
     else if (fs_attributes != kNoAttributes)
