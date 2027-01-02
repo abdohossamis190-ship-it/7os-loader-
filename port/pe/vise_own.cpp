@@ -21,7 +21,7 @@ namespace vp {
 namespace pe {
 namespace {
 
-enum class Want : uint8_t { Ped, Vehicle, Object, Give };
+enum class Want : uint8_t { Ped, Vehicle, Object };
 enum State : int32_t { kUnknown, kPending, kReady, kFailed };
 struct Entity { uint64_t cells[2]; };
 struct Request {
@@ -37,11 +37,6 @@ struct Request {
 constexpr int kRequests = 64;
 Request g_requests[kRequests];
 uint32_t g_last;
-
-MsFn<int, const Entity*, uint32_t> give_weapon() {
-    static const auto fn = vicehook_fn<int, const Entity*, uint32_t>("giveWeapon");
-    return fn;
-}
 
 Request* oldest() {
     Request* first = nullptr;
@@ -59,7 +54,6 @@ void work() {
             case Want::Ped: ok = spawnPed(now.model, now.at, now.heading, &made) != 0; break;
             case Want::Vehicle: ok = spawnVehicle(now.model, now.at, now.heading, &made) != 0; break;
             case Want::Object: ok = spawnObject(now.model, now.at, &made) != 0; break;
-            case Want::Give: ok = give_weapon()(&now.entity, static_cast<uint32_t>(now.model)) != 0; break;
             }
             if (r->id != now.id) continue;
             r->entity = made, r->state = ok ? kReady : kFailed;
@@ -127,17 +121,6 @@ vise_status_t release(vise_native_ctx_v1* c) {
     else *r = {};
     return answer_with(c, 1);
 }
-vise_status_t give(vise_native_ctx_v1* c) {
-    constexpr uint64_t kMost = 65535;
-    if (c->arg_count < 4 || !(c->args[0] | c->args[1]) || !static_cast<uint32_t>(c->args[2])) return VISE_ERR_INVALID_ARG;
-    const uint32_t count = cell<uint32_t>(c, 3);
-    if (!count || count > kMost) return VISE_ERR_INVALID_ARG;
-    Request r{};
-    r.kind = Want::Give, r.model = static_cast<uint32_t>(c->args[2]);
-    memcpy(&r.entity, c->args, sizeof r.entity);
-    return answer_with(c, ask(r) != 0);
-}
-
 uint32_t g_subtitle;
 vise_status_t subtitle(vise_native_ctx_v1* c) {
     constexpr int kUsual = 5000, kMost = 30000;
@@ -170,7 +153,6 @@ const Own kOwn[] = {
     {tag("VISETRO1"), "_CREATE_OBJECT_TRACKED", create<Want::Object, true>, nullptr},
     {tag("VISETRR1"), "_CREATE_RESULT", result, nullptr},
     {tag("VISETRX1"), "_CREATE_RELEASE", release, nullptr},
-    {tag("VISEGIV1"), "_GIVE_ITEM_TO_PED", give, "giveWeapon"},
     {tag("VISESUB1"), "_SHOW_SUBTITLE", subtitle, "hudSubtitle"},
     {tag("VISESUB0"), "_CLEAR_SUBTITLE", no_subtitle, "hudSubtitleClear"},
 };
@@ -187,6 +169,8 @@ uint64_t vise_own_id(vise_str_view_t name) {
         if (is(o.name)) return offered(o) ? o.id : 0;
     for (int i = 0; i < kPoseOwnCount; i++)
         if (is(kPoseOwn[i].name)) return pose_possible() ? kPoseOwn[i].id : 0;
+    for (int i = 0; i < kMoneyOwnCount; i++)
+        if (is(kMoneyOwn[i].name)) return kMoneyOwn[i].id;
     return 0;
 }
 bool vise_own_call(uint64_t id, vise_native_ctx_v1* c, vise_status_t* out) {
@@ -194,6 +178,8 @@ bool vise_own_call(uint64_t id, vise_native_ctx_v1* c, vise_status_t* out) {
         if (o.id == id && offered(o)) return *out = o.fn(c), true;
     for (int i = 0; i < kPoseOwnCount; i++)
         if (kPoseOwn[i].id == id) return *out = kPoseOwn[i].fn(c), true;
+    for (int i = 0; i < kMoneyOwnCount; i++)
+        if (kMoneyOwn[i].id == id) return *out = kMoneyOwn[i].fn(c), true;
     return false;
 }
 
