@@ -26,7 +26,7 @@ bool g_scripted[kModules];
 
 constexpr int kMissing = 256;
 constexpr size_t kStubSize = 24;
-struct Missing { const char *dll, *name; uint32_t calls; };
+struct Missing { const char *dll, *name; uint32_t ordinal, calls; bool by_ordinal; };
 Missing g_missing[kMissing];
 int g_missing_count;
 alignas(16) uint8_t g_stubs[kMissing][kStubSize];
@@ -431,11 +431,23 @@ bool is_windows(const void* address) {
 
 void* missing_stub(const char* dll, const char* name) {
     for (int i = 0; i < g_missing_count; i++)
-        if (!strcmp(g_missing[i].name, name)) return g_stubs[i];
+        if (!g_missing[i].by_ordinal && !strcmp(g_missing[i].dll, dll) && !strcmp(g_missing[i].name, name)) return g_stubs[i];
     if (g_missing_count == kMissing) return nullptr;
     const int i = g_missing_count++;
-    g_missing[i] = {dll, name, 0};
+    g_missing[i] = {dll, name, 0, 0, false};
     write_stub(g_stubs[i], static_cast<uint32_t>(i));
+    logf("[pe] import no compatible: %s!%s; se instala stub de diagnostico", dll, name);
+    return g_stubs[i];
+}
+
+void* missing_ordinal_stub(const char* dll, uint32_t ordinal) {
+    for (int i = 0; i < g_missing_count; i++)
+        if (g_missing[i].by_ordinal && !strcmp(g_missing[i].dll, dll) && g_missing[i].ordinal == ordinal) return g_stubs[i];
+    if (g_missing_count == kMissing) return nullptr;
+    const int i = g_missing_count++;
+    g_missing[i] = {dll, "(por numero)", ordinal, 0, true};
+    write_stub(g_stubs[i], static_cast<uint32_t>(i));
+    logf("[pe] import no compatible: %s ordinal #%u; se instala stub de diagnostico", dll, ordinal);
     return g_stubs[i];
 }
 
@@ -454,7 +466,7 @@ void note_absent(const char* module, const char* name) {
 void* resolve_import(const char* dll, const char* name, uint32_t ordinal) {
     if (!name) {
         logf("[pe] import por numero: %s #%u", dll, ordinal);
-        return missing_stub(dll, "(por numero)");
+        return missing_ordinal_stub(dll, ordinal);
     }
     if (void* const fn = find_windows(name)) return fn;
     if (void* const fn = find_row(*vicehook_table(), name)) return fn;
