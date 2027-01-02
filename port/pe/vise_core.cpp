@@ -69,7 +69,7 @@ int g_natives_off;
 bool g_menu_open;
 bool g_started;
 uint64_t g_frames;
-uint64_t g_luau_script_started, g_luau_script_completed, g_luau_tick_calls;
+uint64_t g_luau_tick_calls;
 uint32_t g_watching;
 bool g_in_turn;
 struct Fiber { uint32_t slot, generation; };
@@ -300,9 +300,7 @@ void run_fiber() {
         g_fiber = &me;
         {
             const Turn_ turn;
-            ++g_luau_script_started;
             reinterpret_cast<vise_script_fn>(s.fn)(s.user);
-            ++g_luau_script_completed;
         }
         g_fiber = nullptr;
         if (s.use == Use::Script && s.generation == me.generation) s.use = Use::None;
@@ -375,6 +373,45 @@ template <class F> F luau_export(const char* name) {
         if (alive(&g_plugins[i]))
             if (void* const f = image_export(*g_plugins[i].image, name)) return reinterpret_cast<F>(f);
     return nullptr;
+}
+
+constexpr size_t kLuauScriptSnapshotBytes = 64u << 10;
+char g_luau_script_snapshot[kLuauScriptSnapshotBytes];
+
+int count_json_token(const char* json, const char* token) {
+    int count = 0;
+    const size_t length = strlen(token);
+    for (const char* at = json; (at = strstr(at, token)); at += length) ++count;
+    return count;
+}
+
+int count_json_nonempty_string(const char* json, const char* field) {
+    int count = 0;
+    const size_t length = strlen(field);
+    for (const char* at = json; (at = strstr(at, field));) {
+        at += length;
+        if (*at && *at != '"') ++count;
+    }
+    return count;
+}
+
+void update_luau_script_diagnostics() {
+    using ListFn = MsFn<vise_status_t, char*, size_t, size_t*>;
+    const ListFn list = luau_export<ListFn>("vise_luau_dev_list_scripts");
+    if (!list) {
+        vise_menu_luau_scripts(-1, -1, "list export missing");
+        return;
+    }
+    size_t written = 0;
+    const vise_status_t status = list(g_luau_script_snapshot, sizeof g_luau_script_snapshot, &written);
+    if (status != VISE_OK) {
+        vise_menu_luau_scripts(-1, -1, vise_status_name(status));
+        return;
+    }
+    g_luau_script_snapshot[sizeof g_luau_script_snapshot - 1] = '\\0';
+    const int active = count_json_token(g_luau_script_snapshot, "\\"active\\":true");
+    const int errors = count_json_nonempty_string(g_luau_script_snapshot, "\\"last_error\\":\\"");
+    vise_menu_luau_scripts(active, errors, "ok");
 }
 void ticks() {
     const Turn_ turn;
@@ -513,11 +550,14 @@ void run() {
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
-        if ((g_frames & 63u) == 0) vise_menu_execution(g_luau_script_started, g_luau_script_completed, g_luau_tick_calls);
         pc_menu_frame();
         vise_menu_frame();
         deliver_queued();
         ticks();
+        if ((g_frames & 63u) == 0) {
+            vise_menu_execution(g_luau_tick_calls);
+            update_luau_script_diagnostics();
+        }
         vise_air_frame();
         hud(luau_ui);
     }
