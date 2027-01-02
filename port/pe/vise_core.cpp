@@ -69,6 +69,7 @@ int g_natives_off;
 bool g_menu_open;
 bool g_started;
 uint64_t g_frames;
+uint64_t g_luau_script_started, g_luau_script_completed, g_luau_tick_calls;
 uint32_t g_watching;
 bool g_in_turn;
 struct Fiber { uint32_t slot, generation; };
@@ -299,7 +300,9 @@ void run_fiber() {
         g_fiber = &me;
         {
             const Turn_ turn;
+            ++g_luau_script_started;
             reinterpret_cast<vise_script_fn>(s.fn)(s.user);
+            ++g_luau_script_completed;
         }
         g_fiber = nullptr;
         if (s.use == Use::Script && s.generation == me.generation) s.use = Use::None;
@@ -381,6 +384,7 @@ void ticks() {
         const double dt = s.last_ms ? (now - s.last_ms) / 1000.0 : 0.0;
         s.last_ms = now ? now : 1;
         reinterpret_cast<vise_tick_fn>(s.fn)(s.user, dt);
+        ++g_luau_tick_calls;
     }
 }
 void hud(MsFn<vise_status_t, int> luau_ui) {
@@ -509,6 +513,7 @@ void run() {
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
+        if ((g_frames & 63u) == 0) vise_menu_execution(g_luau_script_started, g_luau_script_completed, g_luau_tick_calls);
         pc_menu_frame();
         vise_menu_frame();
         deliver_queued();
