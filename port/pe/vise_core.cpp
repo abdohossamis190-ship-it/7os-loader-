@@ -2,6 +2,7 @@
 #include "vise_log.h"
 #include "vise_menu.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
