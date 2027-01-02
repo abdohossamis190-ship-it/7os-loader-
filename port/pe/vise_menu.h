@@ -44,7 +44,8 @@ struct Table;
 const Table* vise_menu_table();
 void vise_menu_frame();
 void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, int scripts, const char* watch_result, const char* watch_path, const char* fs_result);
-void vise_menu_execution(uint64_t started, uint64_t completed, uint64_t tick_calls);
+void vise_menu_execution(uint64_t tick_calls);
+void vise_menu_luau_scripts(int active, int errors, const char* status);
 void vise_menu_plugins(const char* const* names, const char* const* details, int count);
 void vise_menu_forget(const void* owner);
 
