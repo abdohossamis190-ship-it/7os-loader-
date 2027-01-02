@@ -443,7 +443,7 @@ void run() {
     if (watch) {
         // VISE's Luau watcher uses the target filesystem directly on PS5.
         // Keep scripts beside the existing VicePort saves/convertidos data.
-        static constexpr char kScripts[] = "/data/VicePort/scripts";
+        static constexpr char kScripts[] = "/data/viceport/scripts";
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
         watch_state = g_watching ? 1 : 0;
