@@ -460,6 +460,7 @@ static int mods_add_vise_packages(struct ModSet* s, const char* folder) {
             lstat(manifest, &manifest_st) || !S_ISREG(manifest_st.st_mode) ||
             manifest_st.st_size <= 0 || manifest_st.st_size > (64 << 10)) {
             free(names[i]);
+            names[i] = 0;
             continue;
         }
         const int before = files;
