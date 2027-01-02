@@ -26,7 +26,7 @@ static int DllMain(void*, unsigned int, void*) {
     vp::pe::threads_install(reinterpret_cast<vp::pe::Sysarch>(g_head.sysarch));
     vp::pe::signals_install(reinterpret_cast<vp::pe::SigActionFn>(g_head.sigaction), VP_LOOSE_GET_DEVICE, reinterpret_cast<uint64_t>(&g_head));
     vp::pe::pc_absent_install(reinterpret_cast<vp::pe::MapFn>(g_head.map));
-    const int started = vp::pe::load_mods(g_head.dll_room ? reinterpret_cast<uint8_t*>(&g_head) + g_head.dll_room : nullptr, g_head.dll_room_size);
+    (void)vp::pe::load_mods(g_head.dll_room ? reinterpret_cast<uint8_t*>(&g_head) + g_head.dll_room : nullptr, g_head.dll_room_size);
     // VISE must be initialized after root ASI/DLL modules are registered, on every game start.
     vp::pe::load_vise();
     // DllMain reports successful loader initialization, not the number of discovered mods.
