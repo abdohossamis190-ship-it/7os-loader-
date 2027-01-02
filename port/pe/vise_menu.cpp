@@ -9,6 +9,7 @@
 #include "host_api.h"
 #include "../../host/ui/pad.h"
 #include "vise_abi.h"
+#include "../../host/ui/screen.h"
 #include "win.h"
 
 namespace vp {
@@ -337,13 +338,9 @@ void row_text(const MenuRow& r, char* out, size_t cap) {
     else if (r.kind == MenuKind::Info && r.about[0]) snprintf(out, cap, "%s: %s", r.label, r.about);
     else snprintf(out, cap, "%s", r.label);
 }
-void draw_border(float body_h) {
-    constexpr float t = 0.0015f;
-    const float bottom = kMenuY + kTitleH + body_h;
-    host_rect(kMenuX, kMenuY, kMenuW, t, kBorder);
-    host_rect(kMenuX, kMenuY, t, kTitleH + body_h, kBorder);
-    host_rect(kMenuX + kMenuW - t, kMenuY, t, kTitleH + body_h, kBorder);
-    host_rect(kMenuX, bottom, kMenuW, t, kBorder);
+ui::Rgba menu_colour(uint32_t value) {
+    return {static_cast<uint8_t>(value >> 24), static_cast<uint8_t>(value >> 16),
+            static_cast<uint8_t>(value >> 8), static_cast<uint8_t>(value)};
 }
 void draw_menu() {
     if (!g_open) return;
@@ -351,20 +348,20 @@ void draw_menu() {
     const int rows = visible_rows(g_view_page);
     const int shown = rows - g_top < kVisibleRows ? rows - g_top : kVisibleRows;
     const float body_h = kRowH * static_cast<float>(shown > 0 ? shown : 1);
-    host_rect(kMenuX, kMenuY, kMenuW, kTitleH, kTitleBg);
-    host_rect(kMenuX, kMenuY + kTitleH, kMenuW, body_h, kBg);
-    draw_border(body_h);
+    ui::rect(kMenuX, kMenuY, kMenuW, kTitleH, menu_colour(kTitleBg), 0);
+    ui::rect(kMenuX, kMenuY + kTitleH, kMenuW, body_h, menu_colour(kBg), 0);
+    ui::outline(kMenuX, kMenuY, kMenuW, kTitleH + body_h, 2.f, menu_colour(kBorder), 3);
     char counter[24];
     snprintf(counter, sizeof counter, "%d/%d", rows ? g_cursor + 1 : 0, rows);
     const int at = page_index(g_view_page);
     const char* title = at < 0 ? "VISE" : g_pages[at]->title;
-    host_text(title, kMenuX + 0.01f, kMenuY + 0.005f, kTextScale, kText, 0);
-    host_text(counter, kMenuX + kMenuW - 0.01f, kMenuY + 0.005f, kTextScale, kText, 2);
+    ui::text(title, kMenuX + 0.01f, kMenuY + 0.005f, kTextScale, menu_colour(kText), 2);
+    ui::text(counter, kMenuX + kMenuW - 0.01f, kMenuY + 0.005f, kTextScale, menu_colour(kText), 2);
     for (int i = 0; i < shown; i++) {
         const int ordinal = g_top + i;
         const float y = kMenuY + kTitleH + kRowH * static_cast<float>(i);
         const bool selected = ordinal == g_cursor;
-        if (selected) host_rect(kMenuX, y, kMenuW, kRowH, kSelected);
+        if (selected) ui::rect(kMenuX, y, kMenuW, kRowH, menu_colour(kSelected), 1);
         char label[256];
         if (at < 0) {
             snprintf(label, sizeof label, "%s", g_pages[ordinal]->title);
@@ -373,7 +370,8 @@ void draw_menu() {
         } else {
             label[0] = '\0';
         }
-        host_text(label, kMenuX + 0.01f, y + 0.0015f, kTextScale, selected ? kSelectedText : kText, 0);
+        ui::text(label, kMenuX + 0.01f, y + 0.0015f, kTextScale,
+                 menu_colour(selected ? kSelectedText : kText), 2);
     }
 }
 void menu_input() {
