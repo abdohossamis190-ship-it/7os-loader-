@@ -337,12 +337,13 @@ void row_text(const MenuRow& r, char* out, size_t cap) {
     else if (r.kind == MenuKind::Info && r.about[0]) snprintf(out, cap, "%s: %s", r.label, r.about);
     else snprintf(out, cap, "%s", r.label);
 }
-void draw_border() {
+void draw_border(float body_h) {
     constexpr float t = 0.0015f;
+    const float bottom = kMenuY + kTitleH + body_h;
     host_rect(kMenuX, kMenuY, kMenuW, t, kBorder);
-    host_rect(kMenuX, kMenuY + kTitleH, t, kTitleH + kRowH * kVisibleRows, kBorder);
-    host_rect(kMenuX + kMenuW - t, kMenuY + kTitleH, t, kTitleH + kRowH * kVisibleRows, kBorder);
-    host_rect(kMenuX, kMenuY + kTitleH + kRowH * kVisibleRows, kMenuW, t, kBorder);
+    host_rect(kMenuX, kMenuY, t, kTitleH + body_h, kBorder);
+    host_rect(kMenuX + kMenuW - t, kMenuY, t, kTitleH + body_h, kBorder);
+    host_rect(kMenuX, bottom, kMenuW, t, kBorder);
 }
 void draw_menu() {
     if (!g_open) return;
