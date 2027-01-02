@@ -408,9 +408,10 @@ void update_luau_script_diagnostics() {
         vise_menu_luau_scripts(-1, -1, vise_status_name(status));
         return;
     }
-    g_luau_script_snapshot[sizeof g_luau_script_snapshot - 1] = '\\0';
-    const int active = count_json_token(g_luau_script_snapshot, "\\"active\\":true");
-    const int errors = count_json_nonempty_string(g_luau_script_snapshot, "\\"last_error\\":\\"");
+    const size_t end = written < sizeof g_luau_script_snapshot ? written : sizeof g_luau_script_snapshot - 1;
+    g_luau_script_snapshot[end] = '\0';
+    const int active = count_json_token(g_luau_script_snapshot, "\"active\":true");
+    const int errors = count_json_nonempty_string(g_luau_script_snapshot, "\"last_error\":\"");
     vise_menu_luau_scripts(active, errors, "ok");
 }
 void ticks() {
