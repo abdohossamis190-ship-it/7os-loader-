@@ -33,13 +33,7 @@ bool g_row_busy;
 constexpr int kKept = 4;
 struct Kept { uint8_t* bytes; uint32_t size, from_size; uint64_t from; uint32_t rows; } g_kept[kKept];
 int g_next_kept;
-constexpr RowWords kModWords[kModRows] = {
-    {"PREFAB_List_Item_VIMod1", "VIMOD_ROW_1", "VIMod_Open_1"}, {"PREFAB_List_Item_VIMod2", "VIMOD_ROW_2", "VIMod_Open_2"},
-    {"PREFAB_List_Item_VIMod3", "VIMOD_ROW_3", "VIMod_Open_3"}, {"PREFAB_List_Item_VIMod4", "VIMOD_ROW_4", "VIMod_Open_4"},
-    {"PREFAB_List_Item_VIMod5", "VIMOD_ROW_5", "VIMod_Open_5"},
-};
-constexpr uint32_t kOwnRow = 1u << kModRows;
-uint32_t g_mod_rows, g_listed, g_picked;
+constexpr uint32_t kOwnRow = 1u;
 uint32_t rows_wanted() { return g_chosen ? kOwnRow : 0; }
 
 uint64_t mark_of(const uint8_t* p, uint32_t n) {
@@ -52,21 +46,14 @@ void tell_text(const char* field, const char* text) {
     static int told;
     if (told < 40) told++, logf("[menu]   %s = %s", field, text);
 }
-uint8_t* rows_put(const void* data, uint32_t size, uint32_t rows, uint32_t* made) {
+uint8_t* rows_put(const void* data, uint32_t size, uint32_t* made) {
+    const size_t room = row_room(size);
+    uint8_t* const out = static_cast<uint8_t*>(malloc(room));
+    const RowAdd result = out ? row_add(data, size, g_row, out, room, made, &tell_text) : RowAdd::NoRoom;
     static int told;
-    uint8_t* last = nullptr;
-    for (int i = 0; i <= kModRows; i++) {
-        const int slot = i == kModRows ? kModRows : kModRows - 1 - i;
-        if (!(rows >> slot & 1)) continue;
-        const size_t room = row_room(size);
-        uint8_t* const out = static_cast<uint8_t*>(malloc(room));
-        const RowAdd r = out ? row_add(data, size, slot == kModRows ? g_row : kModWords[slot], out, room, made, &tell_text) : RowAdd::NoRoom;
-        if (told < 8) told++, logf("[menu] fila de %s en la pausa: %s (%u bytes, ahora %u)", slot == kModRows ? "VIModLoader" : "un mod", row_add_name(r), size, *made);
-        free(last), last = nullptr;
-        if (r != RowAdd::Done) return free(out), nullptr;
-        data = last = out, size = *made;
-    }
-    return last;
+    if (told < 8) told++, logf("[menu] fila VISE en pausa: %s (%u bytes, ahora %u)", row_add_name(result), size, *made);
+    if (result != RowAdd::Done) return free(out), nullptr;
+    return out;
 }
 const void* with_rows(const void* data, uint32_t* size) {
     const uint32_t rows = rows_wanted();
@@ -77,13 +64,12 @@ const void* with_rows(const void* data, uint32_t* size) {
     for (const Kept& k : g_kept) if (k.bytes && k.from == from && k.from_size == *size && k.rows == rows) found = &k;
     if (!found) {
         uint32_t made = 0;
-        if (uint8_t* const out = rows_put(data, *size, rows, &made)) {
+        if (uint8_t* const out = rows_put(data, *size, &made)) {
             Kept& k = g_kept[g_next_kept++ % kKept];
             free(k.bytes), k = {out, made, *size, from, rows}, found = &k;
         }
     }
     if (found) data = found->bytes, *size = found->size;
-    __atomic_store_n(&g_listed, found ? rows : 0, __ATOMIC_RELEASE);
     __atomic_store_n(&g_row_busy, false, __ATOMIC_RELEASE);
     return data;
 }
