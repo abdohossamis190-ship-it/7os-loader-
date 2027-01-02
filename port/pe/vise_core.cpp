@@ -212,7 +212,7 @@ VISE_CALL vise_status_t resolve_native_name(void* ctx, vise_str_view_t name, uin
 VISE_CALL vise_status_t is_menu_open(void* ctx, int32_t* out) {
     if (out) *out = 0;
     if (!ctx || !out) return VISE_ERR_INVALID_ARG;
-    *out = host_menu_open() || g_menu_open;
+    *out = host_menu_open() || g_menu_open || menu_is_shown();
     return VISE_OK;
 }
 VISE_CALL vise_status_t target_image(void* ctx, vise_target_image_info_v1* out) {
