@@ -30,6 +30,10 @@ struct Plugin {
     const Image* image;
     const char* name;
     State state;
+    char display_name[129];
+    char version[65];
+    char author[129];
+    uint32_t callbacks[8];
 };
 enum class Use : uint8_t { None, Tick, Ui, Event, Script, Hud, Key, Hook };
 struct Slot {
@@ -77,6 +81,12 @@ struct NoNatives {
 };
 
 bool alive(const Plugin* p) { return p->state != State::Stopped; }
+bool copy_view(char* out, size_t room, vise_str_view_t view) {
+    if (!out || !room || (view.len && !view.data) || view.len >= room) return false;
+    if (view.len) memcpy(out, view.data, view.len);
+    out[view.len] = '\\0';
+    return true;
+}
 
 void remember(vise_log_level_t level, const char* text, size_t size) {
     if (size > VISE_LOG_HISTORY_LINE_BYTES) size = VISE_LOG_HISTORY_LINE_BYTES;
@@ -389,6 +399,18 @@ bool init(Plugin& p) {
     logf("[vise-init] %s: inicializando", p.name);
     const vise_status_t s = entry(&p.host, &info);
     if (s != VISE_OK) return logf("[vise-init] %s: fallo de inicializacion: %s", p.name, vise_status_name(s)), false;
+    if (info.size < sizeof info || info.abi_major != VISE_ABI_MAJOR ||
+        !info.name.data || !info.name.len || info.name.len > 128 ||
+        !info.version.data || !info.version.len || info.version.len > 64 ||
+        (info.author.len && !info.author.data) || memchr(info.name.data, 0, info.name.len) ||
+        memchr(info.version.data, 0, info.version.len) ||
+        (info.author.data && memchr(info.author.data, 0, info.author.len)) ||
+        !copy_view(p.display_name, sizeof p.display_name, info.name) ||
+        !copy_view(p.version, sizeof p.version, info.version) ||
+        !copy_view(p.author, sizeof p.author, info.author)) {
+        logf("[vise-init] %s: invalid plugin metadata or ABI", p.name);
+        return false;
+    }
     const int pages_added = menu_page_count() - pages_before;
     const int rows_added = menu_row_count() - rows_before;
     logf("[vise-init] %s: inicializado; paginas +%d, filas +%d", p.name, pages_added, rows_added);
@@ -427,8 +449,34 @@ void run() {
         logf("[vise] Luau runtime no disponible: falta vise_luau_watch_directory; no se pueden ejecutar scripts/");
     }
     int loaded = 0, failed = 0;
-    for (int i = 0; i < g_plugin_count; i++) (alive(&g_plugins[i]) ? loaded : failed)++;
+    const char* plugin_names[kPlugins] = {};
+    char plugin_details[kPlugins][241] = {};
+    const char* plugin_detail_views[kPlugins] = {};
+    for (int i = 0; i < g_plugin_count; i++) {
+        Plugin& p = g_plugins[i];
+        (alive(&p) ? loaded : failed)++;
+        memset(p.callbacks, 0, sizeof p.callbacks);
+        for (const Slot& slot : g_slots)
+            if (slot.owner == &p && slot.use != Use::None) {
+                const unsigned kind = static_cast<unsigned>(slot.use);
+                if (kind < sizeof p.callbacks / sizeof p.callbacks[0]) ++p.callbacks[kind];
+            }
+        plugin_names[i] = p.display_name[0] ? p.display_name : p.name;
+        const unsigned total = p.callbacks[static_cast<unsigned>(Use::Tick)] +
+            p.callbacks[static_cast<unsigned>(Use::Ui)] +
+            p.callbacks[static_cast<unsigned>(Use::Event)] +
+            p.callbacks[static_cast<unsigned>(Use::Script)] +
+            p.callbacks[static_cast<unsigned>(Use::Hud)] +
+            p.callbacks[static_cast<unsigned>(Use::Key)] +
+            p.callbacks[static_cast<unsigned>(Use::Hook)];
+        snprintf(plugin_details[i], sizeof plugin_details[i], "%s | by %s | %s | %u callbacks",
+            p.version[0] ? p.version : "version unknown",
+            p.author[0] ? p.author : "author unknown",
+            alive(&p) ? "Loaded" : "Failed", total);
+        plugin_detail_views[i] = plugin_details[i];
+    }
     vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed);
+    vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
         pc_menu_frame();
