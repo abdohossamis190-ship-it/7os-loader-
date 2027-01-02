@@ -176,7 +176,13 @@ void load_vise() {
     log_plugin_inventory();
     static uint8_t base;
     int found = 0;
-    const auto start = [&] { if (!found++) module_add({"vise_core.dll", "vise_core.dll", &base, 1, nullptr, vise_core_table(), false}); };
+    static uint8_t menu;
+    const auto start = [&] {
+        if (!found++) {
+            module_add({"vise_core.dll", "vise_core.dll", &base, 1, nullptr, vise_core_table(), false});
+            module_add({"vise-menu.asi", "plugins\\\\vise-menu.asi", &menu, 1, nullptr, vise_menu_table(), false});
+        }
+    };
     for (Candidate c = next_dll("plugins/", nullptr); c.name; c = next_dll("plugins/", c.name)) start(), load_plugin(c);
     int at = 0;
     for (FolderItem item; folder_item("packages", &at, &item);) {
