@@ -439,6 +439,19 @@ void menu_shown(bool open) {
     g_last_pad = host_pad();
 }
 
+// Remove menu registrations owned by a plugin whose initialization failed.
+// The PS5 port currently has no hot-unload path, so this is also the safe
+// lifecycle cleanup point available for partially initialized plugins.
+void vise_menu_forget(const void* owner) {
+    if (!owner) return;
+    drop_rows([&](const MenuRow& r) {
+        const Module* const callback_module = r.fn ? module_at(r.fn) : nullptr;
+        return r.owner == owner || (callback_module && callback_module->base == owner);
+    });
+    for (int i = g_page_count; i-- > 0;)
+        if (g_pages[i]->owner == owner) drop_page(i);
+}
+
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
     while (MenuRow* const r = next_due()) {
