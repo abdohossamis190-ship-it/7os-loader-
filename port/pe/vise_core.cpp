@@ -384,8 +384,14 @@ bool init(Plugin& p) {
     p.host.ctx = &p;
     vise_plugin_info_v1 info{};
     info.size = sizeof info;
+    const int pages_before = menu_page_count();
+    const int rows_before = menu_row_count();
+    logf("[vise-init] %s: inicializando", p.name);
     const vise_status_t s = entry(&p.host, &info);
-    if (s != VISE_OK) return logf("[vise] %s no arranca: %s", p.name, vise_status_name(s)), false;
+    if (s != VISE_OK) return logf("[vise-init] %s: fallo de inicializacion: %s", p.name, vise_status_name(s)), false;
+    const int pages_added = menu_page_count() - pages_before;
+    const int rows_added = menu_row_count() - rows_before;
+    logf("[vise-init] %s: inicializado; paginas +%d, filas +%d", p.name, pages_added, rows_added);
     logf("[vise] %s en marcha: %.*s %.*s", p.name, static_cast<int>(info.name.data ? info.name.len : 0), info.name.data ? info.name.data : "",
          static_cast<int>(info.version.data ? info.version.len : 0), info.version.data ? info.version.data : "");
     return true;
