@@ -441,7 +441,7 @@ void run() {
     const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory");
     // Payload-side scanning imports /data/viceport/scripts into the VFS
     // under this game-relative directory before the host runtime starts.
-    static constexpr char kScripts[] = "scripts";
+    static constexpr char kScripts[] = "C:\\VicePort\\scripts";
     int watch_state = -1;
     const char* watch_result = "watch export missing";
     char fs_result[96] = {};
