@@ -1,10 +1,12 @@
 #include "pc_menu.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "../../host/core/menuhooks.h"
 #include "../win32/pcimage.h"
 #include "abi.h"
+#include "pause_row.h"
 #include "host_api.h"
 #include "pc_code.h"
 #include "thread.h"
@@ -24,12 +26,75 @@ bool g_asked, g_on;
 const void* g_given;
 bool g_passed;
 
+RowWords g_row;
+void (*g_chosen)();
+uint32_t g_row_event;
+bool g_row_busy;
+constexpr int kKept = 4;
+struct Kept { uint8_t* bytes; uint32_t size, from_size; uint64_t from; uint32_t rows; } g_kept[kKept];
+int g_next_kept;
+constexpr RowWords kModWords[kModRows] = {
+    {"PREFAB_List_Item_VIMod1", "VIMOD_ROW_1", "VIMod_Open_1"}, {"PREFAB_List_Item_VIMod2", "VIMOD_ROW_2", "VIMod_Open_2"},
+    {"PREFAB_List_Item_VIMod3", "VIMOD_ROW_3", "VIMod_Open_3"}, {"PREFAB_List_Item_VIMod4", "VIMOD_ROW_4", "VIMod_Open_4"},
+    {"PREFAB_List_Item_VIMod5", "VIMOD_ROW_5", "VIMod_Open_5"},
+};
+constexpr uint32_t kOwnRow = 1u << kModRows;
+uint32_t g_mod_rows, g_listed, g_picked;
+uint32_t rows_wanted() { return g_chosen ? kOwnRow : 0; }
+
+uint64_t mark_of(const uint8_t* p, uint32_t n) {
+    uint64_t h = 14695981039346656037ull, v = 0;
+    for (; n >= sizeof v; p += sizeof v, n -= sizeof v) memcpy(&v, p, sizeof v), h = (h ^ v) * 1099511628211ull, h ^= h >> 29;
+    for (; n; p++, n--) h = (h ^ *p) * 1099511628211ull;
+    return h;
+}
+void tell_text(const char* field, const char* text) {
+    static int told;
+    if (told < 40) told++, logf("[menu]   %s = %s", field, text);
+}
+uint8_t* rows_put(const void* data, uint32_t size, uint32_t rows, uint32_t* made) {
+    static int told;
+    uint8_t* last = nullptr;
+    for (int i = 0; i <= kModRows; i++) {
+        const int slot = i == kModRows ? kModRows : kModRows - 1 - i;
+        if (!(rows >> slot & 1)) continue;
+        const size_t room = row_room(size);
+        uint8_t* const out = static_cast<uint8_t*>(malloc(room));
+        const RowAdd r = out ? row_add(data, size, slot == kModRows ? g_row : kModWords[slot], out, room, made, &tell_text) : RowAdd::NoRoom;
+        if (told < 8) told++, logf("[menu] fila de %s en la pausa: %s (%u bytes, ahora %u)", slot == kModRows ? "VIModLoader" : "un mod", row_add_name(r), size, *made);
+        free(last), last = nullptr;
+        if (r != RowAdd::Done) return free(out), nullptr;
+        data = last = out, size = *made;
+    }
+    return last;
+}
+const void* with_rows(const void* data, uint32_t* size) {
+    const uint32_t rows = rows_wanted();
+    if (!rows || !data || !row_wanted(data, *size)) return data;
+    while (__atomic_exchange_n(&g_row_busy, true, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
+    const uint64_t from = mark_of(static_cast<const uint8_t*>(data), *size);
+    const Kept* found = nullptr;
+    for (const Kept& k : g_kept) if (k.bytes && k.from == from && k.from_size == *size && k.rows == rows) found = &k;
+    if (!found) {
+        uint32_t made = 0;
+        if (uint8_t* const out = rows_put(data, *size, rows, &made)) {
+            Kept& k = g_kept[g_next_kept++ % kKept];
+            free(k.bytes), k = {out, made, *size, from, rows}, found = &k;
+        }
+    }
+    if (found) data = found->bytes, *size = found->size;
+    __atomic_store_n(&g_listed, found ? rows : 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_row_busy, false, __ATOMIC_RELEASE);
+    return data;
+}
+
 using PcLayout = MsFn<uint64_t, void*, uint64_t, const void*, uint32_t, const char*, uint64_t>;
 using PcEvent = MsFn<uint64_t, void*, uint32_t, const UiEvent*>;
 uint64_t real_layout(void* reader, uint64_t, const void* data, uint32_t size, const char* name, uint64_t extra) {
     const LayoutFn real = menuhooks_layout();
     static int told;
     if (data != g_given && told < 4) told++, logf("[pe] un mod ha cambiado un diseno de pantalla: ahora, %u bytes", size);
+    data = with_rows(data, &size);
     return real ? real(reader, data, size, name, extra) : 0;
 }
 uint64_t real_event(void* manager, uint32_t channel, const UiEvent* event) {
@@ -86,6 +151,7 @@ void mod_event(void* p) {
     tell_chosen(a.channel, *a.event, !g_passed);
 }
 uint64_t on_event(void* manager, uint32_t channel, const UiEvent* event) {
+    if (event && g_chosen && channel == kRowChannel && event->what == kChosen && event->who == g_row_event) return g_chosen(), 1;
     if (event && changed(kPcEvent)) {
         Event a = {manager, channel, event, 0};
         if (thread_visit(event->what == kChosen ? kLongMs : kShortMs, &mod_event, &a)) return a.result;
@@ -114,13 +180,14 @@ bool pc_menu_opens(uint64_t at, uint64_t size) {
         if (at >= g_image + rva && size <= kPcMenuEntry && at + size <= g_image + rva + kPcMenuEntry) return true;
     return false;
 }
+void pc_menu_row(const RowWords& words, void (*chosen)()) { g_row = words, g_row_event = chosen ? row_hash(words.event) : 0, g_chosen = chosen; }
 void pc_menu_frame() {
-    if (g_on || !(changed(kPcLayout) || changed(kPcEvent))) return;
-    if (!g_asked) {
+    if (!g_asked && (changed(kPcLayout) || changed(kPcEvent))) {
         g_asked = true;
         host_allow_pause();
         logf("[pe] un mod quiere su fila en el menu de pausa");
     }
+    if (g_on || !(g_asked || rows_wanted())) return;
     g_on = menuhooks_ask(&on_layout, &on_event);
     if (g_on) logf("[pe] menu de pausa: enganchado");
 }
