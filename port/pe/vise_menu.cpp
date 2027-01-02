@@ -451,6 +451,55 @@ void vise_menu_forget(const void* owner) {
         if (g_pages[i]->owner == owner) drop_page(i);
 }
 
+void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed) {
+    static constexpr char kId[] = "7osml_diagnostics";
+    static constexpr char kTitle[] = "7OS Loader Status";
+    MenuPage** page = page_named(kId);
+    if (!page) {
+        if (g_page_count >= kMenuPages) return;
+        MenuPage made{};
+        strcpy(made.id, kId);
+        strcpy(made.title, kTitle);
+        made.handle = ++g_last;
+        MenuPage* const fresh = static_cast<MenuPage*>(malloc(sizeof made));
+        if (!fresh) return;
+        *fresh = made;
+        g_pages[g_page_count++] = fresh;
+        g_version++;
+    }
+
+    const char* const labels[] = {"Luau runtime", "Script watcher", "VISE plugins", "Script folder"};
+    char values[4][96];
+    snprintf(values[0], sizeof values[0], "%s", runtime ? "Available" : "Missing: compatible runtime not loaded");
+    snprintf(values[1], sizeof values[1], "%s", watcher > 0 ? "Active" : watcher == 0 ? "Failed to start" : "Unavailable");
+    snprintf(values[2], sizeof values[2], "%d loaded, %d failed", loaded, failed);
+    snprintf(values[3], sizeof values[3], "%s", watcher > 0 ? "scripts/ is being watched" : "scripts/ is not being watched");
+
+    for (int i = 0; i < 4; i++) {
+        MenuRow* row = nullptr;
+        for (int n = 0; n < g_row_count; n++) {
+            if (!strcmp(g_rows[n]->page, kId) && !strcmp(g_rows[n]->label, labels[i])) {
+                row = g_rows[n];
+                break;
+            }
+        }
+        if (!row) {
+            if (g_row_count >= kMenuRows) return;
+            row = static_cast<MenuRow*>(malloc(sizeof *row));
+            if (!row) return;
+            *row = {};
+            row->handle = ++g_last;
+            row->kind = MenuKind::Info;
+            strcpy(row->page, kId);
+            strcpy(row->label, labels[i]);
+            g_rows[g_row_count++] = row;
+        }
+        snprintf(row->about, sizeof row->about, "%s", values[i]);
+        row->hidden = false;
+    }
+    g_version++;
+}
+
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
     while (MenuRow* const r = next_due()) {
