@@ -31,12 +31,12 @@ Handle g_view_page;
 int g_cursor, g_top;
 uint32_t g_last_pad;
 
-constexpr float kMenuX = 0.05f, kMenuY = 0.10f, kMenuW = 0.25f;
-constexpr float kTitleH = 0.045f, kRowH = 0.035f, kTextScale = 0.35f;
+constexpr float kMenuX = 0.045f, kMenuY = 0.085f, kMenuW = 0.36f;
+constexpr float kTitleH = 0.052f, kRowH = 0.041f, kTextScale = 0.37f;
 constexpr int kVisibleRows = 8;
-constexpr uint32_t kBg = 0x0A0A14C8, kTitleBg = 0xC82878E6;
-constexpr uint32_t kSelected = 0xFFFFFFD2, kText = 0xF0F0F0FF;
-constexpr uint32_t kSelectedText = 0x0A0A14FF, kBorder = 0xC82878FF;
+constexpr uint32_t kBg = 0x090D19F0, kTitleBg = 0xB91E68F2;
+constexpr uint32_t kSelected = 0xF2F4FFFF, kText = 0xF4F6FFFF;
+constexpr uint32_t kSelectedText = 0x111827FF, kBorder = 0xE34B91FF;
 
 bool plain(unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '-' || c == '.'; }
 bool clean_id(const char* from, char (&out)[kMenuId]) {
@@ -451,11 +451,10 @@ void vise_menu_forget(const void* owner) {
         if (g_pages[i]->owner == owner) drop_page(i);
 }
 
-void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, const char* watch_result, const char* watch_path) {
+void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, const char* watch_result, const char* watch_path, const char* fs_result) {
     static constexpr char kId[] = "7osml_diagnostics";
-    static constexpr char kTitle[] = "7OS Loader Status";
-    MenuPage** page = page_named(kId);
-    if (!page) {
+    static constexpr char kTitle[] = "7OS Loader | Diagnostics";
+    if (!page_named(kId)) {
         if (g_page_count >= kMenuPages) return;
         MenuPage made{};
         strcpy(made.id, kId);
@@ -468,16 +467,17 @@ void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, con
         g_version++;
     }
 
-    const char* const labels[] = {"Luau runtime", "Script watcher", "VISE plugins", "Script folder", "Watcher result", "Watched path"};
-    char values[6][96];
+    const char* const labels[] = {"Luau runtime", "Script watcher", "VISE plugins", "Script folder", "Watcher result", "Watched path", "Filesystem check"};
+    char values[7][96];
     snprintf(values[0], sizeof values[0], "%s", runtime ? "Available" : "Missing: compatible runtime not loaded");
     snprintf(values[1], sizeof values[1], "%s", watcher > 0 ? "Active" : watcher == 0 ? "Failed to start" : "Unavailable");
     snprintf(values[2], sizeof values[2], "%d loaded, %d failed", loaded, failed);
     snprintf(values[3], sizeof values[3], "%s", watcher > 0 ? "scripts/ is being watched" : "scripts/ is not being watched");
     snprintf(values[4], sizeof values[4], "%s", watch_result && watch_result[0] ? watch_result : "Unknown");
     snprintf(values[5], sizeof values[5], "%s", watch_path && watch_path[0] ? watch_path : "Unknown");
+    snprintf(values[6], sizeof values[6], "%s", fs_result && fs_result[0] ? fs_result : "Unknown");
 
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 7; i++) {
         MenuRow* row = nullptr;
         for (int n = 0; n < g_row_count; n++) {
             if (!strcmp(g_rows[n]->page, kId) && !strcmp(g_rows[n]->label, labels[i])) {
