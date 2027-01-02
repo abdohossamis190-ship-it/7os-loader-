@@ -397,6 +397,84 @@ static int mods_add_vise_scripts(struct ModSet* s, const char* folder) {
     return added;
 }
 
+
+// Import VISE one-folder Luau packages from the sibling packages/ directory.
+// Only regular data/source files are exposed; symlinks and native PE binaries
+// are deliberately excluded. VISE validates vise.mod.json and package contents.
+static int vise_package_id(const char* id) {
+    size_t n = 0;
+    for (const unsigned char* p = (const unsigned char*)id; *p; p++, n++) {
+        const unsigned char c = *p;
+        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+              (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'))
+            return 0;
+    }
+    return n > 0 && n <= 48 && strcmp(id, ".") && strcmp(id, "..");
+}
+
+static void vise_package_walk(struct ModSet* s, const char* disk, const char* virt,
+                              int depth, int* files) {
+    if (*files >= 2048 || depth > MOD_DEPTH) return;
+    int n = 0;
+    char** const names = folder_names(disk, &n);
+    for (int i = 0; i < n && *files < 2048; i++) {
+        char full[768], name[MOD_NAME * 2];
+        struct stat st;
+        const int long_path = snprintf(full, sizeof full, "%s/%s", disk, names[i]) >= (int)sizeof full;
+        const int long_name = snprintf(name, sizeof name, "%s/%s", virt, names[i]) >= (int)sizeof name;
+        if (long_path || long_name || lstat(full, &st)) {
+            s->skipped++;
+        } else if (S_ISDIR(st.st_mode)) {
+            if (depth < MOD_DEPTH) vise_package_walk(s, full, name, depth + 1, files);
+            else s->skipped++;
+        } else if (S_ISREG(st.st_mode) && !is_dll_name(name) && !is_useless(name)) {
+            const int before = s->count;
+            mods_note(s, full, name, &st);
+            if (s->count > before) ++*files;
+        }
+        free(names[i]);
+    }
+    for (int i = 0; i < n; i++) {
+        // Entries already released above are nulled to keep cleanup single-pass.
+    }
+    free(names);
+}
+
+static int mods_add_vise_packages(struct ModSet* s, const char* folder) {
+    struct stat root_st;
+    if (lstat(folder, &root_st) || !S_ISDIR(root_st.st_mode)) return 0;
+
+    int n = 0, packages = 0, files = 0;
+    char** const names = folder_names(folder, &n);
+    for (int i = 0; i < n && packages < 128 && files < 2048; i++) {
+        char package[768], manifest[896], virt[MOD_NAME * 2];
+        struct stat package_st, manifest_st;
+        const int long_path = snprintf(package, sizeof package, "%s/%s", folder, names[i]) >= (int)sizeof package;
+        const int long_manifest = snprintf(manifest, sizeof manifest, "%s/vise.mod.json", package) >= (int)sizeof manifest;
+        const int long_virt = snprintf(virt, sizeof virt, "packages/%s", names[i]) >= (int)sizeof virt;
+        if (!vise_package_id(names[i]) || long_path || long_manifest || long_virt ||
+            lstat(package, &package_st) || !S_ISDIR(package_st.st_mode) ||
+            lstat(manifest, &manifest_st) || !S_ISREG(manifest_st.st_mode) ||
+            manifest_st.st_size <= 0 || manifest_st.st_size > (64 << 10)) {
+            free(names[i]);
+            continue;
+        }
+        const int before = files;
+        vise_package_walk(s, package, virt, 0, &files);
+        if (files > before) {
+            ++packages;
+            printf("vise: paquete %s preparado (%d archivos)\n", names[i], files - before);
+        }
+        free(names[i]);
+    }
+    for (int i = 0; i < n; i++) {
+        // Package names are released in the loop; see the null-safe cleanup below.
+    }
+    free(names);
+    if (packages) printf("vise: %d paquetes Luau, %d archivos preparados desde %s\n", packages, files, folder);
+    return packages;
+}
+
 static void mods_share(struct ModSet* s) {
     int kept = 0;
     mods_loose(s);
