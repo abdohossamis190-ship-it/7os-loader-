@@ -1,10 +1,13 @@
 #include "vise_menu.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "abi.h"
+#include "host_api.h"
+#include "pad.h"
 #include "vise_abi.h"
 #include "win.h"
 
@@ -23,6 +26,16 @@ int g_page_count, g_row_count;
 Handle g_last;
 uint32_t g_version;
 bool g_open;
+Handle g_view_page;
+int g_cursor, g_top;
+uint32_t g_last_pad;
+
+constexpr float kMenuX = 0.05f, kMenuY = 0.10f, kMenuW = 0.25f;
+constexpr float kTitleH = 0.045f, kRowH = 0.035f, kTextScale = 0.35f;
+constexpr int kVisibleRows = 8;
+constexpr uint32_t kBg = 0x0A0A14C8, kTitleBg = 0xC82878E6;
+constexpr uint32_t kSelected = 0xFFFFFFD2, kText = 0xF0F0F0FF;
+constexpr uint32_t kSelectedText = 0x0A0A14FF, kBorder = 0xC82878FF;
 
 bool plain(unsigned char c) { return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_' || c == '-' || c == '.'; }
 bool clean_id(const char* from, char (&out)[kMenuId]) {
@@ -64,6 +77,7 @@ template <class F> void drop_rows(const F& goes) {
 }
 void drop_page(int at) {
     drop_rows([&](const MenuRow& r) { return !strcmp(r.page, g_pages[at]->id); });
+    if (g_view_page == g_pages[at]->handle) g_view_page = 0, g_cursor = g_top = 0;
     free(g_pages[at]);
     memmove(g_pages + at, g_pages + at + 1, static_cast<size_t>(--g_page_count - at) * sizeof g_pages[0]);
     g_version++;
@@ -257,6 +271,135 @@ MenuRow* next_due() {
     return nullptr;
 }
 
+int page_index(Handle h) {
+    for (int i = 0; i < g_page_count; i++)
+        if (g_pages[i]->handle == h) return i;
+    return -1;
+}
+int visible_rows(Handle page) {
+    const int at = page_index(page);
+    if (at < 0) return g_page_count;
+    int n = 0;
+    for (int i = 0; i < g_row_count; i++)
+        if (!g_rows[i]->hidden && !strcmp(g_rows[i]->page, g_pages[at]->id)) n++;
+    return n;
+}
+MenuRow* visible_row(Handle page, int ordinal) {
+    const int at = page_index(page);
+    if (at < 0) return nullptr;
+    for (int i = 0; i < g_row_count; i++) {
+        MenuRow* const r = g_rows[i];
+        if (r->hidden || strcmp(r->page, g_pages[at]->id)) continue;
+        if (ordinal-- == 0) return r;
+    }
+    return nullptr;
+}
+void keep_visible() {
+    const int rows = visible_rows(g_view_page);
+    if (rows <= 0) g_cursor = g_top = 0;
+    else {
+        if (g_cursor >= rows) g_cursor = rows - 1;
+        if (g_cursor < 0) g_cursor = 0;
+        if (g_cursor < g_top) g_top = g_cursor;
+        if (g_cursor >= g_top + kVisibleRows) g_top = g_cursor - kVisibleRows + 1;
+    }
+}
+void move_cursor(int delta) {
+    const int rows = visible_rows(g_view_page);
+    if (rows <= 0) return;
+    g_cursor = (g_cursor + delta + rows) % rows;
+    keep_visible();
+}
+void use_row(MenuRow& r, int direction) {
+    if (r.kind == MenuKind::Header || r.kind == MenuKind::Info) return;
+    if (r.kind == MenuKind::Action) {
+        if (direction == 0) menu_put(r.handle, r.value);
+        return;
+    }
+    double value = r.value;
+    if (r.kind == MenuKind::Toggle) value = value ? 0.0 : 1.0;
+    else {
+        value += (direction == 0 ? 1.0 : static_cast<double>(direction)) * r.step;
+        if (value > r.most) value = r.least;
+        if (value < r.least) value = r.most;
+        if (r.kind != MenuKind::Float) value = round(value);
+    }
+    menu_put(r.handle, value);
+}
+void row_text(const MenuRow& r, char* out, size_t cap) {
+    if (r.kind == MenuKind::Toggle) snprintf(out, cap, "%s  [%s]", r.label, r.value ? "ON" : "OFF");
+    else if (r.kind == MenuKind::Int) snprintf(out, cap, "%s  [%d]", r.label, static_cast<int>(r.value));
+    else if (r.kind == MenuKind::Float) snprintf(out, cap, "%s  [%.*f]", r.label, menu_decimals(r), r.value);
+    else if (r.kind == MenuKind::List) snprintf(out, cap, "%s  [%s]", r.label, menu_option(r, static_cast<int>(r.value)));
+    else if (r.kind == MenuKind::Info && r.about[0]) snprintf(out, cap, "%s: %s", r.label, r.about);
+    else snprintf(out, cap, "%s", r.label);
+}
+void draw_border() {
+    constexpr float t = 0.0015f;
+    host_rect(kMenuX, kMenuY, kMenuW, t, kBorder);
+    host_rect(kMenuX, kMenuY + kTitleH, t, kTitleH + kRowH * kVisibleRows, kBorder);
+    host_rect(kMenuX + kMenuW - t, kMenuY + kTitleH, t, kTitleH + kRowH * kVisibleRows, kBorder);
+    host_rect(kMenuX, kMenuY + kTitleH + kRowH * kVisibleRows, kMenuW, t, kBorder);
+}
+void draw_menu() {
+    if (!g_open) return;
+    keep_visible();
+    const int rows = visible_rows(g_view_page);
+    const int shown = rows - g_top < kVisibleRows ? rows - g_top : kVisibleRows;
+    const float body_h = kRowH * static_cast<float>(shown > 0 ? shown : 1);
+    host_rect(kMenuX, kMenuY, kMenuW, kTitleH, kTitleBg);
+    host_rect(kMenuX, kMenuY + kTitleH, kMenuW, body_h, kBg);
+    draw_border();
+    char counter[24];
+    snprintf(counter, sizeof counter, "%d/%d", rows ? g_cursor + 1 : 0, rows);
+    const int at = page_index(g_view_page);
+    const char* title = at < 0 ? "VISE" : g_pages[at]->title;
+    host_text(title, kMenuX + 0.01f, kMenuY + 0.005f, kTextScale, kText, 0);
+    host_text(counter, kMenuX + kMenuW - 0.01f, kMenuY + 0.005f, kTextScale, kText, 2);
+    for (int i = 0; i < shown; i++) {
+        const int ordinal = g_top + i;
+        const float y = kMenuY + kTitleH + kRowH * static_cast<float>(i);
+        const bool selected = ordinal == g_cursor;
+        if (selected) host_rect(kMenuX, y, kMenuW, kRowH, kSelected);
+        char label[256];
+        if (at < 0) {
+            snprintf(label, sizeof label, "%s", g_pages[ordinal]->title);
+        } else if (MenuRow* const r = visible_row(g_view_page, ordinal)) {
+            row_text(*r, label, sizeof label);
+        } else {
+            label[0] = '\0';
+        }
+        host_text(label, kMenuX + 0.01f, y + 0.0015f, kTextScale, selected ? kSelectedText : kText, 0);
+    }
+}
+void menu_input() {
+    const uint32_t now = host_pad();
+    const uint32_t pressed = now & ~g_last_pad;
+    g_last_pad = now;
+    if (pressed & kPadR3) {
+        menu_shown(!g_open);
+        if (g_open) g_view_page = 0, g_cursor = g_top = 0;
+    }
+    if (!g_open) return;
+    host_hide_pad(kPadArrows | kPadCross | kPadCircle | kPadR3 | kPadLeft | kPadRight);
+    if (pressed & kPadCircle) {
+        if (g_view_page) g_view_page = 0, g_cursor = g_top = 0;
+        else menu_shown(false);
+        return;
+    }
+    if (pressed & kPadUp) move_cursor(-1);
+    if (pressed & kPadDown) move_cursor(1);
+    if (g_view_page == 0) {
+        if ((pressed & kPadCross) && g_page_count) {
+            if (g_cursor >= g_page_count) g_cursor = g_page_count - 1;
+            if (g_cursor >= 0) g_view_page = g_pages[g_cursor]->handle, g_cursor = g_top = 0;
+        }
+    } else if (MenuRow* const r = visible_row(g_view_page, g_cursor)) {
+        if (pressed & kPadCross) use_row(*r, 0);
+        else if (pressed & kPadLeft) use_row(*r, -1);
+        else if (pressed & kPadRight) use_row(*r, 1);
+    }
+}
 }
 
 uint32_t menu_version() { return g_version; }
@@ -286,7 +429,11 @@ bool menu_put(Handle h, double value) {
     r->value = within(*r, r->kind == MenuKind::Float ? value : round(value));
     return r->due = 1, g_version++, true;
 }
-void menu_shown(bool open) { g_open = open; }
+void menu_shown(bool open) {
+    g_open = open;
+    if (!open) g_view_page = 0, g_cursor = g_top = 0;
+    g_last_pad = host_pad();
+}
 
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
@@ -295,6 +442,8 @@ void vise_menu_frame() {
         const MenuRow now = *r;
         tell(now);
     }
+    menu_input();
+    draw_menu();
 }
 }
 }
