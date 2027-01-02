@@ -438,6 +438,7 @@ void menu_shown(bool open) {
     if (!open) g_view_page = 0, g_cursor = g_top = 0;
     g_last_pad = host_pad();
 }
+bool menu_is_shown() { return g_open; }
 
 // Remove menu registrations owned by a plugin whose initialization failed.
 // The PS5 port currently has no hot-unload path, so this is also the safe
