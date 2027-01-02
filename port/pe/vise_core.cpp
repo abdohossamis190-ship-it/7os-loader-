@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "win_files.h"
+#include "../rt/folders.h"
 
 #include "host_api.h"
 #include "pc_code.h"
@@ -493,7 +494,17 @@ void run() {
             alive(&p) ? "Loaded" : "Failed", total);
         plugin_detail_views[i] = plugin_details[i];
     }
-    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, watch_result, kScripts, fs_result);
+    int scripts = 0;
+    int next_script = 0;
+    FolderItem script_item{};
+    while (folder_item("scripts", &next_script, &script_item)) {
+        const size_t name_len = strlen(script_item.name);
+        if (!script_item.folder && name_len >= 5 &&
+            !strcasecmp(script_item.name + name_len - 5, ".luau"))
+            scripts++;
+    }
+    logf("[vise] %d Luau scripts detected in VFS", scripts);
+    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, scripts, watch_result, kScripts, fs_result);
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
