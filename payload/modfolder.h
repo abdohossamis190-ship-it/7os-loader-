@@ -373,6 +373,30 @@ static void mods_add_ours(struct ModSet* s, const char* folder) {
     for (int i = before; i < s->count; i++) s->list[i].ours = 1;
 }
 
+// Import only direct .luau children from the user-managed VISE scripts folder.
+// The virtual names deliberately remain relative so the Windows-emulation VFS
+// can expose them as "scripts/<name>" to VISE's directory watcher.
+static int mods_add_vise_scripts(struct ModSet* s, const char* folder) {
+    int n = 0, added = 0;
+    char** const names = folder_names(folder, &n);
+    for (int i = 0; i < n; i++) {
+        char path[512], name[MOD_NAME];
+        struct stat st;
+        const int long_path = snprintf(path, sizeof path, "%s/%s", folder, names[i]) >= (int)sizeof path;
+        const int long_name = snprintf(name, sizeof name, "scripts/%s", names[i]) >= (int)sizeof name;
+        if (!long_path && !long_name && name_ends(names[i], ".luau") &&
+            !lstat(path, &st) && S_ISREG(st.st_mode) && st.st_size >= 0) {
+            const int before = s->count;
+            mods_note(s, path, name, &st);
+            added += s->count > before;
+        }
+        free(names[i]);
+    }
+    free(names);
+    if (added) printf("vise: %d guiones .luau preparados desde %s\n", added, folder);
+    return added;
+}
+
 static void mods_share(struct ModSet* s) {
     int kept = 0;
     mods_loose(s);
