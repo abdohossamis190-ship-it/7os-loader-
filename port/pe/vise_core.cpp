@@ -402,7 +402,7 @@ bool init(Plugin& p) {
     if (info.size < sizeof info || info.abi_major != VISE_ABI_MAJOR ||
         !info.name.data || !info.name.len || info.name.len > 128 ||
         !info.version.data || !info.version.len || info.version.len > 64 ||
-        (info.author.len && !info.author.data) || memchr(info.name.data, 0, info.name.len) ||
+        (info.author.len && !info.author.data) || info.author.len > 128 || memchr(info.name.data, 0, info.name.len) ||
         memchr(info.version.data, 0, info.version.len) ||
         (info.author.data && memchr(info.author.data, 0, info.author.len)) ||
         !copy_view(p.display_name, sizeof p.display_name, info.name) ||
