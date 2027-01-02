@@ -18,7 +18,7 @@ file() {
 
 repo mods/template https://github.com/0x000NULL/vicehook-plugin-template.git c888cbfce64fc4d258bd981f9f227bb82b519cba
 repo ref/vicehook https://github.com/0x000NULL/vicehook.git e3ac8e77be0e904c4bec2809a6dc05cd7fe69f8b
-repo ref/vise https://github.com/letilav0/vise.git bfa75e3b29f73e7f7b43ed05271ce52b6970d03d
+repo ref/vise https://github.com/letilav0/vise.git 8e015ce9452dbf0fa912dcc670c52c5b6d9c1881
 
 if [ -e "$VP/ref/stb" ]; then echo "already there: ref/stb"; else
     URL=https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7
