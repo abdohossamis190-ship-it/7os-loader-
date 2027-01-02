@@ -34,6 +34,9 @@ struct Plugin {
     const Image* image;
     const char* name;
     State state;
+    char display_name[129], version[65], author[129];
+    uint32_t slots[8];
+    bool init_failed;
     uint32_t queued_events;
     size_t queued_bytes;
     uint32_t slow_callbacks;
@@ -450,6 +453,18 @@ void hud(MsFn<vise_status_t, int> luau_ui) {
     if (luau_ui) vise_draw_begin(), luau_ui(0);
 }
 
+template <size_t N> void copy_view(char (&to)[N], vise_str_view_t from) {
+    const size_t n = from.data ? (from.len < N - 1 ? from.len : N - 1) : 0;
+    if (n) memcpy(to, from.data, n);
+    to[n] = '\\0';
+}
+template <size_t N> void copy_text(char (&to)[N], const char* from) {
+    size_t n = from ? strlen(from) : 0;
+    if (n >= N) n = N - 1;
+    if (n) memcpy(to, from, n);
+    to[n] = '\\0';
+}
+
 bool init(Plugin& p) {
     using Entry = MsFn<vise_status_t, const vise_host_api_v1*, vise_plugin_info_v1*>;
     logf("[vise] plugin init begin: %s", p.name ? p.name : "(unnamed)");
@@ -471,12 +486,16 @@ bool init(Plugin& p) {
         logf("[vise] plugin init failed: %s: invalid plugin metadata or ABI", p.name);
         return false;
     }
-    uint32_t slots[8] = {};
+    copy_view(p.display_name, info.name);
+    copy_view(p.version, info.version);
+    copy_view(p.author, info.author);
+    memset(p.slots, 0, sizeof p.slots);
     for (const Slot& slot : g_slots)
         if (slot.owner == &p && slot.use != Use::None) {
             const unsigned kind = static_cast<unsigned>(slot.use);
-            if (kind < sizeof slots / sizeof slots[0]) ++slots[kind];
+            if (kind < sizeof p.slots / sizeof p.slots[0]) ++p.slots[kind];
         }
+    const uint32_t* const slots = p.slots;
     logf("[vise] plugin init ok: file=%s name=%.*s version=%.*s slots tick=%u ui=%u event=%u script=%u hud=%u key=%u hook=%u",
          p.name, static_cast<int>(info.name.data ? info.name.len : 0), info.name.data ? info.name.data : "",
          static_cast<int>(info.version.data ? info.version.len : 0), info.version.data ? info.version.data : "",
@@ -487,6 +506,7 @@ bool init(Plugin& p) {
     return true;
 }
 void stop_plugin(Plugin& p) {
+    p.init_failed = true;
     vise_menu_forget(p.image ? p.image->base : nullptr);
     p.state = State::Stopped;
     Queued** link = &g_queue;
@@ -626,6 +646,25 @@ const Table kCoreTable = table_of(kCoreRows);
 }
 
 const Table* vise_core_table() { return &kCoreTable; }
+int vise_plugin_count() { return g_plugin_count; }
+bool vise_plugin_info(int index, VisePluginInfo* out) {
+    if (!out || index < 0 || index >= g_plugin_count) return false;
+    const Plugin& p = g_plugins[index];
+    memset(out, 0, sizeof *out);
+    copy_text(out->file, p.name);
+    copy_text(out->name, p.display_name[0] ? p.display_name : p.name);
+    copy_text(out->version, p.version);
+    copy_text(out->author, p.author);
+    out->state = p.state == State::Running ? 1u : p.state == State::Stopped ? 2u : 0u;
+    out->tick = p.slots[static_cast<unsigned>(Use::Tick)];
+    out->ui = p.slots[static_cast<unsigned>(Use::Ui)];
+    out->event = p.slots[static_cast<unsigned>(Use::Event)];
+    out->script = p.slots[static_cast<unsigned>(Use::Script)];
+    out->hud = p.slots[static_cast<unsigned>(Use::Hud)];
+    out->key = p.slots[static_cast<unsigned>(Use::Key)];
+    out->hook = p.slots[static_cast<unsigned>(Use::Hook)];
+    return true;
+}
 int vise_give_table(void* out, uint32_t room, const void* table, uint32_t size) {
     if (!out || !table || room < sizeof size) return 0;
     const uint32_t given = room < size ? room : size;
@@ -644,7 +683,12 @@ void vise_add(const Image* image, const char* name) {
         }
     }
     if (g_plugin_count < kPlugins) {
-        g_plugins[g_plugin_count++] = {{}, image, name, State::Starting};
+        Plugin& p = g_plugins[g_plugin_count++];
+        p = {};
+        p.image = image;
+        p.name = name;
+        p.state = State::Starting;
+        copy_text(p.display_name, name);
         logf("[vise] plugin discovered: %s", name);
     } else logf("[vise] plugin discovery failed: capacity reached (%d): %s", kPlugins, name);
 }
