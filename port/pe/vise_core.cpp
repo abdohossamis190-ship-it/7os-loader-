@@ -2,11 +2,10 @@
 #include "vise_log.h"
 #include "vise_menu.h"
 
-#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
+#include "win_files.h"
 
 #include "host_api.h"
 #include "pc_code.h"
@@ -444,16 +443,13 @@ void run() {
     int watch_state = -1;
     const char* watch_result = "watch export missing";
     char fs_result[96] = {};
-    struct stat scripts_stat {};
-    errno = 0;
-    const int fs_status = stat(kScripts, &scripts_stat);
-    const int fs_error = errno;
-    if (fs_status == 0 && S_ISDIR(scripts_stat.st_mode))
-        snprintf(fs_result, sizeof fs_result, "directory visible to loader");
-    else if (fs_status == 0)
+    const uint32_t fs_attributes = attributes_of(kScripts);
+    if (fs_attributes != kNoAttributes && (fs_attributes & kAttrDir))
+        snprintf(fs_result, sizeof fs_result, "directory visible to VFS");
+    else if (fs_attributes != kNoAttributes)
         snprintf(fs_result, sizeof fs_result, "path exists, not a directory");
     else
-        snprintf(fs_result, sizeof fs_result, "stat failed (errno %d)", fs_error);
+        snprintf(fs_result, sizeof fs_result, "directory not found in VFS");
     logf("[vise] scripts filesystem check: %s", fs_result);
     if (watch) {
         // VISE performs its own filesystem checks. Record the host-side result
