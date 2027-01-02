@@ -42,6 +42,7 @@ void menu_shown(bool open);
 struct Table;
 const Table* vise_menu_table();
 void vise_menu_frame();
+void vise_menu_forget(const void* owner);
 
 }
 }
