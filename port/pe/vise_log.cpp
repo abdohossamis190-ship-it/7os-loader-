@@ -43,7 +43,7 @@ void write_waiting() {
 }
 
 void vise_log_start() {
-    vfs_forget_file(kFile);
+    vfs_remove(kFile);
     g_written = 0;
     g_on = vfs_write(kFile, "", 0);
     vise_log_frame();
