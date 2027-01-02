@@ -1,4 +1,6 @@
 #include "vise_core.h"
+#include "vise_log.h"
+#include "vise_menu.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -405,9 +407,13 @@ void run() {
         g_watching = s == VISE_OK;
         logf("[vise] guiones de scripts/: %s", vise_status_name(s));
     }
+    vise_log_start();
     for (;; thread_yield(0), g_frames++) {
+        vise_log_frame();
+        vise_menu_frame();
         deliver_queued();
         ticks();
+        vise_air_frame();
         hud(luau_ui);
     }
 }
@@ -430,6 +436,14 @@ uint32_t core_no_reloadable() { return 0; }
 int core_pad_fallback() { return 0; }
 int core_no_startup() { return 0; }
 int core_no_table(void*, uint32_t) { return 0; }
+int core_ui_bridge(void* out, uint32_t room) {
+    const vise_luau_ui_bridge_v1* const table = vise_luau_bridge();
+    if (!out || room < sizeof(uint32_t) || !table) return 0;
+    const uint32_t size = room < sizeof *table ? room : sizeof *table;
+    memcpy(out, table, size);
+    memcpy(out, &size, sizeof size);
+    return 1;
+}
 const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_bootstrap", core_already), VP_ROW_AS("vise_core_bootstrap_utf8", core_already), VP_ROW_AS("vise_core_shutdown", core_nothing),
     VP_ROW_AS("vise_core_get_status", core_status), VP_ROW_AS("vise_core_set_menu_open", core_menu), VP_ROW_AS("vise_core_reload_plugin", core_no_reload),
@@ -437,8 +451,8 @@ const Row kCoreRows[] = {
     VP_ROW_AS("vise_core_set_input_capture", core_nothing), VP_ROW_AS("vise_core_set_game_image", core_nothing), VP_ROW_AS("vise_core_notify_phase2_v1", core_no_startup),
     VP_ROW_AS("vise_core_get_native_tracer_bridge", core_no_table),
     VP_ROW_AS("vise_core_get_reloadable_plugin_count", core_no_reloadable), VP_ROW_AS("vise_core_get_gameui_api", core_no_table),
-    VP_ROW_AS("vise_core_get_ui_bridge", core_no_table), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
-    VP_ROW_AS("vise_core_get_vehicle_durability_api_v1", core_no_table), VP_ROW_AS("vise_core_get_timecycle_api_v1", core_no_table),
+    VP_ROW_AS("vise_core_get_ui_bridge", core_ui_bridge), VP_ROW_AS("vise_core_get_weapon_tuning_api_v1", core_no_table),
+    VP_ROW_AS("vise_core_get_vehicle_durability_api_v1", core_no_table), VP_ROW_AS("vise_core_get_timecycle_api_v1", vise_air_table),
     VP_ROW_AS("vise_core_get_story_script_api_v1", core_no_table), VP_ROW_AS("vise_core_get_modshop_api_v1", core_no_table),
 };
 const Table kCoreTable = table_of(kCoreRows);
