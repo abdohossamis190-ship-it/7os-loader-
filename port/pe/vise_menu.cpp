@@ -451,7 +451,7 @@ void vise_menu_forget(const void* owner) {
         if (g_pages[i]->owner == owner) drop_page(i);
 }
 
-void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed) {
+void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, const char* watch_result, const char* watch_path) {
     static constexpr char kId[] = "7osml_diagnostics";
     static constexpr char kTitle[] = "7OS Loader Status";
     MenuPage** page = page_named(kId);
@@ -468,14 +468,16 @@ void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed) {
         g_version++;
     }
 
-    const char* const labels[] = {"Luau runtime", "Script watcher", "VISE plugins", "Script folder"};
-    char values[4][96];
+    const char* const labels[] = {"Luau runtime", "Script watcher", "VISE plugins", "Script folder", "Watcher result", "Watched path"};
+    char values[6][96];
     snprintf(values[0], sizeof values[0], "%s", runtime ? "Available" : "Missing: compatible runtime not loaded");
     snprintf(values[1], sizeof values[1], "%s", watcher > 0 ? "Active" : watcher == 0 ? "Failed to start" : "Unavailable");
     snprintf(values[2], sizeof values[2], "%d loaded, %d failed", loaded, failed);
     snprintf(values[3], sizeof values[3], "%s", watcher > 0 ? "scripts/ is being watched" : "scripts/ is not being watched");
+    snprintf(values[4], sizeof values[4], "%s", watch_result && watch_result[0] ? watch_result : "Unknown");
+    snprintf(values[5], sizeof values[5], "%s", watch_path && watch_path[0] ? watch_path : "Unknown");
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 6; i++) {
         MenuRow* row = nullptr;
         for (int n = 0; n < g_row_count; n++) {
             if (!strcmp(g_rows[n]->page, kId) && !strcmp(g_rows[n]->label, labels[i])) {
