@@ -439,7 +439,9 @@ void run() {
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_ui_bridge")) bridge(vise_luau_bridge());
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_anim_pose_bridge")) bridge(vise_pose_table());
     const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory");
-    static constexpr char kScripts[] = "/data/viceport/scripts";
+    // Payload-side scanning imports /data/viceport/scripts into the VFS
+    // under this game-relative directory before the host runtime starts.
+    static constexpr char kScripts[] = "scripts";
     int watch_state = -1;
     const char* watch_result = "watch export missing";
     char fs_result[96] = {};
