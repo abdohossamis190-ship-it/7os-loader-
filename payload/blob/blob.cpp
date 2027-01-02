@@ -238,7 +238,7 @@ void install_phone() {
     vp::menuhooks_install({VP_MENU_LAYOUT, VP_MENU_EVENT, VP_LOOSE_GET_DEVICE, *(void* (**)(size_t))VP_SLOT_malloc, g_head.by_data != 0,
                             {VP_MENU_TOLD_FN, VP_MENU_TOLD_SCOPE, VP_MENU_TOLD_EVENT, static_cast<uint32_t>(VP_MENU_TOLD_AT), VP_MENU_LATE_EVENT,
                              static_cast<uint32_t>(VP_MENU_LATE_AT), static_cast<uint32_t>(VP_MENU_LATE_ENTRY)},
-                            {VP_MENU_QUEUE, VP_LOCK_TAKE_FN, VP_LOCK_RELEASE_FN}});
+                            {VP_MENU_QUEUE, VP_LOCK_TAKE, VP_LOCK_RELEASE}});
     vp::pose_install({VP_POSE_SKELETON_OF, VP_POSE_BONE_OF, VP_POSE_PASS, VP_POSE_PLACES_OF, VP_POSE_COMPONENT, VP_POSE_PARTS, VP_POSE_JOB,
                       static_cast<uint32_t>(VP_LOOK_PED_CLASS), *(void* (**)(size_t))VP_SLOT_malloc,
                       {VP_POSE_TREE_ENTITY_PART, VP_POSE_TREE_BLEND_METHOD, VP_POSE_BONE_OF, static_cast<uint32_t>(VP_POSE_TREE_TRACK_MOVE), static_cast<uint32_t>(VP_POSE_TREE_TRACK_TURN),
