@@ -168,12 +168,12 @@ bool pc_menu_opens(uint64_t at, uint64_t size) {
 }
 void pc_menu_row(const RowWords& words, void (*chosen)()) { g_row = words, g_row_event = chosen ? row_hash(words.event) : 0, g_chosen = chosen; }
 void pc_menu_frame() {
-    if (!g_asked && (changed(kPcLayout) || changed(kPcEvent))) {
+    if (!g_asked && rows_wanted()) {
         g_asked = true;
         host_allow_pause();
-        logf("[pe] un mod quiere su fila en el menu de pausa");
+        logf("[pe] VISE solicita una entrada en el menu de pausa");
     }
-    if (g_on || !(g_asked || rows_wanted())) return;
+    if (g_on || !(g_asked || changed(kPcLayout) || changed(kPcEvent) || rows_wanted())) return;
     g_on = menuhooks_ask(&on_layout, &on_event);
     if (g_on) logf("[pe] menu de pausa: enganchado");
 }
