@@ -414,12 +414,21 @@ void run() {
     const auto luau_ui = luau_export<MsFn<vise_status_t, int>>("vise_luau_dispatch_ui");
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_ui_bridge")) bridge(vise_luau_bridge());
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_anim_pose_bridge")) bridge(vise_pose_table());
-    if (const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory")) {
+    const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory");
+    int watch_state = -1;
+    if (watch) {
         static constexpr char kScripts[] = "C:\\VicePort\\scripts";
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
+        watch_state = g_watching ? 1 : 0;
         logf("[vise] guiones de scripts/: %s", vise_status_name(s));
+    } else {
+        g_watching = 0;
+        logf("[vise] Luau runtime no disponible: falta vise_luau_watch_directory; no se pueden ejecutar scripts/");
     }
+    int loaded = 0, failed = 0;
+    for (int i = 0; i < g_plugin_count; i++) (alive(&g_plugins[i]) ? loaded : failed)++;
+    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
         pc_menu_frame();
