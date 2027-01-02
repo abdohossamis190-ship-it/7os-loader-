@@ -38,6 +38,7 @@ const char* menu_module(const void* owner);
 
 bool menu_put(uint64_t row, double value);
 void menu_shown(bool open);
+bool menu_is_shown();
 
 struct Table;
 const Table* vise_menu_table();
