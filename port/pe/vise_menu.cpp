@@ -512,6 +512,39 @@ void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, int
 }
 
 
+void vise_menu_execution(uint64_t started, uint64_t completed, uint64_t tick_calls) {
+    static constexpr char kId[] = "7osml_diagnostics";
+    static constexpr char* const labels[] = {"Luau scripts started", "Luau scripts completed", "Luau tick callbacks"};
+    char values[3][96];
+    snprintf(values[0], sizeof values[0], "%llu", static_cast<unsigned long long>(started));
+    snprintf(values[1], sizeof values[1], "%llu", static_cast<unsigned long long>(completed));
+    snprintf(values[2], sizeof values[2], "%llu", static_cast<unsigned long long>(tick_calls));
+    for (int i = 0; i < 3; i++) {
+        MenuRow* row = nullptr;
+        for (int n = 0; n < g_row_count; n++) {
+            if (!strcmp(g_rows[n]->page, kId) && !strcmp(g_rows[n]->label, labels[i])) {
+                row = g_rows[n];
+                break;
+            }
+        }
+        if (!row) {
+            if (g_row_count >= kMenuRows) return;
+            row = static_cast<MenuRow*>(malloc(sizeof *row));
+            if (!row) return;
+            *row = {};
+            row->handle = ++g_last;
+            row->kind = MenuKind::Info;
+            strcpy(row->page, kId);
+            strcpy(row->label, labels[i]);
+            g_rows[g_row_count++] = row;
+        }
+        snprintf(row->about, sizeof row->about, "%s", values[i]);
+        row->hidden = false;
+    }
+    g_version++;
+}
+
+
 void vise_menu_plugins(const char* const* names, const char* const* details, int count) {
     static constexpr char kId[] = "7osml_vise_plugins";
     static constexpr char kTitle[] = "VISE Plugins";
