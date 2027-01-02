@@ -58,6 +58,7 @@ Line g_lines[VISE_LOG_HISTORY_LINES];
 uint64_t g_line_count;
 int g_natives_off;
 bool g_menu_open;
+bool g_started;
 uint64_t g_frames;
 uint32_t g_watching;
 bool g_in_turn;
@@ -465,7 +466,10 @@ void vise_add(const Image* image, const char* name) {
     else logf("[vise] no caben mas complementos: %s", name);
 }
 void vise_start() {
-    if (g_plugin_count && !host_start_script(&run)) logf("[vise] no arranca: no caben mas guiones");
+    if (g_started) return logf("[vise] inicio duplicado ignorado");
+    if (!g_plugin_count) return logf("[vise] no se inicia: no hay complementos VISE cargados");
+    if (!host_start_script(&run)) return logf("[vise] no arranca: no caben mas guiones");
+    g_started = true;
 }
 
 }
