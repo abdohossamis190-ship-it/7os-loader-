@@ -15,6 +15,15 @@ struct MenuPage {
     const void* owner;
     char id[kMenuId], title[kMenuLabel], about[kMenuAbout];
 };
+struct VisePluginInfo {
+    char file[129], name[129], version[65], author[129];
+    uint32_t state;
+    uint32_t tick, ui, event, script, hud, key, hook;
+};
+
+int vise_plugin_count();
+bool vise_plugin_info(int index, VisePluginInfo* out);
+
 struct MenuRow {
     uint64_t handle;
     const void* owner;
