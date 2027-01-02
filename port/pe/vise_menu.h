@@ -43,7 +43,7 @@ bool menu_is_shown();
 struct Table;
 const Table* vise_menu_table();
 void vise_menu_frame();
-void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, const char* watch_result, const char* watch_path, const char* fs_result);
+void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed, int scripts, const char* watch_result, const char* watch_path, const char* fs_result);
 void vise_menu_plugins(const char* const* names, const char* const* details, int count);
 void vise_menu_forget(const void* owner);
 
