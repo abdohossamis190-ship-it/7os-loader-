@@ -121,7 +121,8 @@ static void load_plugin(const Candidate& c) {
         logf("[vise-scan] carga fallida: %s", c.name);
         return;
     }
-    const char* const name = strrchr(g_paths[at], '\\\\') + 1;
+    const char* const leaf = strrchr(g_paths[at], '\\');
+    const char* const name = leaf ? leaf + 1 : g_paths[at];
     const bool entry = image_export(g_images[at], "vise_plugin_init") != nullptr;
     logf("[vise-scan] %s: PE cargado; vise_plugin_init %s", name, entry ? "presente" : "ausente");
     if (entry) vise_add(&g_images[at], name);
@@ -183,7 +184,7 @@ static void log_plugin_inventory() {
 void load_vise() {
     logf("[vise-scan] inicio de descubrimiento VISE");
     log_plugin_inventory();
-    const int before = g_plugin_count;
+    const int before = g_count;
     static uint8_t base;
     int found = 0;
     static uint8_t menu;
@@ -208,7 +209,7 @@ void load_vise() {
         vise_add(&g_images[index], name ? name + 1 : g_paths[index]);
     }
     folder_add("scripts");
-    logf("[vise-scan] descubrimiento terminado: %d complementos VISE registrados", g_plugin_count - before);
+    logf("[vise-scan] descubrimiento terminado: %d imagenes PE cargadas durante el escaneo", g_count - before);
     vise_start();
 }
 
