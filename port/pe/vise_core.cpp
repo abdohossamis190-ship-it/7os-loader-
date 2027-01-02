@@ -392,7 +392,7 @@ bool init(Plugin& p) {
 }
 void open_vise_from_pause_menu() { menu_shown(true); }
 void run() {
-    pc_menu_row({"PREFAB_List_Item_VISE", "VISE", "VISE_Open"}, &open_vise_from_pause_menu);
+    pc_menu_row({"PREFAB_List_Item_VISE", "PM_INDX_VISE", "VISE_Open"}, &open_vise_from_pause_menu);
     if (!thread_enter(thread_game())) return logf("[vise] no arranca: no se puede poner gs:");
     vise_log_start();
     if (const auto keys = vicehook_fn<void, void*>("keyboardHandlerRegister")) keys(reinterpret_cast<void*>(&Ms<&on_key>::call));
