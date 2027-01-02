@@ -1,9 +1,14 @@
 #include "vise_menu.h"
 
+#include <dirent.h>
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <errno.h>
 
 #include "abi.h"
 #include "host_api.h"
@@ -630,6 +635,106 @@ void vise_menu_plugins(const char* const* names, const char* const* details, int
     g_version++;
 }
 
+namespace {
+struct PackageControl { char id[kMenuId]; MenuRow* row; };
+PackageControl g_package_controls[128];
+int g_package_control_count;
+bool package_id_valid(const char* id) {
+    size_t n = 0;
+    if (!id || !*id) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(id); *p; ++p, ++n) {
+        const unsigned char c = *p;
+        const bool alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+        if (n == 0 ? !alnum : !(alnum || c == '_' || c == '-' || c == '.')) return false;
+        if (n >= 64) return false;
+    }
+    return true;
+}
+VISE_CALL void package_toggle(void* user, int32_t enabled) {
+    PackageControl* const item = static_cast<PackageControl*>(user);
+    if (!item) return;
+    char path[896];
+    if (snprintf(path, sizeof path, "/data/viceport/packages/%s/.7os-disabled", item->id) >= static_cast<int>(sizeof path)) return;
+    if (enabled) {
+        if (unlink(path) && errno != ENOENT) {
+            if (item->row) item->row->value = 0;
+            logf("[7os] cannot enable package %s: filesystem error", item->id);
+            return;
+        }
+    } else {
+        const int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+        if (fd < 0) {
+            if (item->row) item->row->value = 1;
+            logf("[7os] cannot disable package %s: filesystem error", item->id);
+            return;
+        }
+        close(fd);
+    }
+    logf("[7os] package %s set %s; restart loader to apply", item->id, enabled ? "enabled" : "disabled");
+}
+}
+void vise_menu_packages() {
+    static constexpr char kId[] = "7osml_vise_mods";
+    static constexpr char kTitle[] = "VISE Mods";
+    if (page_named(kId) || g_page_count >= kMenuPages) return;
+    MenuPage made{};
+    strcpy(made.id, kId);
+    strcpy(made.title, kTitle);
+    made.handle = ++g_last;
+    MenuPage* const page = static_cast<MenuPage*>(malloc(sizeof made));
+    if (!page) return;
+    *page = made;
+    g_pages[g_page_count++] = page;
+    MenuRow* const note = static_cast<MenuRow*>(calloc(1, sizeof(MenuRow)));
+    if (note && g_row_count < kMenuRows) {
+        note->handle = ++g_last;
+        note->kind = MenuKind::Info;
+        strcpy(note->page, kId);
+        strcpy(note->label, "Changes apply after restart");
+        strcpy(note->about, "Toggle a package, then restart the loader.");
+        g_rows[g_row_count++] = note;
+    } else free(note);
+    DIR* const dir = opendir("/data/viceport/packages");
+    for (struct dirent* entry; dir && g_package_control_count < 128 && g_row_count < kMenuRows && (entry = readdir(dir));) {
+        if (entry->d_name[0] == '.' || !package_id_valid(entry->d_name)) continue;
+        char package[768], manifest[896], disabled[896];
+        struct stat st;
+        if (snprintf(package, sizeof package, "/data/viceport/packages/%s", entry->d_name) >= static_cast<int>(sizeof package) ||
+            snprintf(manifest, sizeof manifest, "%s/vise.mod.json", package) >= static_cast<int>(sizeof manifest) ||
+            snprintf(disabled, sizeof disabled, "%s/.7os-disabled", package) >= static_cast<int>(sizeof disabled) ||
+            lstat(package, &st) || !S_ISDIR(st.st_mode) || lstat(manifest, &st) || !S_ISREG(st.st_mode)) continue;
+        PackageControl& control = g_package_controls[g_package_control_count];
+        strcpy(control.id, entry->d_name);
+        MenuRow* const row = static_cast<MenuRow*>(calloc(1, sizeof(MenuRow)));
+        if (!row) continue;
+        row->handle = ++g_last;
+        row->kind = MenuKind::Toggle;
+        row->fn = reinterpret_cast<void*>(&package_toggle);
+        row->user = &control;
+        row->value = lstat(disabled, &st) != 0;
+        row->least = 0;
+        row->most = 1;
+        row->step = 1;
+        strcpy(row->page, kId);
+        if (!clean(control.id, row->label, sizeof row->label)) { free(row); continue; }
+        strcpy(row->about, "Restart loader to apply changes.");
+        control.row = row;
+        g_rows[g_row_count++] = row;
+        ++g_package_control_count;
+    }
+    if (dir) closedir(dir);
+    if (!g_package_control_count) {
+        MenuRow* const empty = static_cast<MenuRow*>(calloc(1, sizeof(MenuRow)));
+        if (empty && g_row_count < kMenuRows) {
+            empty->handle = ++g_last;
+            empty->kind = MenuKind::Info;
+            strcpy(empty->page, kId);
+            strcpy(empty->label, "No packages found");
+            g_rows[g_row_count++] = empty;
+        } else free(empty);
+    }
+    g_version++;
+}
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
     while (MenuRow* const r = next_due()) {

@@ -549,6 +549,7 @@ void run() {
     logf("[vise] %d Luau scripts detected in VFS", scripts);
     vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, scripts, watch_result, kScripts, fs_result);
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
+    vise_menu_packages();
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
         pc_menu_frame();
