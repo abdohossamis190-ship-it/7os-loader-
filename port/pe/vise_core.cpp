@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #include "host_api.h"
 #include "pc_code.h"
@@ -440,7 +441,12 @@ void run() {
     const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory");
     int watch_state = -1;
     if (watch) {
-        static constexpr char kScripts[] = "C:\\VicePort\\scripts";
+        // VISE's Luau watcher uses the target filesystem directly on PS5.
+        // Keep scripts beside the existing VicePort saves/convertidos data.
+        static constexpr char kVicePort[] = "/data/viceport";
+        static constexpr char kScripts[] = "/data/viceport/scripts";
+        mkdir(kVicePort, 0777);
+        mkdir(kScripts, 0777);
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
         watch_state = g_watching ? 1 : 0;
