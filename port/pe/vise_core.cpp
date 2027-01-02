@@ -396,9 +396,11 @@ void run() {
     for (int i = 0; i < g_plugin_count; i++) {
         Plugin& p = g_plugins[i];
         p.state = init(p) ? State::Running : State::Stopped;
-        if (p.state == State::Stopped)
+        if (p.state == State::Stopped) {
+            vise_menu_forget(p.image ? p.image->base : nullptr);
             for (Slot& s : g_slots)
                 if (s.owner == &p) s.use == Use::Hook ? unhook(&s) : void(s.use = Use::None);
+        }
     }
     const auto luau_ui = luau_export<MsFn<vise_status_t, int>>("vise_luau_dispatch_ui");
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_ui_bridge")) bridge(vise_luau_bridge());
