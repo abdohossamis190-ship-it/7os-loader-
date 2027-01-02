@@ -86,7 +86,7 @@ bool alive(const Plugin* p) { return p->state != State::Stopped; }
 bool copy_view(char* out, size_t room, vise_str_view_t view) {
     if (!out || !room || (view.len && !view.data) || view.len >= room) return false;
     if (view.len) memcpy(out, view.data, view.len);
-    out[view.len] = '\\0';
+    out[view.len] = '\0';
     return true;
 }
 
@@ -443,10 +443,7 @@ void run() {
     if (watch) {
         // VISE's Luau watcher uses the target filesystem directly on PS5.
         // Keep scripts beside the existing VicePort saves/convertidos data.
-        static constexpr char kVicePort[] = "/data/viceport";
         static constexpr char kScripts[] = "/data/viceport/scripts";
-        mkdir(kVicePort, 0777);
-        mkdir(kScripts, 0777);
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
         watch_state = g_watching ? 1 : 0;
