@@ -500,6 +500,58 @@ void vise_menu_diagnostics(int runtime, int watcher, int loaded, int failed) {
     g_version++;
 }
 
+
+void vise_menu_plugins(const char* const* names, const char* const* details, int count) {
+    static constexpr char kId[] = "7osml_vise_plugins";
+    static constexpr char kTitle[] = "VISE Plugins";
+    if (count < 0) count = 0;
+    if (count > 8) count = 8;
+    if (!page_named(kId)) {
+        if (g_page_count >= kMenuPages) return;
+        MenuPage made{};
+        strcpy(made.id, kId);
+        strcpy(made.title, kTitle);
+        made.handle = ++g_last;
+        MenuPage* const fresh = static_cast<MenuPage*>(malloc(sizeof made));
+        if (!fresh) return;
+        *fresh = made;
+        g_pages[g_page_count++] = fresh;
+        g_version++;
+    }
+    for (int i = 0; i < 8; i++) {
+        char label[kMenuLabel];
+        char about[kMenuAbout];
+        snprintf(label, sizeof label, "Plugin %d", i + 1);
+        if (i < count && names && names[i] && names[i][0]) {
+            snprintf(label, sizeof label, "%s", names[i]);
+            snprintf(about, sizeof about, "%s", details && details[i] ? details[i] : "Discovered");
+        } else {
+            snprintf(about, sizeof about, "%s", "No plugin discovered");
+        }
+        MenuRow* row = nullptr;
+        for (int n = 0; n < g_row_count; n++) {
+            if (!strcmp(g_rows[n]->page, kId) && !strcmp(g_rows[n]->label, label)) {
+                row = g_rows[n];
+                break;
+            }
+        }
+        if (!row) {
+            if (g_row_count >= kMenuRows) return;
+            row = static_cast<MenuRow*>(malloc(sizeof *row));
+            if (!row) return;
+            *row = {};
+            row->handle = ++g_last;
+            row->kind = MenuKind::Info;
+            strcpy(row->page, kId);
+            strcpy(row->label, label);
+            g_rows[g_row_count++] = row;
+        }
+        snprintf(row->about, sizeof row->about, "%s", about);
+        row->hidden = i >= count;
+    }
+    g_version++;
+}
+
 const Table* vise_menu_table() { return &kTable; }
 void vise_menu_frame() {
     while (MenuRow* const r = next_due()) {
