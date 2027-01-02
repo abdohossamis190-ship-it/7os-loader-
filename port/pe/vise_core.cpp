@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include "win_files.h"
 #include "../rt/folders.h"
 
@@ -560,8 +561,13 @@ const Table kCoreTable = table_of(kCoreRows);
 const Table* vise_core_table() { return &kCoreTable; }
 
 void vise_add(const Image* image, const char* name) {
-    if (g_plugin_count < kPlugins) g_plugins[g_plugin_count++] = {{}, image, name, State::Starting};
-    else logf("[vise] no caben mas complementos: %s", name);
+    if (g_plugin_count < kPlugins) {
+        Plugin& p = g_plugins[g_plugin_count++];
+        p = {};
+        p.image = image;
+        p.name = name;
+        p.state = State::Starting;
+    } else logf("[vise] no caben mas complementos: %s", name);
 }
 void vise_start() {
     if (g_started) return logf("[vise] inicio duplicado ignorado");
