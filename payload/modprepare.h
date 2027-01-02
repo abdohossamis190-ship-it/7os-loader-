@@ -26,5 +26,6 @@ static void mods_gather(struct ModSet* s, const char* const* roots, int count) {
         mods_add(s, roots[i]);
     }
     add_converted(s, 1);
+    mods_add_vise_scripts(s, "/data/viceport/scripts");
     mods_share(s);
 }
