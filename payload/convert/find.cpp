@@ -148,8 +148,23 @@ std::vector<Source> sources_of(const std::vector<File>& files) {
 uint64_t print_of(const Source& s, uint32_t rules) {
     Hash h;
     h.add(uint64_t{rules}), h.add(s.index);
-    for (const File& f : s.loose) h.add(f.path), h.add(f.size), h.add(static_cast<uint64_t>(f.time));
-    std::vector<uint8_t> room(kSample);
+    // Loose model timestamps can change when files are copied or mounted from USB.
+    // Fingerprint their contents instead, so an unchanged model reuses its cache.
+    std::vector<uint8_t> room(64u << 10);
+    for (const File& f : s.loose) {
+        const int fd = open(f.path.c_str(), O_RDONLY);
+        h.add(f.path), h.add(f.size);
+        bool good = fd >= 0;
+        uint64_t left = f.size;
+        while (good && left) {
+            const size_t want = static_cast<size_t>(std::min<uint64_t>(left, room.size()));
+            const ssize_t got = read(fd, room.data(), want);
+            if (got <= 0) good = false;
+            else h.add(room.data(), static_cast<size_t>(got)), left -= static_cast<uint64_t>(got);
+        }
+        if (fd >= 0) close(fd);
+        if (!good) return 0;
+    }
     for (const File& f : s.tail_files) {
         const int fd = open(f.path.c_str(), O_RDONLY);
         h.add(base_name(f.path)), h.add(f.size);
