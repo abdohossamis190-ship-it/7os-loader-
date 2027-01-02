@@ -439,15 +439,17 @@ void run() {
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_ui_bridge")) bridge(vise_luau_bridge());
     if (const auto bridge = luau_export<MsFn<vise_status_t, const void*>>("vise_luau_set_anim_pose_bridge")) bridge(vise_pose_table());
     const auto watch = luau_export<MsFn<vise_status_t, vise_str_view_t>>("vise_luau_watch_directory");
+    static constexpr char kScripts[] = "/data/viceport/scripts";
     int watch_state = -1;
+    const char* watch_result = "watch export missing";
     if (watch) {
         // VISE's Luau watcher uses the target filesystem directly on PS5.
         // Keep scripts beside the existing VicePort saves/convertidos data.
-        static constexpr char kScripts[] = "/data/viceport/scripts";
         const vise_status_t s = watch({kScripts, sizeof kScripts - 1});
         g_watching = s == VISE_OK;
         watch_state = g_watching ? 1 : 0;
-        logf("[vise] guiones de scripts/: %s", vise_status_name(s));
+        watch_result = vise_status_name(s);
+        logf("[vise] guiones de scripts/: %s", watch_result);
     } else {
         g_watching = 0;
         logf("[vise] Luau runtime no disponible: falta vise_luau_watch_directory; no se pueden ejecutar scripts/");
@@ -479,7 +481,7 @@ void run() {
             alive(&p) ? "Loaded" : "Failed", total);
         plugin_detail_views[i] = plugin_details[i];
     }
-    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed);
+    vise_menu_diagnostics(watch != nullptr, watch_state, loaded, failed, watch_result, kScripts);
     vise_menu_plugins(plugin_names, plugin_detail_views, g_plugin_count);
     for (;; thread_yield(0), g_frames++) {
         vise_log_frame();
