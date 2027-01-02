@@ -183,6 +183,7 @@ void load_vise() {
             module_add({"vise-menu.asi", "plugins\\\\vise-menu.asi", &menu, 1, nullptr, vise_menu_table(), false});
         }
     };
+    start();
     for (Candidate c = next_dll("plugins/", nullptr); c.name; c = next_dll("plugins/", c.name)) start(), load_plugin(c);
     int at = 0;
     for (FolderItem item; folder_item("packages", &at, &item);) {
@@ -196,7 +197,6 @@ void load_vise() {
         const char* name = strrchr(g_paths[index], '\\');
         vise_add(&g_images[index], name ? name + 1 : g_paths[index]);
     }
-    if (!found) return;
     folder_add("scripts");
     vise_start();
 }
